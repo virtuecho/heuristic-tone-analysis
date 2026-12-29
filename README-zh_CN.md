@@ -128,6 +128,18 @@ python3 -m benchmarks.politeness "$data" --model "$data/model.json"
 
 [Wikipedia](https://convokit.cornell.edu/documentation/wiki_politeness.html) · [Stack Exchange](https://convokit.cornell.edu/documentation/stack_politeness.html) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
+### 只调整两个阈值有帮助吗？
+
+完成上面的下载后运行 `python3 -m benchmarks.transfer "$data"`。本次探索在已评估的 Stack Exchange 语料上做十折交叉验证。归一化后相同的文本始终在同一折。每折轮流作为测试集，下一折用于校准，其余八折用于从头训练。只调阈值的版本保留维基百科权重。两种适配方法均在同一开发折上优化宏平均 F1。
+
+| 版本 | 准确率 | 宏平均 F1 | 礼貌请求召回率 |
+| --- | ---: | ---: | ---: |
+| 固定维基百科模型 | 48.6% | 0.404 | 18.1% |
+| 只调阈值 | 45.9% | 0.424 | 41.6% |
+| 在 Stack Exchange 上重训 | 46.5% | 0.428 | 33.7% |
+
+以上指标汇总了全部 6,603 条请求的预测结果。校准后能找出更多礼貌请求，但中性请求召回率从 72.0% 降至 56.6%。两个版本均未替换仓库模型。这些结果使用了目标平台的标注数据，应与上面的跨平台测试分开解读。
+
 ## 贡献指南
 
 项目文档提供中英文两个版本。代码、注释、文档字符串、提交信息和命令行界面均使用英文。

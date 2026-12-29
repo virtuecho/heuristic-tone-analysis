@@ -5,6 +5,7 @@ import unittest
 
 from benchmarks.evaluate import metrics
 from benchmarks.politeness import BANDS, key, read_archive, split
+from benchmarks.transfer import partitions
 from discovery.politeness import calibrate, candidates
 from src.politeness import DEFAULT_MODEL, band, explain, features, predict
 
@@ -22,6 +23,16 @@ class PolitenessTests(unittest.TestCase):
         *groups, seen = split(rows)
         self.assertIn(rows, groups)
         self.assertEqual(seen, {key(rows[0][0])})
+
+    def test_transfer_groups(self):
+        rows = [(f"Message {i}", i % 3 - 1) for i in range(100)] + [("MESSAGE  1", 1)]
+        evaluated = []
+        for train, dev, test in partitions(rows):
+            evaluated.extend(test)
+            self.assertCountEqual(train + dev + test, rows)
+            a, b, c = [{key(x) for x, _ in group} for group in (train, dev, test)]
+            self.assertFalse((a & b) | (b & c) | (c & a))
+        self.assertCountEqual(evaluated, rows)
 
     def test_cues(self):
         cues = features("Why don’t you?")

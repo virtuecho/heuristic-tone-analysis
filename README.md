@@ -128,6 +128,18 @@ python3 -m benchmarks.politeness "$data" --model "$data/model.json"
 
 [Wikipedia](https://convokit.cornell.edu/documentation/wiki_politeness.html) · [Stack Exchange](https://convokit.cornell.edu/documentation/stack_politeness.html) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
+### Does adjusting two thresholds help?
+
+Run `python3 -m benchmarks.transfer "$data"` after the download above. This follow-up reuses Stack Exchange for exploratory ten-fold cross-validation. Normalized duplicates stay together. Each fold is tested once, with the next fold for calibration and the remaining eight for training from scratch. The recalibrated variant keeps the Wikipedia weights. Both adapted variants use the same development fold to maximize macro-F1.
+
+| Variant | Accuracy | Macro-F1 | Polite recall |
+| --- | ---: | ---: | ---: |
+| Frozen Wikipedia model | 48.6% | 0.404 | 18.1% |
+| Adjust thresholds only | 45.9% | 0.424 | 41.6% |
+| Train on Stack Exchange | 46.5% | 0.428 | 33.7% |
+
+These figures pool predictions across all 6,603 requests. Recalibration recovers more polite requests but reduces neutral recall from 72.0% to 56.6%. Neither variant replaces the bundled model. These are adaptation results on a previously evaluated corpus, separate from the cross-domain test above.
+
 ## Contributing
 
 Maintain project documentation in both Chinese and English. Use English for code, comments, docstrings, commit messages and the command-line interface.

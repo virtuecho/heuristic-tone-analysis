@@ -35,13 +35,17 @@ def key(text):
     return " ".join(text.casefold().replace("’", "'").split())
 
 
+def fold(text):
+    return crc32(key(text).encode()) % 10
+
+
 def split(wiki):
     train, dev, test = [], [], []
     seen = set()
     for text, band in wiki:
         normalized = key(text)
         seen.add(normalized)
-        bucket = crc32(normalized.encode()) % 10
+        bucket = fold(text)
         group = train if bucket < 6 else dev if bucket < 8 else test
         group.append((text, band))
     return train, dev, test, seen
@@ -49,6 +53,10 @@ def split(wiki):
 
 def report(rows, model):
     pairs = [(BANDS[y], model(text)) for text, y in rows]
+    return summarize(pairs)
+
+
+def summarize(pairs):
     accuracy, macro = metrics(pairs)
     counts = Counter(pairs)
     recall = [counts[y, y] / sum(counts[y, p] for p in BANDS.values()) for y in BANDS.values()]

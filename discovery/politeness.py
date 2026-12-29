@@ -59,12 +59,13 @@ def calibrate(scored):
     return best
 
 
-def train_model(train, dev):
+def train_model(train, dev, verbose=False):
     cached = [(features(x), y) for x, y in dev]
     best = None
     for weights in candidates(train):
         macro, thresholds = calibrate([(score(c, weights), y) for c, y in cached])
-        print(f"dev: {len(weights)} cues, macro-F1={macro:.3f}, thresholds={thresholds}")
+        if verbose:
+            print(f"dev: {len(weights)} cues, macro-F1={macro:.3f}, thresholds={thresholds}")
         if best is None or macro > best[0]:
             best = macro, {"thresholds": thresholds, "weights": weights}
     return best[1]
@@ -77,7 +78,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     train, dev, _, _ = split(read_archive(args.directory, "wikipedia"))
     print(f"Wikipedia train={len(train)} dev={len(dev)}")
-    model = train_model(train, dev)
+    model = train_model(train, dev, verbose=True)
     data = json.dumps(model, sort_keys=True, separators=(",", ":")).encode()
     print(f"{len(model['weights'])} cues, {len(data)} model bytes")
     if args.export:
