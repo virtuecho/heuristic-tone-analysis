@@ -50,7 +50,7 @@ def metrics(tp, predicted, actual):
 
 
 def evaluate(directory):
-    from src.tone import analyze, attack, baseline
+    from benchmarks.reference import analyze, attack, baseline
 
     rows = [(text, y, direct, quote)
             for _, text, y, direct, quote in load(directory, {"test"})]

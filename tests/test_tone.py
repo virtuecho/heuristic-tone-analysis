@@ -1,7 +1,7 @@
 import unittest
 
 from benchmarks.evaluate import metrics, read_data
-from src.tone import analyze
+from benchmarks.reference import analyze
 
 
 class ToneTests(unittest.TestCase):

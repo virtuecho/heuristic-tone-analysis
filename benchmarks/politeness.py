@@ -9,7 +9,7 @@ from zlib import crc32
 
 from benchmarks.evaluate import metrics
 from discovery.context import classify, fit
-from src.tone import POLITE, baseline, predict
+from benchmarks.reference import POLITE, baseline, predict
 
 ARCHIVES = {
     "wikipedia": "90ec6c2c6e05d064a805d2e4be4a8d442f370b31f0025798e8eaf62d0014ba48",

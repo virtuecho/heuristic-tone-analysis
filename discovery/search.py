@@ -2,7 +2,7 @@
 from itertools import product
 
 from benchmarks.evaluate import metrics, read_data
-from src.tone import evidence, label, score
+from benchmarks.reference import evidence, label, score
 
 
 def search():

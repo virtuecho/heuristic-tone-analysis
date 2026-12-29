@@ -4,7 +4,7 @@ from pathlib import Path
 from timeit import timeit
 import tracemalloc
 
-from src import tone
+from benchmarks import reference
 
 LABELS = ("friendly", "neutral", "hostile")
 
@@ -31,15 +31,18 @@ def metrics(pairs):
 
 
 if __name__ == "__main__":
+    from src import tone
+
     rows = read_data("test")
     for name, predict in [("always neutral", lambda text: "neutral"),
-                          ("tone", lambda text: tone.analyze(text)["label"])]:
+                          ("original", lambda text: reference.baseline(text)["label"]),
+                          ("compact", tone.predict)]:
         accuracy, macro = metrics((y, predict(x)) for y, x in rows)
         print(f"{name}: accuracy={accuracy:.3f} macro-F1={macro:.3f}")
 
     def batch():
         for _, text in rows:
-            tone.analyze(text)
+            tone.predict(text)
 
     latency = timeit(batch, number=1000) * 1000 / len(rows)
     tracemalloc.start()

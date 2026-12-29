@@ -6,7 +6,7 @@ from benchmarks.evaluate import metrics
 from benchmarks.politeness import BANDS, key, read_archive, split
 from benchmarks.transfer import partitions
 from discovery.politeness import calibrate, candidates
-from src.tone import POLITE, band, politeness, features, predict
+from benchmarks.reference import POLITE, band, politeness, features, predict
 
 
 class PolitenessTests(unittest.TestCase):

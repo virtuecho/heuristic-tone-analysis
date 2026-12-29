@@ -4,7 +4,7 @@ from pathlib import Path
 
 from benchmarks.politeness import BANDS, fold, read_archive, summarize
 from discovery.politeness import calibrate, train_model
-from src.tone import POLITE, features, predict, points
+from benchmarks.reference import POLITE, features, predict, points
 
 
 def partitions(rows):

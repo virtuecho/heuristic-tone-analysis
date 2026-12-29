@@ -4,7 +4,7 @@ import re
 
 from benchmarks.evaluate import metrics, read_data
 from discovery.phrases import learn, predict
-from src.tone import baseline
+from benchmarks.reference import baseline
 
 TOKEN = re.compile(r"\w+(?:'\w+)*|[^\w\s]")
 QUOTE = re.compile(r'"[^"\n]*"|“[^”\n]*”')

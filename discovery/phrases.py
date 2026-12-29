@@ -3,7 +3,7 @@ from collections import defaultdict
 import re
 
 from benchmarks.evaluate import metrics, read_data
-from src.tone import baseline
+from benchmarks.reference import baseline
 
 
 def phrases(text):

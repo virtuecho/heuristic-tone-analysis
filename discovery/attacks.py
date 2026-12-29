@@ -6,7 +6,7 @@ from math import exp, log, sqrt
 from pathlib import Path
 
 from benchmarks.attacks import load, metrics
-from src.tone import features, points
+from benchmarks.reference import features, points
 
 
 def cues(text):

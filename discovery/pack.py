@@ -6,18 +6,18 @@ from pathlib import Path
 import zlib
 
 from discovery.context import fit
-from src import tone
+from benchmarks import reference
 
 
 def pack(polite, attack):
     _, phrases, blocks = fit()
     # Preserve the ordering of the hand-written rules and their matching weights.
     models = json.loads(json.dumps([polite, attack], sort_keys=True))
-    data = [tone.WEIGHTS, tone.RULES, phrases, sorted(blocks), *models]
+    data = [reference.WEIGHTS, reference.RULES, phrases, sorted(blocks), *models]
     raw = json.dumps(data, separators=(",", ":")).encode()
     payload = base64.b85encode(zlib.compress(raw, 9)).decode()
     lines = ''.join(f'    "{payload[i:i + 100]}"\n' for i in range(0, len(payload), 100))
-    source = Path(tone.__file__).read_text(encoding="utf8")
+    source = Path(reference.__file__).read_text(encoding="utf8")
     start = source.index("DATA = (\n") + len("DATA = (\n")
     end = source.index(")\n# End packed data", start)
     return source[:start] + lines + source[end:]

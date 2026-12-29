@@ -7,7 +7,7 @@ from math import sqrt
 from pathlib import Path
 
 from benchmarks.politeness import read_archive, split
-from src.tone import features, points
+from benchmarks.reference import features, points
 
 
 def candidates(rows):
