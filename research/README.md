@@ -86,6 +86,22 @@ Cells after the counts show macro-F1. No model was reselected. The official subs
 
 [Follow-up on a different domain · News comment hostility](TRANSFER.md)
 
+## Paired sentence diagnostics
+
+[36 authored pairs](contrasts.tsv) were frozen at `b2ff336` after the predictors were built. These are AI-assisted probes of intended behavior. They have no independent human votes, and sarcasm or scope may be disputed. A pair passes only if both sentences receive the intended labels. Each family contains six pairs. Repetition preserves the intended label. The other families change it.
+
+| Program | Target swap | Negation | Attribution | Word sense | Sarcasm | Repetition | Pairs / 36 | Replies / 72 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Nano | 0 | 0 | 0 | 0 | 0 | 4 | 4 | 28 |
+| Micro | 0 | 0 | 0 | 0 | 0 | 3 | 3 | 27 |
+| Tone | 0 | 0 | 0 | 3 | 0 | 5 | 8 | 39 |
+| Word ridge | 0 | 0 | 0 | 0 | 0 | 2 | 2 | 17 |
+| Character ridge | 1 | 0 | 1 | 0 | 0 | 1 | 3 | 23 |
+
+“I admire you and despise Pat.” and “I admire Pat and despise you.” have identical word counts. Any classifier using only that representation must give both the same answer. Nine pairs have identical token counts and different labels, which limits such a classifier to at most 27 of 36 pairs even with perfect weights.
+
+Run `python3 -m benchmarks.contrasts` for all standalone controls or `python3 -m benchmarks.contrasts --misses tone` to inspect individual errors. The cases are public now. Improvements on them are exploratory.
+
 ## What was fixed
 
 The [plan](PROTOCOL.md) was committed at `27dba85`. The [development results](results/development.json), model settings and [standalone controls](frozen) were committed at `39251c8` before evaluating the held-out discussions. This is a repository record. No external registration or independent replication took place.
