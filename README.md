@@ -4,7 +4,9 @@ English | [简体中文](./README-zh_CN.md)
 
 Classify the tone of short English messages offline with a single Python file. Only the Python 3.9+ standard library is required. Licensed under [Apache 2.0](LICENSE).
 
-[Try the experimental politeness model](#experiment-4)
+**Copy just [tone.py](src/tone.py) to deploy.** The entire file is 9,705 bytes, including rules, 27 phrases, 108 politeness cues and 485 attack cues. A Base85 string stores the vocabulary and numeric weights together. Startup decompresses the string with zlib and parses JSON without executing embedded code. Inference requires no external model, training data or network.
+
+[Attack evaluation](#attacks) · [Politeness experiment](#experiment-4)
 
 ## Quick start
 
@@ -26,7 +28,17 @@ from src.tone import analyze
 print(analyze("I disagree."))
 ```
 
-## Scoring
+The default output is friendly, neutral or hostile. Add `--explain` to see cue weights. Use `--attack` to detect attack language, including quotes, or `--politeness` to score an English request separately. These examples use isolated Python without site packages.
+
+```sh
+python3 -I -S src/tone.py --explain "You are a disgusting liar."
+python3 -I -S src/tone.py --attack "You are a disgusting liar."
+python3 -I -S src/tone.py --politeness "Could you help me?"
+```
+
+## Combined decision
+
+The default mode masks paired double quotes and some local negations, then applies the rules below. A total attack score of at least 60 with at least one cue worth 16 or more takes priority and yields hostile. If the base score is zero, contextual phrases vote. With no decisive vote, a politeness score above 225 yields friendly. Each component uses its own scale.
 
 The classifier normalizes case, apostrophes and whitespace, then uses regular expressions to find three types of cues. Each type counts once. The `evidence` field records the first qualifying match of each type.
 
@@ -38,7 +50,7 @@ The classifier normalizes case, apostrophes and whitespace, then uses regular ex
 
 “Please shut up.” scores 2 − 3 = −1, so the result is hostile. Positive scores mean friendly, negative scores mean hostile, and zero means neutral. No matches also yield neutral, as in “I’m sad.” and “I disagree.” Sadness and disagreement alone do not imply hostility. Scores are not probabilities.
 
-## Reproduce the experiment
+## Experiment 1 · Rule weights
 
 ```sh
 python3 -m discovery.search
@@ -63,7 +75,7 @@ This small sample only checks the workflow. The classifier mistook the time refe
 
 ## Experiment 2 · Learning phrases
 
-Run `python3 -m discovery.phrases` to print the learned rules, scores and changed predictions. The standalone classifier is unchanged.
+Run `python3 -m discovery.phrases` to print the learned rules, scores and changed predictions.
 
 The learner counts sequences of one to four words in 48 original [training examples](datasets/train.tsv). A phrase must occur in at least two messages, all friendly or all hostile. When a longer phrase covers exactly the same messages, the learner drops the shorter fragment. This yielded 17 rules, including “kind of you” and “spare me”. The experiment applies them only to neutral predictions. Conflicting matches stay neutral.
 
@@ -76,7 +88,7 @@ The challenge uses new sentences written for this experiment, including training
 
 ## Experiment 3 · Learning context exceptions
 
-Run `python3 -m discovery.context` to compare the three variants and list remaining errors. This experiment leaves the standalone classifier unchanged.
+Run `python3 -m discovery.context` to compare the three variants and list remaining errors.
 
 The [49 new training examples](datasets/context_train.tsv) include 24 friendly or hostile messages for phrase discovery and 25 neutral messages reserved for learning exceptions. New phrases must contain at least three words. The matcher uses the longest non-overlapping match at each position, yielding 27 rules in total.
 
@@ -96,10 +108,10 @@ The older sets are regression checks. The new examples were written for these co
 ## Experiment 4 · English request politeness
 
 ```sh
-python3 src/politeness.py --explain "Could you help me?"
+python3 src/tone.py --politeness --explain "Could you help me?"
 ```
 
-The command runs offline with [108 learned cues](models/politeness.json) and no third-party dependencies. Here, `could` adds 259, `help` adds 313 and the final question mark subtracts 15. Each cue counts once. The total of 557 exceeds 225, so the answer is `polite`. Scores below −200 yield `impolite`. Other scores yield `neutral`. The markers `^` and `$` denote text boundaries.
+The command runs offline with [108 learned cues](src/tone.py) and no third-party dependencies. Here, `could` adds 259, `help` adds 313 and the final question mark subtracts 15. Each cue counts once. The total of 557 exceeds 225, so the answer is `polite`. Scores below −200 yield `impolite`. Other scores yield `neutral`. The markers `^` and `$` denote text boundaries.
 
 **Scope.** This separate experiment predicts the Stanford Politeness Corpus `Binary` bands. For comparison only, the earlier classifiers' friendly, neutral and hostile outputs map to 1, 0 and −1. A blunt request can be rated impolite without being hostile. Keep using `src/tone.py` for the original task.
 
@@ -120,7 +132,6 @@ for name in wikipedia-politeness-corpus stack-exchange-politeness-corpus; do
   curl -fsSL --proto '=https' "https://zissou.infosci.cornell.edu/convokit/datasets/$name/$name.zip" -o "$data/$name.zip"
 done
 python3 -m discovery.politeness "$data" --export "$data/model.json"
-cmp models/politeness.json "$data/model.json"
 python3 -m benchmarks.politeness "$data" --model "$data/model.json"
 ```
 
@@ -139,6 +150,37 @@ Run `python3 -m benchmarks.transfer "$data"` after the download above. This foll
 | Train on Stack Exchange | 46.5% | 0.428 | 33.7% |
 
 These figures pool predictions across all 6,603 requests. Recalibration recovers more polite requests but reduces neutral recall from 72.0% to 56.6%. Neither variant replaces the bundled model. These are adaptation results on a previously evaluated corpus, separate from the cross-domain test above.
+
+<a id="attacks"></a>
+
+## Experiment 5 · Personal attacks and tone
+
+The official Wikimedia train, development and test splits retain the first occurrence of each normalized comment in that order, excluding blanks. This leaves 69,295 training, 23,016 development and 22,991 test comments. Attack and recipient attack each require a strict majority of their own votes.
+
+Training ranks tokens and adjacent pairs found in at least 30 messages by association with the attack label. It fits regularized linear weights one cue at a time and quantizes them to integers. Among seven sizes, the smallest model within 0.005 of the best development attack F1 wins. Attack detection alone uses a threshold of 20. The combined mode also fits minimum total and strongest-cue scores on recipient labels using F0.5 to emphasize precision.
+
+| Test target | Prediction | Precision | Recall | F1 |
+| --- | --- | ---: | ---: | ---: |
+| Any attack | Original hostile | 0.573 | 0.131 | 0.214 |
+| Any attack | `--attack` | 0.775 | 0.728 | 0.751 |
+| Recipient attack | Original hostile | 0.401 | 0.143 | 0.211 |
+| Recipient attack | `--attack` | 0.574 | 0.840 | 0.682 |
+| Recipient attack | Default hostile | 0.620 | 0.642 | 0.631 |
+
+In 268 test comments, at least two raters flagged a quotation without a majority marking a recipient attack. Attack mode flagged 56 of them and default mode flagged 33. These binary metrics do not measure overall three-way tone accuracy.
+
+Reuse the temporary directory and politeness model from experiment 4. The following commands check the data files, benchmark the bundled version and build a fresh standalone file. Intermediate JSON files are only needed for packaging.
+
+```sh
+curl -fsSL --proto '=https' https://ndownloader.figshare.com/files/7554634 -o "$data/attack_annotated_comments.tsv"
+curl -fsSL --proto '=https' https://ndownloader.figshare.com/files/7554637 -o "$data/attack_annotations.tsv"
+python3 -m benchmarks.attacks "$data"
+python3 -m discovery.attacks "$data" --export "$data/attack.json"
+python3 -m discovery.pack "$data/model.json" "$data/attack.json" "$data/tone.py"
+python3 -I -S "$data/tone.py" --explain "Could you help me?"
+```
+
+Ellery Wulczyn, Nithum Thain and Lucas Dixon (2016), [Wikipedia Talk Labels · Personal Attacks](https://doi.org/10.6084/m9.figshare.4054689.v6) · [Wikimedia Detox, CC0](https://meta.wikimedia.org/wiki/Research:Detox/Data_Release#License).
 
 ## Contributing
 

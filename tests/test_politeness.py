@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -7,7 +6,7 @@ from benchmarks.evaluate import metrics
 from benchmarks.politeness import BANDS, key, read_archive, split
 from benchmarks.transfer import partitions
 from discovery.politeness import calibrate, candidates
-from src.politeness import DEFAULT_MODEL, band, explain, features, predict
+from src.tone import POLITE, band, politeness, features, predict
 
 
 class PolitenessTests(unittest.TestCase):
@@ -55,10 +54,10 @@ class PolitenessTests(unittest.TestCase):
         self.assertEqual(predict("dreadful", model), -1)
 
     def test_exported_model(self):
-        model = json.loads(DEFAULT_MODEL.read_text(encoding="utf8"))
+        model = POLITE
         for text, expected in [("Could you help me?", 1), ("What time is it?", 0),
                                ("Why would you say that?", -1)]:
-            result = explain(text, model)
+            result = politeness(text, model)
             self.assertEqual(predict(text, model), expected)
             self.assertEqual(result["score"], sum(result["evidence"].values()))
             self.assertEqual(band(result["score"], result["thresholds"]), expected)

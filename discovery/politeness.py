@@ -7,7 +7,7 @@ from math import sqrt
 from pathlib import Path
 
 from benchmarks.politeness import read_archive, split
-from src.politeness import features, score
+from src.tone import features, points
 
 
 def candidates(rows):
@@ -63,7 +63,7 @@ def train_model(train, dev, verbose=False):
     cached = [(features(x), y) for x, y in dev]
     best = None
     for weights in candidates(train):
-        macro, thresholds = calibrate([(score(c, weights), y) for c, y in cached])
+        macro, thresholds = calibrate([(points(c, weights), y) for c, y in cached])
         if verbose:
             print(f"dev: {len(weights)} cues, macro-F1={macro:.3f}, thresholds={thresholds}")
         if best is None or macro > best[0]:

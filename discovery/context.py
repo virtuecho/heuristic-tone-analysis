@@ -4,7 +4,7 @@ import re
 
 from benchmarks.evaluate import metrics, read_data
 from discovery.phrases import learn, predict
-from src.tone import analyze
+from src.tone import baseline
 
 TOKEN = re.compile(r"\w+(?:'\w+)*|[^\w\s]")
 QUOTE = re.compile(r'"[^"\n]*"|“[^”\n]*”')
@@ -43,7 +43,7 @@ def learn_blocks(rows, rules):
 
 
 def classify(text, rules, blocks):
-    base = analyze(text)["label"]
+    base = baseline(text)["label"]
     if base != "neutral":
         return base
     votes = {rules[p] for p, features in matches(text, rules) if not features & blocks}

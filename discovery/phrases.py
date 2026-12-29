@@ -3,7 +3,7 @@ from collections import defaultdict
 import re
 
 from benchmarks.evaluate import metrics, read_data
-from src.tone import analyze
+from src.tone import baseline
 
 
 def phrases(text):
@@ -35,7 +35,7 @@ def learn(rows):
 
 
 def predict(text, rules):
-    base = analyze(text)["label"]
+    base = baseline(text)["label"]
     if base != "neutral":
         return base
     votes = {rules[p] for p in phrases(text) if p in rules}
@@ -52,5 +52,5 @@ if __name__ == "__main__":
             print(f"{split} {name}: accuracy={acc:.3f} macro-F1={macro:.3f}")
         for y, x in rows:
             result = predict(x, rules)
-            if result != analyze(x)["label"]:
+            if result != baseline(x)["label"]:
                 print(f"  expected={y} predicted={result}: {x}")

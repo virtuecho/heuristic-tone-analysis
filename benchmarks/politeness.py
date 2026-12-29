@@ -9,8 +9,7 @@ from zlib import crc32
 
 from benchmarks.evaluate import metrics
 from discovery.context import classify, fit
-from src.politeness import DEFAULT_MODEL, predict
-from src.tone import analyze
+from src.tone import POLITE, baseline, predict
 
 ARCHIVES = {
     "wikipedia": "90ec6c2c6e05d064a805d2e4be4a8d442f370b31f0025798e8eaf62d0014ba48",
@@ -68,7 +67,7 @@ def evaluate(rows, learned):
     _, rules, blocks = fit()
     for name, model in [
         ("neutral", lambda x: "neutral"),
-        ("standalone", lambda x: analyze(x)["label"]),
+        ("standalone", lambda x: baseline(x)["label"]),
         ("context", lambda x: classify(x, rules, blocks)),
         ("learned", lambda x: BANDS[predict(x, learned)]),
     ]:
@@ -78,9 +77,9 @@ def evaluate(rows, learned):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    parser.add_argument("--model", type=Path, default=DEFAULT_MODEL)
+    parser.add_argument("--model", type=Path)
     args = parser.parse_args()
-    model = json.loads(args.model.read_text(encoding="utf8"))
+    model = json.loads(args.model.read_text(encoding="utf8")) if args.model else POLITE
     _, _, test, seen = split(read_archive(args.directory, "wikipedia"))
     external = [(x, y) for x, y in read_archive(args.directory, "stack-exchange")
                 if key(x) not in seen]

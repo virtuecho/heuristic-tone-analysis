@@ -1,11 +1,10 @@
 """Compare fixed cues, recalibration and retraining on Stack Exchange."""
 import argparse
-import json
 from pathlib import Path
 
 from benchmarks.politeness import BANDS, fold, read_archive, summarize
 from discovery.politeness import calibrate, train_model
-from src.politeness import DEFAULT_MODEL, features, predict, score
+from src.tone import POLITE, features, predict, points
 
 
 def partitions(rows):
@@ -21,7 +20,7 @@ def partitions(rows):
 def compare(rows, frozen):
     results = {"frozen": [], "recalibrated": [], "retrained": []}
     for train, dev, test in partitions(rows):
-        _, cuts = calibrate([(score(features(x), frozen["weights"]), y) for x, y in dev])
+        _, cuts = calibrate([(points(features(x), frozen["weights"]), y) for x, y in dev])
         models = {
             "frozen": frozen,
             "recalibrated": dict(frozen, thresholds=cuts),
@@ -37,6 +36,6 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path)
     args = parser.parse_args()
     rows = read_archive(args.directory, "stack-exchange")
-    frozen = json.loads(DEFAULT_MODEL.read_text(encoding="utf8"))
+    frozen = POLITE
     for name, pairs in compare(rows, frozen).items():
         print(name, len(pairs), summarize(pairs))
