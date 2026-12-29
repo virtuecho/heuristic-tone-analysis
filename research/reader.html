@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Reader study · English replies</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5ef;color:#132d29;font:16px/1.45 system-ui,sans-serif}
+main{width:min(740px,92%);margin:4vh auto}
+header,nav{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+header{font-size:.88rem;font-weight:600}
+h1{font:normal clamp(1.6rem,4vw,2.18rem)/1.18 Georgia,serif;margin:1em 0 .4em}
+progress{width:100%;height:.5rem;accent-color:#196451}
+#message{background:#fff;border-left:4px solid #28705d;margin:1rem 0;padding:1.35rem;font-size:1.22rem;overflow-wrap:anywhere}
+#choices{display:grid;grid-template-columns:1fr 1fr;gap:.55rem}
+button{color:inherit;background:white;border:1px solid #afbeb6;border-radius:9px;cursor:pointer;padding:.7rem 1rem;font:inherit}
+button:enabled:hover{background:#e3efe5}
+button:focus-visible{outline:3px solid #b96709}
+button:disabled{opacity:.45;cursor:default}
+#choices button{text-align:left}
+#choices button[aria-pressed=true],#finish:enabled{background:#165343;color:white}
+small{display:block;line-height:1.38;font-size:.84rem}
+nav{margin:1.2rem 0 .7rem}
+#notice,footer{color:#48615a;font-size:.85rem}
+footer{border-top:1px solid #ced7cf;margin-top:1.4rem;padding:1rem 0}
+@media(max-width:500px){#choices{grid-template-columns:1fr}button{padding:.57rem .7rem}#finish{width:100%}}
+</style>
+<main>
+<header><span id="reader"></span><span id="status" role="status"></span></header>
+<progress id="progress" aria-label="Replies completed"></progress>
+<h1>How does the writer treat the person they’re addressing?</h1>
+<small>Judge only the words shown. Disagreement alone is neutral. A quoted insult may belong to someone else. Some comments contain offensive language.</small>
+<div id="message" aria-live="polite">Open a generated reader sheet to begin.</div>
+<div id="choices">
+<button data-vote="friendly"><b>1 · Friendly</b><small>Thanks, praise, support or warmth directed at the reader.</small></button>
+<button data-vote="neutral"><b>2 · Neutral</b><small>No clear warmth or hostility toward the reader.</small></button>
+<button data-vote="hostile"><b>3 · Hostile</b><small>Contempt, ridicule, insults or threats toward the reader.</small></button>
+<button data-vote="unclear"><b>4 · Unclear</b><small>Context is missing, signals conflict, or you prefer to skip.</small></button>
+</div>
+<nav><button id="back">Previous</button><button id="next">Next</button><button id="finish" disabled>Download answers</button></nav>
+<small id="notice" role="status"></small>
+<footer>Work independently. Choose an answer to advance. Revisit any item to change it. After the last answer, save the JSON file. It contains labels and item IDs only. This sheet sends nothing online.</footer>
+</main>
+<script>
+"use strict";
+const packet=/*BATCH*/null;
+if(packet){
+ const el=id=>document.getElementById(id);
+ const {reader,batch,rows}=packet;
+ const key="civil-tone:"+batch+":"+reader;
+ const buttons=Array.from(document.querySelectorAll("[data-vote]"));
+ let labels={};
+ try{labels=JSON.parse(localStorage.getItem(key))||{}}catch{}
+ const unanswered=()=>rows.findIndex(([id])=>!buttons.some(b=>b.dataset.vote===labels[id]));
+ let i=unanswered();
+ if(i<0)i=rows.length-1;
+ function draw(){
+   const [id,text]=rows[i];
+   const completed=rows.filter(([id])=>buttons.some(b=>b.dataset.vote===labels[id])).length;
+   el("reader").textContent="Reader "+reader+"  ·  Item "+(i+1)+" of "+rows.length;
+   el("status").textContent=completed+" answered";
+   el("progress").max=rows.length;
+   el("progress").value=completed;
+   el("message").textContent=text;
+   buttons.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.vote===labels[id])));
+   el("back").disabled=i===0;
+   el("next").disabled=i===rows.length-1;
+   el("finish").disabled=completed!==rows.length;
+   try{
+     localStorage.setItem(key,JSON.stringify(labels));
+     el("notice").textContent="Saved in this browser. Keep this file in the same location to resume.";
+   }catch{
+     el("notice").textContent="Browser storage is unavailable. Complete and download before closing this page.";
+   }
+   if(completed===rows.length)el("notice").textContent="All items answered. Download your answers before closing.";
+ }
+ function vote(label){
+   labels[rows[i][0]]=label;
+   if(i<rows.length-1)i++;
+   else if(unanswered()>=0)i=unanswered();
+   draw();
+ }
+ buttons.forEach(b=>b.onclick=()=>vote(b.dataset.vote));
+ document.addEventListener("keydown",event=>{
+   if(!event.repeat&&!event.ctrlKey&&!event.altKey&&!event.metaKey&&/^[1-4]$/.test(event.key)){
+     vote(buttons[Number(event.key)-1].dataset.vote);
+   }
+ });
+ el("back").onclick=()=>{if(i>0)i--;draw()};
+ el("next").onclick=()=>{if(i<rows.length-1)i++;draw()};
+ el("finish").onclick=()=>{
+   if(unanswered()>=0)return;
+   const url=URL.createObjectURL(new Blob([JSON.stringify({batch,reader,labels})],{type:"application/json"}));
+   const link=document.createElement("a");
+   link.href=url;
+   link.download="answers-"+reader+".json";
+   link.click();
+   setTimeout(()=>URL.revokeObjectURL(url),3000);
+ };
+ draw();
+}
+</script>
+</html>
