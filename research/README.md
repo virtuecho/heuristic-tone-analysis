@@ -84,6 +84,8 @@ The [word model](frozen/ridge_word.py) labels both `Thank you!` and `I hate you.
 
 Cells after the counts show macro-F1. No model was reselected. The official subset uses the source's `resampled` flag. At ±2, neutral becomes much more frequent and Tone narrowly passes the word model. A single threshold cannot establish a stable ranking or generalization to other forums. Any further tuning on this result is exploratory. A new confirmatory evaluation needs an untouched sample.
 
+[Follow-up on a different domain · News comment hostility](TRANSFER.md)
+
 ## What was fixed
 
 The [plan](PROTOCOL.md) was committed at `27dba85`. The [development results](results/development.json), model settings and [standalone controls](frozen) were committed at `39251c8` before evaluating the held-out discussions. This is a repository record. No external registration or independent replication took place.

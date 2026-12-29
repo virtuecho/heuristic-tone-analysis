@@ -30,3 +30,30 @@ class TransferTests(unittest.TestCase):
         self.assertEqual(result["all"]["models"]["always-hostile"]["fp"], 1)
         with self.assertRaises(ValueError):
             compare(rows, {"example": ["hostile"]})
+
+    def test_published_subsets(self):
+        from hashlib import sha256
+        import json
+        from benchmarks import ucc
+        from research.transfer import FREEZE
+        report = json.loads(FREEZE.with_name("transfer.json").read_bytes())
+        self.assertEqual(report["source_sha256"], ucc.CHECKSUM)
+        self.assertEqual(report["freeze_sha256"], sha256(FREEZE.read_bytes()).hexdigest())
+        self.assertEqual(report["manifest_sha256"], sha256(ucc.OVERLAP.read_bytes()).hexdigest())
+        scores = report["scores"]
+        keys = ("tp", "fp", "fn", "tn")
+        expected = json.loads(FREEZE.read_bytes())["prediction_sha256"].keys() | {
+            "always-hostile", "reference-attack"}
+        for section in scores.values():
+            self.assertEqual(set(section["models"]), expected)
+            for name, row in section["models"].items():
+                self.assertEqual(section["n"], sum(row[k] for k in keys))
+                self.assertEqual(section["hostile"], row["tp"] + row["fn"])
+                denom = 2 * row["tp"] + row["fp"] + row["fn"]
+                self.assertAlmostEqual(row["f1"], 2 * row["tp"] / denom)
+                for key in keys:
+                    self.assertLessEqual(row[key], scores["all"]["models"][name][key])
+        for name, row in scores["all"]["models"].items():
+            for key in keys:
+                self.assertEqual(row[key], sum(scores[s]["models"][name][key]
+                                               for s in ("sarcastic", "not-sarcastic")))

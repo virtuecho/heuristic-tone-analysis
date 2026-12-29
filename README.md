@@ -63,6 +63,8 @@ On 1,677 held-out replies from 328 FourForums discussions, the ground truth come
 
 The 631-byte [numeric predictor](research/frozen/ridge_word.py) learns 512 signed weights. It missed 147 hostile replies and flagged 93 others incorrectly. Its score and the SVM's are close. Changing the label thresholds changes the ranking. The trained models have an in-domain advantage. See the [full comparison, uncertainty, ablations and reproduction steps](research/README.md).
 
+**Transfer to news comments.** On [4,413 UCC comments](research/TRANSFER.md), Tone caught 17 of 108 hostile comments with 103 false alarms (hostile F1 0.149). Word ridge caught 30 with 272 false alarms (0.146). The UCC target is binary and refers to the entire comment.
+
 ## Three-class regression checks
 
 These metrics pool confusion matrices across 18, 30 and 29 project-written examples. All 77 were reused in development. The fixed lexicons use the same source-byte ceilings. They were written with AI assistance and frozen before scoring, without a search against these results. They do not represent independent human experts.
