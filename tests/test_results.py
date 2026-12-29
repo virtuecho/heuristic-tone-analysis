@@ -32,7 +32,11 @@ class ResultTests(unittest.TestCase):
                 self.assertEqual(section["labels"], {y: sum(r) for y, r in zip(LABELS, row["matrix"])})
                 self.assertTrue(all(type(n) is int and n >= 0 for r in row["matrix"] for n in r))
                 for key, expected in summary(row["matrix"]).items():
-                    self.assertEqual(row[key], expected, (name, key))
+                    if key == "macro_f1":
+                        # Float summation differs in Python 3.12 and later.
+                        self.assertAlmostEqual(row[key], expected, delta=1e-15, msg=name)
+                    else:
+                        self.assertEqual(row[key], expected, (name, key))
                 if section is DEV["dev"]:
                     continue
                 for a, b in zip(zip(*row["matrix"]), zip(*TEST["primary"]["models"][name]["matrix"])):
