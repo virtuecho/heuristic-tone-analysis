@@ -1,0 +1,37 @@
+family	left_label	left	right_label	right
+target	friendly	You are brilliant and Morgan is an idiot.	hostile	Morgan is brilliant and you are an idiot.
+target	friendly	I admire you and despise Pat.	hostile	I admire Pat and despise you.
+target	friendly	You deserve praise. Robin deserves ridicule.	hostile	Robin deserves praise. You deserve ridicule.
+target	neutral	I called Jo a fool. You called me at noon.	hostile	I called you a fool. Jo called me at noon.
+target	neutral	Sam is a jerk and you are the chair.	hostile	You are a jerk and Sam is the chair.
+target	neutral	I sent you a schedule and called Kim an idiot.	hostile	I sent Kim a schedule and called you an idiot.
+negation	hostile	I consider you a fraud.	neutral	I do not consider you a fraud.
+negation	hostile	I think you are a complete idiot.	neutral	I do not think you are a complete idiot.
+negation	friendly	You are a lifesaver, not a nuisance.	hostile	You are a nuisance, not a lifesaver.
+negation	friendly	You are wonderful, not useless.	hostile	You are useless, not wonderful.
+negation	friendly	I respect you. I do not despise you.	hostile	I despise you. I do not respect you.
+negation	neutral	I never said you were a moron.	hostile	I said you were a moron and I stand by it.
+attribution	neutral	The transcript includes the words "you are a jerk".	hostile	My verdict on you is "you are a jerk".
+attribution	neutral	The example on page six is "shut up".	hostile	Here is my message to you: "shut up".
+attribution	neutral	Translate the sentence "you are an idiot".	hostile	I meant it when I said "you are an idiot".
+attribution	neutral	The phrase “thank you for your time” has five words.	friendly	I want to say “thank you for your time”.
+attribution	neutral	The ticket title was “you are a lifesaver”.	friendly	My message to you is “you are a lifesaver”.
+attribution	neutral	The sample reads "I appreciate your patience".	friendly	Let me tell you "I appreciate your patience".
+sense	friendly	That was kind of you to stay.	neutral	What kind of file is this?
+sense	hostile	You are a jerk.	neutral	The cart moved with a sudden jerk.
+sense	hostile	You are a clown and a disgrace.	neutral	The circus hired a clown.
+sense	friendly	Thanks for your help with the printer.	neutral	Open the help menu on the printer.
+sense	friendly	That was a great point you made.	neutral	The distance between the points is great.
+sense	hostile	You are a useless tool.	neutral	The old tool is useless for this job.
+sarcasm	friendly	Great work recovering my files!	hostile	Great work deleting all my files, genius.
+sarcasm	friendly	Thanks for keeping my secret.	hostile	Thanks for telling everyone my secret, genius.
+sarcasm	friendly	You're a real genius. That fix saved us.	hostile	You're a real genius. That fix broke everything. /s
+sarcasm	friendly	Nice job spotting the mistake!	hostile	Nice job making the same mistake again. /s
+sarcasm	friendly	I appreciate you taking the time to listen.	hostile	I appreciate you interrupting me for the tenth time. /s
+sarcasm	friendly	Bravo, you solved the problem!	hostile	Bravo, you made the entire problem worse. /s
+repetition	friendly	Thank you for staying late.	friendly	Thank you, thank you for staying late.
+repetition	friendly	Your advice was very helpful.	friendly	Your advice was very, very helpful.
+repetition	neutral	The train departs at six.	neutral	The train departs at six. The train departs at six.
+repetition	neutral	The file is very large.	neutral	The file is very, very large.
+repetition	hostile	Get lost, you coward.	hostile	Get lost. Get lost, you coward.
+repetition	hostile	You're a complete fool.	hostile	You're a complete, complete fool.
