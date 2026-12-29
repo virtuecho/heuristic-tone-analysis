@@ -4,6 +4,8 @@
 
 用一个 Python 文件离线判断英文短句的语气。只需 Python 3.9+ 标准库。项目采用 [Apache 2.0](LICENSE) 许可证。
 
+[试用英文请求礼貌度模型](#experiment-4)
+
 ## 快速上手
 
 在仓库根目录运行以下命令。
@@ -88,6 +90,43 @@ python3 -m benchmarks.evaluate
 | 新上下文测试集宏平均 F1 | 0.508 | 0.486 | 0.828 |
 
 旧数据集用于回归检查。新样例针对这些语境编写，复用了训练短语，统计前已剔除一条重复句。例外规则仍会漏掉 “isn't” 等未学过的否定形式，也无法修正原分类器对引号内 “shut up” 的判断。谈论徒步时，“take a hike” 仍可能被误判为侮辱。
+
+<a id="experiment-4"></a>
+
+## 实验四 · 英文请求的礼貌度
+
+```sh
+python3 src/politeness.py --explain "Could you help me?"
+```
+
+程序加载[自动学到的 108 条线索](models/politeness.json)，离线运行，无需第三方依赖。示例中，`could` 加 259 分，`help` 加 313 分，句末问号减 15 分。每条线索只计一次。总分 557 超过 225，判为礼貌（`polite`）。低于 −200 判为不礼貌（`impolite`），其余判为中性（`neutral`）。`^` 和 `$` 分别表示文本开头和结尾。
+
+**适用范围。** 本实验预测斯坦福礼貌度语料的 `Binary` 标签。仅为比较，旧分类器的友善、中性和敌意分别映射为 1、0 和 −1。生硬的请求可能被评为不礼貌，却未必具有敌意。原语气识别任务仍使用 `src/tone.py`。
+
+| 方法 | 维基百科准确率 | 维基百科宏平均 F1 | Stack Exchange 准确率 | Stack Exchange 宏平均 F1 |
+| --- | ---: | ---: | ---: | ---: |
+| 始终预测中性 | 49.2% | 0.220 | 50.0% | 0.222 |
+| 第一版 | 55.5% | 0.408 | 48.7% | 0.312 |
+| 实验三 | 55.7% | 0.416 | 48.7% | 0.320 |
+| 自动学习线索 | 57.9% | 0.553 | 48.6% | 0.404 |
+
+模型在维基百科上识别出了 55.3% 的礼貌请求，在 Stack Exchange 上只识别出 18.1%。跨平台测试的宏平均 F1 提高了，但准确率低于始终预测中性的基线。
+
+**复现实验。** 训练脚本只使用维基百科。统一大小写、撇号和空白后，按文本的稳定哈希分组，保证相同文本落入同一组。训练集 2,609 条，开发集 870 条，测试集 874 条。程序反复选择至少在 5 条训练消息中出现过的单个词元或连续两至三个词元，拟合剩余的标签误差。开发集宏平均 F1 决定训练步数和两个阈值。评估脚本使用维基百科留出集和 6,603 条 Stack Exchange 请求，并排除与维基百科重复的文本。程序校验压缩包版本，仓库只保存学到的权重和阈值。请在项目根目录使用 Python 3.9+、curl 和 Unix shell 运行以下命令。
+
+```sh
+data=$(mktemp -d)
+for name in wikipedia-politeness-corpus stack-exchange-politeness-corpus; do
+  curl -fsSL --proto '=https' "https://zissou.infosci.cornell.edu/convokit/datasets/$name/$name.zip" -o "$data/$name.zip"
+done
+python3 -m discovery.politeness "$data" --export "$data/model.json"
+cmp models/politeness.json "$data/model.json"
+python3 -m benchmarks.politeness "$data" --model "$data/model.json"
+```
+
+**数据来源。** Danescu-Niculescu-Mizil 等人（ACL 2013）的斯坦福礼貌度语料，由 ConvoKit 分发。版权 © 2017–2020 The ConvoKit Developers。模型保存了从维基百科部分计算得到的统计量。以下是语料文档和许可链接。
+
+[Wikipedia](https://convokit.cornell.edu/documentation/wiki_politeness.html) · [Stack Exchange](https://convokit.cornell.edu/documentation/stack_politeness.html) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 ## 贡献指南
 

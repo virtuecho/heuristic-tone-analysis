@@ -4,6 +4,8 @@ English | [简体中文](./README-zh_CN.md)
 
 Classify the tone of short English messages offline with a single Python file. Only the Python 3.9+ standard library is required. Licensed under [Apache 2.0](LICENSE).
 
+[Try the experimental politeness model](#experiment-4)
+
 ## Quick start
 
 Run this command from the repository root.
@@ -88,6 +90,43 @@ Two candidate features are predefined for each match, the preceding word and whe
 | New context test macro-F1 | 0.508 | 0.486 | 0.828 |
 
 The older sets are regression checks. The new examples were written for these contexts and reuse training phrases. One duplicate was removed before reporting scores. The exceptions miss unseen forms such as “isn't” and cannot override the original classifier when it flags quoted “shut up”. The phrase “take a hike” can still be mistaken for an insult on a hiking trip.
+
+<a id="experiment-4"></a>
+
+## Experiment 4 · English request politeness
+
+```sh
+python3 src/politeness.py --explain "Could you help me?"
+```
+
+The command runs offline with [108 learned cues](models/politeness.json) and no third-party dependencies. Here, `could` adds 259, `help` adds 313 and the final question mark subtracts 15. Each cue counts once. The total of 557 exceeds 225, so the answer is `polite`. Scores below −200 yield `impolite`. Other scores yield `neutral`. The markers `^` and `$` denote text boundaries.
+
+**Scope.** This separate experiment predicts the Stanford Politeness Corpus `Binary` bands. For comparison only, the earlier classifiers' friendly, neutral and hostile outputs map to 1, 0 and −1. A blunt request can be rated impolite without being hostile. Keep using `src/tone.py` for the original task.
+
+| Method | Wikipedia accuracy | Wikipedia macro-F1 | Stack Exchange accuracy | Stack Exchange macro-F1 |
+| --- | ---: | ---: | ---: | ---: |
+| Always neutral | 49.2% | 0.220 | 50.0% | 0.222 |
+| Original | 55.5% | 0.408 | 48.7% | 0.312 |
+| Experiment 3 | 55.7% | 0.416 | 48.7% | 0.320 |
+| Learned cues | 57.9% | 0.553 | 48.6% | 0.404 |
+
+The model recognized 55.3% of polite Wikipedia requests but only 18.1% on Stack Exchange. Its higher cross-domain macro-F1 comes with accuracy below the always-neutral baseline.
+
+**Reproduce the results.** The training script uses Wikipedia only. A stable hash groups equivalent requests after normalizing case, apostrophes and whitespace (2,609 training, 870 development, 874 test). The search repeatedly fits the remaining label error with a one-, two- or three-token cue seen in at least five training messages. Development macro-F1 selects the number of steps and two thresholds. The benchmark checks the held-out Wikipedia requests and 6,603 Stack Exchange requests, excluding any normalized overlap with Wikipedia. Archive checksums are pinned. Only the learned weights and thresholds ship with the project. Run from the project root with Python 3.9+, curl and a Unix shell.
+
+```sh
+data=$(mktemp -d)
+for name in wikipedia-politeness-corpus stack-exchange-politeness-corpus; do
+  curl -fsSL --proto '=https' "https://zissou.infosci.cornell.edu/convokit/datasets/$name/$name.zip" -o "$data/$name.zip"
+done
+python3 -m discovery.politeness "$data" --export "$data/model.json"
+cmp models/politeness.json "$data/model.json"
+python3 -m benchmarks.politeness "$data" --model "$data/model.json"
+```
+
+**Data credit.** Stanford Politeness Corpus, Danescu-Niculescu-Mizil et al. (ACL 2013), via ConvoKit. Copyright © 2017–2020 The ConvoKit Developers. The model contains statistics derived from the Wikipedia portion. Source documentation and license links follow.
+
+[Wikipedia](https://convokit.cornell.edu/documentation/wiki_politeness.html) · [Stack Exchange](https://convokit.cornell.edu/documentation/stack_politeness.html) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 ## Contributing
 
