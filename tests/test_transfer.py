@@ -1,0 +1,32 @@
+import unittest
+
+from benchmarks.iac import overlap_digests
+from benchmarks.ucc import Comment, screen
+from research.transfer import compare
+
+
+class TransferTests(unittest.TestCase):
+    def test_screens_before_using_ratings(self):
+        rows = [{"_unit_id": str(i), "comment": text, "hostile": hostile, "sarcastic": "0",
+                 "hostile:confidence": "0.9"}
+                for i, (text, hostile) in enumerate((("A", "0"), ("B", "1"), ("a?", "1"),
+                                                     ("", "0"), ("C", "1")))]
+        overlap = overlap_digests({"b": "B"}, ["b"])
+        comments, counts = screen(rows, overlap)
+        self.assertEqual(counts, dict(total=5, used=2, overlap=1, empty=1, duplicate=1))
+        self.assertEqual([r.hostile for r in comments], [False, True])
+        for field, value in (("hostile", ""), ("sarcastic", "yes"), ("hostile:confidence", "nan")):
+            with self.assertRaises(ValueError):
+                screen([{**rows[0], field: value}], [])
+
+    def test_partition_and_positive_label(self):
+        rows = [Comment("x", True, True, 0.80), Comment("y", True, False, 0.79),
+                Comment("z", False, True, 0.90)]
+        result = compare(rows, {"example": ["hostile", "neutral", "friendly"]})
+        self.assertEqual(result["all"]["models"]["example"]["recall"], 0.5)
+        self.assertEqual(result["confidence-0.8"]["models"]["example"]["f1"], 1)
+        self.assertEqual(result["not-sarcastic"]["models"]["example"]["fn"], 1)
+        self.assertEqual(result["sarcastic"]["n"], 2)
+        self.assertEqual(result["all"]["models"]["always-hostile"]["fp"], 1)
+        with self.assertRaises(ValueError):
+            compare(rows, {"example": ["hostile"]})
