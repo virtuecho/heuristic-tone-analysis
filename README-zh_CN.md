@@ -1,8 +1,10 @@
 # heuristic-tone-analysis
 
-[English](./README.md) | 这是一个研究**字节预算下的英文词表规则**的编程实验。实现使用字符串匹配和加权投票。文件大小包括代码与词表；它无法说明语言理解能力。语言模型参与了编程，目前没有证据把效果归因于它或声称发现了新的 NLP 算法。
+[English](./README.md) | 简体中文
 
-**简体中文**
+把**英文关键词规则**写进 154 到 997 字节的 Python 文件，能识别多少语气？三个发布版分别匹配子串、单词或带权重的短语组。文件大小包含词表和运行代码。语言模型协助了编程，本实验没有证明发现了新算法、实现了语义理解或从语言模型获得独立收益。
+
+**在[外部论坛评估](research/README-zh_CN.md)中，997 字节版只识别出 199 条敌意回复中的 9 条。** 本项目用于研究代码体积，请勿据此对用户作出处罚。
 
 **推荐使用 [src/tone.py](src/tone.py)。** 三个版本都在 `src/`，任选一个文件即可用 Python 3.9+ 离线运行，无需导出、训练或安装依赖。它们都提供 `predict(text)`，识别英文短句的语气。
 
@@ -43,6 +45,24 @@ Base85 字符串中包含 88 条压缩线索。程序先屏蔽成对双引号内
 
 两个精简版的源码都包含英文辱骂词，且不处理否定和引用。`micro.py` 的两组线索分别计 +1 和 −2 分，同时命中时判为敌意。`nano.py` 优先检查攻击性片段，其次检查友善片段，未命中时返回中性。子串匹配容易误判。
 
+## 论坛回复三分类评估
+
+留出集包含 FourForums 的 328 场讨论、1,677 条回复。三类标签由人工态度分数分段得到。标注者能看到上下文，程序只看回复。宏平均 F1 给三个类别相同权重。最后一列列出 199 条敌意回复中判对的数量。
+
+| 方法 | 用过 IAC 训练集 | 源码字节数 | 宏平均 F1 | 准确率 | 识别出的敌意回复 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 训练集多数类 | 是 | — | 0.223 | 50.2% | 0 |
+| 预设词表 | 否 | 154 | 0.269 | 38.9% | 13 |
+| Nano | 否 | 154 | 0.222 | 38.9% | 1 |
+| Micro | 否 | 364 | 0.256 | 39.7% | 3 |
+| Tone | 否 | 997 | 0.297 | 41.0% | 9 |
+| 贪心选词 | 是 | 150 | 0.422 | 46.8% | 75 |
+| 量化词特征岭回归 | 是 | 631 | 0.454 | 51.7% | 52 |
+| 词频朴素贝叶斯 | 是 | — | 0.390 | 54.3% | 7 |
+| 字符 SVM | 是 | — | 0.452 | 53.0% | 54 |
+
+631 字节的[数值预测器](research/frozen/ridge_word.py)学到了 512 个有符号权重。它漏掉了 147 条敌意回复，另误报 93 条。它与 SVM 的分数很接近，调整标签阈值后排名会改变。用过同领域训练数据的方法有额外优势。详见[完整对照、置信区间、消融实验与复现步骤](research/README-zh_CN.md)。
+
 ## 三分类回归检查
 
 以下将 18、30、29 条自编样例的混淆矩阵相加后计算指标。共 77 条，曾多次用于迭代。相同字节上限下，预设词表由 AI 协助编写，没有根据这次评估结果搜索。它们不代表独立人类专家的表现。
@@ -81,18 +101,14 @@ Base85 字符串中包含 88 条压缩线索。程序先屏蔽成对双引号内
 
 ```sh
 python3 -m unittest discover -s tests
-python3 -m benchmarks.evaluate
+python3 -m benchmarks.threeway
 ```
 
-可选的复现实验需要下载以下公开语料。搜索程序使用对照版本中保存的候选词表，以及语料的训练集与开发集。最后一条命令对比各版默认预测、固定词典和专用模式。部署时无需这些临时数据文件。
+可选的复现实验需要下载以下公开语料。如果 Figshare 拒绝下载，请参阅[复现说明](research/README-zh_CN.md)。搜索程序使用对照版本中保存的候选词表，以及语料的训练集与开发集。最后一条命令对比各版默认预测、固定词典和专用模式。部署时无需这些临时数据文件。
 
 ```sh
 data=$(mktemp -d)
-for name in wikipedia-politeness-corpus stack-exchange-politeness-corpus; do
-  curl -fsSL --proto '=https' "https://zissou.infosci.cornell.edu/convokit/datasets/$name/$name.zip" -o "$data/$name.zip"
-done
-curl -fsSL --proto '=https' https://ndownloader.figshare.com/files/7554634 -o "$data/attack_annotated_comments.tsv"
-curl -fsSL --proto '=https' https://ndownloader.figshare.com/files/7554637 -o "$data/attack_annotations.tsv"
+python3 -m research.download "$data" --with-proxies
 python3 -m discovery.compact "$data" "$data/tone.py" --budget 1000
 python3 -I -S "$data/tone.py" "Thank you!"
 python3 -m discovery.micro "$data/micro.py" --train "$data"
@@ -106,3 +122,4 @@ python3 -m benchmarks.compact "$data"
 
 - Ellery Wulczyn, Nithum Thain & Lucas Dixon (2016), [Wikipedia Talk Labels · Personal Attacks](https://doi.org/10.6084/m9.figshare.4054689.v6) · [CC0](https://meta.wikimedia.org/wiki/Research:Detox/Data_Release#License)
 - Danescu-Niculescu-Mizil et al. (ACL 2013), Stanford Politeness Corpus · [Wikipedia](https://convokit.cornell.edu/documentation/wiki_politeness.html) · [Stack Exchange](https://convokit.cornell.edu/documentation/stack_politeness.html) · © 2017–2020 The ConvoKit Developers · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Walker et al. (LREC 2012), [Internet Argument Corpus](https://aclanthology.org/L12-1643/) · [FourForums v1](https://github.com/sl-m-lab/Internet-Argument-Corpus/tree/95e3d0dc188220935016320ef3da5936a6508a2a/v1)

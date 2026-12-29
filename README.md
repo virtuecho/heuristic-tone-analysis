@@ -2,7 +2,9 @@
 
 English | [简体中文](./README-zh_CN.md)
 
-A **byte-budget experiment in English lexical rules**. The predictors match strings or combine weighted phrase groups. Bytes measure the source plus its vocabulary. This experiment establishes neither language understanding nor a new NLP algorithm. A language model assisted with coding. Its independent contribution has not been measured.
+How far do **English keyword rules** go in 154 to 997 bytes? The three shipped programs match substrings, words or weighted phrase groups. Source bytes include the vocabulary and runtime code. A language model helped write the code. The experiment does not establish a new algorithm, semantic understanding or a benefit from using a language model.
+
+**The 997-byte program found only 9 of 199 hostile replies** on the [external forum evaluation](research/README.md). It is a code-size experiment. Do not use its labels to moderate people.
 
 **Start with [src/tone.py](src/tone.py).** All three versions are ready to use in `src/`. Copy any one file to classify short English messages offline with Python 3.9+. Each provides `predict(text)` and needs no export, training or third-party packages.
 
@@ -43,6 +45,24 @@ In the Python example, change the import to `from src.micro import predict` or `
 
 Both smaller files contain offensive English terms and skip negation and quotation handling. In `micro.py`, the two groups score +1 and −2, so matching both yields hostile. In `nano.py`, attack fragments take priority over friendly fragments, with neutral as the fallback. Substring matches can misfire.
 
+## Three-class evaluation on forum replies
+
+On 1,677 held-out replies from 328 FourForums discussions, the ground truth comes from human attitude scores converted to three bands. Annotators saw context. Programs saw only the reply. Macro-F1 gives equal weight to all three classes. The last column counts correct hostile predictions out of 199.
+
+| Method | IAC training | Source bytes | Macro-F1 | Accuracy | Hostile found |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Training majority | Yes | — | 0.223 | 50.2% | 0 |
+| Fixed lexicon | No | 154 | 0.269 | 38.9% | 13 |
+| Nano | No | 154 | 0.222 | 38.9% | 1 |
+| Micro | No | 364 | 0.256 | 39.7% | 3 |
+| Tone | No | 997 | 0.297 | 41.0% | 9 |
+| Greedy word rules | Yes | 150 | 0.422 | 46.8% | 75 |
+| Quantized word ridge | Yes | 631 | 0.454 | 51.7% | 52 |
+| Word Naive Bayes | Yes | — | 0.390 | 54.3% | 7 |
+| Character SVM | Yes | — | 0.452 | 53.0% | 54 |
+
+The 631-byte [numeric predictor](research/frozen/ridge_word.py) learns 512 signed weights. It missed 147 hostile replies and flagged 93 others incorrectly. Its score and the SVM's are close. Changing the label thresholds changes the ranking. The trained models have an in-domain advantage. See the [full comparison, uncertainty, ablations and reproduction steps](research/README.md).
+
 ## Three-class regression checks
 
 These metrics pool confusion matrices across 18, 30 and 29 project-written examples. All 77 were reused in development. The fixed lexicons use the same source-byte ceilings. They were written with AI assistance and frozen before scoring, without a search against these results. They do not represent independent human experts.
@@ -81,18 +101,14 @@ From the repository root, run the offline tests and local benchmark.
 
 ```sh
 python3 -m unittest discover -s tests
-python3 -m benchmarks.evaluate
+python3 -m benchmarks.threeway
 ```
 
-Optional reproduction requires the public datasets below. The search uses the cached cue vocabulary in the reference implementation and the training and development splits. The final command compares defaults, lexicons and specialist modes. Temporary data files are unnecessary for inference.
+Optional reproduction uses the public datasets below. See the [download instructions](research/README.md) if Figshare rejects a request. The search uses the cached cue vocabulary in the reference implementation and the training and development splits. The final command compares defaults, lexicons and specialist modes. Temporary data files are unnecessary for inference.
 
 ```sh
 data=$(mktemp -d)
-for name in wikipedia-politeness-corpus stack-exchange-politeness-corpus; do
-  curl -fsSL --proto '=https' "https://zissou.infosci.cornell.edu/convokit/datasets/$name/$name.zip" -o "$data/$name.zip"
-done
-curl -fsSL --proto '=https' https://ndownloader.figshare.com/files/7554634 -o "$data/attack_annotated_comments.tsv"
-curl -fsSL --proto '=https' https://ndownloader.figshare.com/files/7554637 -o "$data/attack_annotations.tsv"
+python3 -m research.download "$data" --with-proxies
 python3 -m discovery.compact "$data" "$data/tone.py" --budget 1000
 python3 -I -S "$data/tone.py" "Thank you!"
 python3 -m discovery.micro "$data/micro.py" --train "$data"
@@ -106,3 +122,4 @@ The model contains derived phrase groups. The code uses [Apache 2.0](LICENSE). K
 
 - Ellery Wulczyn, Nithum Thain & Lucas Dixon (2016), [Wikipedia Talk Labels · Personal Attacks](https://doi.org/10.6084/m9.figshare.4054689.v6) · [CC0](https://meta.wikimedia.org/wiki/Research:Detox/Data_Release#License)
 - Danescu-Niculescu-Mizil et al. (ACL 2013), Stanford Politeness Corpus · [Wikipedia](https://convokit.cornell.edu/documentation/wiki_politeness.html) · [Stack Exchange](https://convokit.cornell.edu/documentation/stack_politeness.html) · © 2017–2020 The ConvoKit Developers · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Walker et al. (LREC 2012), [Internet Argument Corpus](https://aclanthology.org/L12-1643/) · [FourForums v1](https://github.com/sl-m-lab/Internet-Argument-Corpus/tree/95e3d0dc188220935016320ef3da5936a6508a2a/v1)
