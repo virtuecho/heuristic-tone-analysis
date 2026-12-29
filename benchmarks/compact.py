@@ -4,6 +4,7 @@ from pathlib import Path
 
 from benchmarks import attacks, politeness, reference
 from benchmarks.evaluate import metrics, read_data
+from discovery import micro
 from src import tone
 
 
@@ -13,7 +14,7 @@ def evaluate(directory):
     stack = [(x, y) for x, y in politeness.read_archive(directory, "stack-exchange")
              if politeness.key(x) not in seen]
     for name, predict in [("reference", lambda x: reference.analyze(x)["label"]),
-                          ("compact", tone.predict)]:
+                          ("compact", tone.predict), ("micro", micro.predict)]:
         print(name)
         for split in ("test", "challenge", "context_test"):
             rows = read_data(split)

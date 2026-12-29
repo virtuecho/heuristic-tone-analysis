@@ -2,7 +2,7 @@
 
 [English](./README.md) | **简体中文**
 
-**一个函数，包含权重共 1,018 字节。** 只需复制 [src/tone.py](src/tone.py)，用 Python 3.9+ 即可离线识别英文短句的语气。仅依赖标准库。
+**一个函数，包含权重共 997 字节。** 只需复制 [src/tone.py](src/tone.py)，用 Python 3.9+ 即可离线识别英文短句的语气。仅依赖标准库。
 
 ```sh
 python3 src/tone.py "Could you please shut up?"
@@ -19,24 +19,36 @@ predict("Please shut up.")     # hostile
 
 ## 工作原理
 
-Base85 字符串里存放了用 zlib 压缩的 91 个词和短语。每组的序号从零开始，减去四就是该组的权重。程序先屏蔽成对双引号中的内容和简单否定，再把命中的权重相加，**每个分值只计一次**。总分至少为 2 时判为友善，至多为 −2 时判为敌意，其余判为中性。
+Base85 字符串中包含 88 条压缩线索。程序先屏蔽成对双引号内的文字和部分否定表达，再按整词匹配。至少三个字母的词根可以匹配常见词尾，例如 `clown` 也能匹配 `clowns`。每组的权重为从零开始的序号减六，**每个分值只计一次**。总分至少为 2 判为友善，至多为 −3 判为敌意，其余判为中性。
 
-例如 “Could you please shut up?” 中的 `could`、`could you` 和 `please` 都属于 +2 组，只加一次。再算上 `shut up` 的 −4，结果是 −2。这样重复的礼貌用语就不会掩盖直接的攻击。
+- “Could you please shut up?” 中 `could` 和 `please` 同属 +3 组，再加上 `you` 的 −1 和 `shut up` 的 −6，合计 −4。
+- “You are stupid.” 中 `you` 的 −1 和 `stupid` 的 −2 合计 −3。两者单独出现时都不足以判为敌意。仅凭同句出现仍可能误判，例如 “You found a stupid bug.”。
 
-[搜索程序](discovery/compact.py)先固定来自早期规则和实验的 50 条线索，再根据攻击、礼貌度和三分类样例的训练误差，选出另外 41 条线索及其整数权重。在**整个文件不超过 1,024 字节**的限制下，程序按三项开发集 F1 的总和选择版本。候选词表和排除项包含人工选择。
+[搜索程序](discovery/compact.py)从 54 条固定线索出发，按训练误差选取整数权重，同时删除同分的重复短语。程序比较三项开发集 F1 的总和，并把整个文件限制在 1,000 字节内。初始规则和候选词表包含人工选择。
 
-## 压缩的代价
+## 可选的 364 字节实验版
 
-[旧版](EXPERIMENTS-zh_CN.md)有 13 个函数，文件大小为 9,705 字节。新版缩小了 89.5%。下表使用两版默认的三分类输出，每次对照一个二分类目标计算 F1。
+在仓库根目录运行以下命令即可离线导出一个独立文件。输出路径必须尚不存在。
 
-| 预测与数据集标签的对应关系 | 评论数 | 旧版 F1 | 精简版 F1 |
-| --- | ---: | ---: | ---: |
-| 敌意与任何攻击 · Wikimedia | 22,991 | 0.631 | 0.613 |
-| 敌意与针对收件人的攻击 · Wikimedia | 22,991 | 0.631 | 0.589 |
-| 友善与礼貌 · 维基百科 | 874 | 0.583 | 0.564 |
-| 友善与礼貌 · Stack Exchange | 6,603 | 0.327 | 0.332 |
+```sh
+python3 -m discovery.micro micro.py
+python3 -I -S micro.py "Please shut up."
+```
 
-对照任何攻击标签，精确率从 78.8% 提高到 82.4%，召回率从 52.6% 降至 48.8%。精简版会漏掉约一半标注为攻击的评论。这些数据集已用于前几轮评估，本次用作回归检查。这些代理指标无法说明整体三分类准确率。反讽、引用和陌生表达仍容易误判。
+实验版保留 `predict(text)` 和命令行接口。两个可读的英文词组分别计 +1 和 −2 分，含有辱骂词。两组同时命中时判为敌意。它不处理否定和引用，在 29 条上下文样例中只答对 12 条，默认版答对 24 条。
+
+## 同口径评估
+
+[早期对照版](EXPERIMENTS-zh_CN.md)为 9,705 字节，含 13 个函数。下表对照各版的默认三分类结果，每行按一个二分类目标计算 F1。
+
+| 预测与标签 | 评论数 | 9,705 B | 997 B | 364 B |
+| --- | ---: | ---: | ---: | ---: |
+| 敌意与任何攻击 · Wikimedia | 22,991 | 0.631 | 0.656 | 0.616 |
+| 敌意与针对收件人的攻击 · Wikimedia | 22,991 | 0.631 | 0.615 | 0.593 |
+| 友善与礼貌 · 维基百科 | 874 | 0.583 | 0.563 | 0.535 |
+| 友善与礼貌 · Stack Exchange | 6,603 | 0.327 | 0.334 | 0.301 |
+
+相较上一版（1,018 字节），任何攻击的召回率从 48.8% 提升到 54.6%，精确率从 82.4% 降至 82.2%。这些数据集已多次使用，适合回归检查。代理指标无法说明整体三分类准确率。
 
 **接口变更。** `predict(text)` 返回标签字符串。需要旧版 JSON 输出、`analyze`、`--explain`、`--attack` 或 `--politeness` 时，请使用 [benchmarks/reference.py](benchmarks/reference.py)。
 
@@ -49,7 +61,7 @@ python3 -m unittest discover -s tests
 python3 -m benchmarks.evaluate
 ```
 
-可选的复现实验需要下载以下公开语料。搜索程序使用对照版本中保存的候选词表，以及语料的训练集与开发集。最后一条命令比较仓库中提交的两个版本。部署时无需这些临时数据文件。
+可选的复现实验需要下载以下公开语料。搜索程序使用对照版本中保存的候选词表，以及语料的训练集与开发集。最后一条命令比较仓库中的三个版本。部署时无需这些临时数据文件。
 
 ```sh
 data=$(mktemp -d)
@@ -58,8 +70,9 @@ for name in wikipedia-politeness-corpus stack-exchange-politeness-corpus; do
 done
 curl -fsSL --proto '=https' https://ndownloader.figshare.com/files/7554634 -o "$data/attack_annotated_comments.tsv"
 curl -fsSL --proto '=https' https://ndownloader.figshare.com/files/7554637 -o "$data/attack_annotations.tsv"
-python3 -m discovery.compact "$data" "$data/tone.py" --budget 1024
+python3 -m discovery.compact "$data" "$data/tone.py" --budget 1000
 python3 -I -S "$data/tone.py" "Thank you!"
+python3 -m discovery.micro "$data/micro.py" --train "$data"
 python3 -m benchmarks.compact "$data"
 ```
 

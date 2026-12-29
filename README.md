@@ -2,7 +2,7 @@
 
 English | [简体中文](./README-zh_CN.md)
 
-**One function, 1,018 bytes including weights.** Copy [src/tone.py](src/tone.py) anywhere and run it with Python 3.9+. It classifies short English messages offline using only the standard library.
+**One function, 997 bytes including weights.** Copy [src/tone.py](src/tone.py) anywhere and run it with Python 3.9+. It classifies short English messages offline using only the standard library.
 
 ```sh
 python3 src/tone.py "Could you please shut up?"
@@ -19,24 +19,36 @@ predict("Please shut up.")     # hostile
 
 ## How it works
 
-The Base85 string holds 91 words and phrases compressed with zlib. A phrase's group index minus four gives its weight. After masking paired double quotes and simple negations, `predict` sums the **distinct matching weights**. Scores of 2 or more mean friendly, −2 or less mean hostile, and the rest mean neutral.
+The Base85 string holds 88 compressed cues. After masking paired double quotes and some negations, the classifier matches whole words. Stems of at least three letters can take common endings, so `clown` matches `clowns`. The zero-based group index minus six is the weight. **Each distinct weight counts once.** Scores of 2 or more are friendly, −3 or less are hostile, and the rest are neutral.
 
-In “Could you please shut up?”, `could`, `could you` and `please` all contribute the same +2, counted once. `shut up` contributes −4. The total is −2. This keeps repeated courtesy from hiding a direct insult.
+- In “Could you please shut up?”, `could` and `please` share +3. Adding −1 for `you` and −6 for `shut up` gives −4.
+- In “You are stupid.”, −1 for `you` and −2 for `stupid` give −3. Neither is enough alone. Co-occurrence can still mislead the classifier, as in “You found a stupid bug.”
 
-The [search](discovery/compact.py) starts with 50 fixed cues drawn from earlier rules and experiments. It selects 41 more with integer weights by reducing a training loss across attack, politeness and three-way examples. Candidate selection balances three development F1 scores under a 1,024-byte **whole-file** budget. The vocabulary and exclusions include manual choices.
+The [search](discovery/compact.py) starts with 54 fixed cues, selects integer weights by training loss and removes redundant phrases within each group. It ranks candidates by the sum of three development F1 scores under a 1,000-byte whole-file budget. Seed rules and vocabulary include manual choices.
 
-## What compression costs
+## Optional 364-byte experiment
 
-The [previous implementation](EXPERIMENTS.md) used 9,705 bytes and 13 functions. The new file is 89.5% smaller. Both columns below use the default three-way decision, evaluated against one binary target at a time.
+Export a standalone file offline from the project root. Choose an output path that does not already exist.
 
-| Target and dataset | Comments | Previous F1 | Compact F1 |
-| --- | ---: | ---: | ---: |
-| Hostile vs any attack · Wikimedia | 22,991 | 0.631 | 0.613 |
-| Hostile vs recipient attack · Wikimedia | 22,991 | 0.631 | 0.589 |
-| Friendly vs polite · Wikipedia | 874 | 0.583 | 0.564 |
-| Friendly vs polite · Stack Exchange | 6,603 | 0.327 | 0.332 |
+```sh
+python3 -m discovery.micro micro.py
+python3 -I -S micro.py "Please shut up."
+```
 
-For any attack, precision rose from 78.8% to 82.4% while recall fell from 52.6% to 48.8%. The compact classifier misses about half the marked attacks. These previously evaluated sets are regression checks. The proxy labels cannot establish overall three-way accuracy. Sarcasm, quotations and unfamiliar phrasing remain difficult.
+The export keeps `predict(text)` and the CLI. Two readable English phrase groups score +1 and −2 and include offensive terms. Matching both yields hostile. The export skips negation and quotation handling. It classified 12 of 29 context examples correctly, compared with 24 for the default.
+
+## Comparable results
+
+The [earlier reference](EXPERIMENTS.md) has 13 functions and 9,705 bytes. Each row scores the default three-way predictions against one binary target using F1.
+
+| Prediction and target | Comments | 9,705 B | 997 B | 364 B |
+| --- | ---: | ---: | ---: | ---: |
+| Hostile vs any attack · Wikimedia | 22,991 | 0.631 | 0.656 | 0.616 |
+| Hostile vs recipient attack · Wikimedia | 22,991 | 0.631 | 0.615 | 0.593 |
+| Friendly vs polite · Wikipedia | 874 | 0.583 | 0.563 | 0.535 |
+| Friendly vs polite · Stack Exchange | 6,603 | 0.327 | 0.334 | 0.301 |
+
+Compared with the preceding 1,018-byte model, any-attack recall rose from 48.8% to 54.6% and precision fell from 82.4% to 82.2%. These reused datasets serve as regression checks. The proxy metrics do not measure overall three-way accuracy.
 
 **API change.** `predict(text)` returns a label string. For the earlier JSON output, `analyze`, `--explain`, `--attack` or `--politeness`, use [benchmarks/reference.py](benchmarks/reference.py).
 
@@ -49,7 +61,7 @@ python3 -m unittest discover -s tests
 python3 -m benchmarks.evaluate
 ```
 
-Optional reproduction requires the public datasets below. The search uses the cached cue vocabulary in the reference implementation and the training and development splits. The final command compares the two committed versions. Temporary data files are unnecessary for inference.
+Optional reproduction requires the public datasets below. The search uses the cached cue vocabulary in the reference implementation and the training and development splits. The final command compares the three bundled versions. Temporary data files are unnecessary for inference.
 
 ```sh
 data=$(mktemp -d)
@@ -58,8 +70,9 @@ for name in wikipedia-politeness-corpus stack-exchange-politeness-corpus; do
 done
 curl -fsSL --proto '=https' https://ndownloader.figshare.com/files/7554634 -o "$data/attack_annotated_comments.tsv"
 curl -fsSL --proto '=https' https://ndownloader.figshare.com/files/7554637 -o "$data/attack_annotations.tsv"
-python3 -m discovery.compact "$data" "$data/tone.py" --budget 1024
+python3 -m discovery.compact "$data" "$data/tone.py" --budget 1000
 python3 -I -S "$data/tone.py" "Thank you!"
+python3 -m discovery.micro "$data/micro.py" --train "$data"
 python3 -m benchmarks.compact "$data"
 ```
 
