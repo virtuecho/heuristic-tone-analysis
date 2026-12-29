@@ -67,6 +67,8 @@ The 631-byte [numeric predictor](research/frozen/ridge_word.py) learns 512 signe
 
 A [622-byte follow-up](research/POSITION.md) can distinguish who receives praise in a narrow set of sentence patterns. A 500-byte hand-coded control also passes those synthetic tests.
 
+[Direct three-class annotation](research/BLIND.md) has a fixed sample of 150 new comments. Independent reader labels are still pending.
+
 ## Three-class regression checks
 
 These metrics pool confusion matrices across 18, 30 and 29 project-written examples. All 77 were reused in development. The fixed lexicons use the same source-byte ceilings. They were written with AI assistance and frozen before scoring, without a search against these results. They do not represent independent human experts.
