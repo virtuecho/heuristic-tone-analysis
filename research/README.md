@@ -102,6 +102,8 @@ Cells after the counts show macro-F1. No model was reselected. The official subs
 
 Run `python3 -m benchmarks.contrasts` for all standalone controls or `python3 -m benchmarks.contrasts --misses tone` to inspect individual errors. The cases are public now. Improvements on them are exploratory.
 
+[Position experiment · Swapping the target](POSITION.md)
+
 ## What was fixed
 
 The [plan](PROTOCOL.md) was committed at `27dba85`. The [development results](results/development.json), model settings and [standalone controls](frozen) were committed at `39251c8` before evaluating the held-out discussions. This is a repository record. No external registration or independent replication took place.

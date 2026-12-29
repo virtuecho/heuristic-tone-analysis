@@ -102,6 +102,8 @@
 
 运行 `python3 -m benchmarks.contrasts` 查看所有单文件对照，或用 `python3 -m benchmarks.contrasts --misses tone` 查看具体错句。这些样例已经公开，后续在这些题上的改进只算探索。
 
+[位置实验 · 交换评价对象](POSITION-zh_CN.md)
+
 ## 事先固定的内容
 
 [评估方案](PROTOCOL-zh_CN.md)在 `27dba85` 提交。[开发集结果](results/development.json)、模型配置和[单文件对照程序](frozen)在 `39251c8` 提交，随后才对留出的讨论评分。这是仓库内的时间记录，未经外部平台预注册或第三方复现。
