@@ -6,6 +6,7 @@ from pathlib import Path
 import zlib
 
 from benchmarks.evaluate import LABELS
+from benchmarks.fixed import directional
 from research.role_pairs import baseline, pairs, tokens
 
 RADIUS = 4
@@ -80,9 +81,11 @@ def evaluate(fn, split):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--export", type=Path, help="Write the two compiled research controls.")
+    parser.add_argument("--iac", type=Path, help="Report descriptive coverage on IAC training replies only.")
     args = parser.parse_args()
     models = {"same-bag": baseline, "nearest": lambda text: baseline(text, nearest=True)}
-    sizes = {}
+    models["directional"] = directional.predict
+    sizes = {"directional": Path(directional.__file__).stat().st_size}
     for name, source in programs().items():
         sizes[name] = len(source.encode())
         if sizes[name] > 997:
@@ -98,3 +101,17 @@ if __name__ == "__main__":
         for name, fn in models.items():
             scores = evaluate(fn, split)
             print(f"{split:<14} {name:<10} {sizes.get(name, '-'):>4} B  {sum(scores.values()):>3} {dict(scores)}")
+
+    if args.iac:
+        from benchmarks import iac
+        from benchmarks.threeway import confusion, summary
+        from src import tone
+
+        rows = iac.load(args.iac)[0]["train"]
+        truth = [r.label() for r in rows]
+        print("IAC training replies only. Descriptive coverage, no model selection.")
+        for name, fn in (("tone", tone.predict), ("directional", directional.predict),
+                         ("smooth", models["smooth"])):
+            guesses = [fn(r.text) for r in rows]
+            result = summary(confusion(truth, guesses))
+            print(name, dict(Counter(guesses)), f"macro-F1={result['macro_f1']:.3f}")
