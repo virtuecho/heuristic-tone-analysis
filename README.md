@@ -46,7 +46,7 @@ python3 -m benchmarks.evaluate
 
 The first version fixes the three rule groups and searches only their weights. The search compares 125 combinations on 15 development examples. It maximizes macro-F1, breaks ties by accuracy, then prefers the smallest sum of absolute weights. It only prints the recommendation. The standalone [tone.py](src/tone.py) already includes the selected weights `(2, -1, -3)`.
 
-Both TSV files contain English examples written for this project. Each line holds a label and text separated by a tab. Tune rules and weights only on the [development set](datasets/dev.tsv). Reserve the [test set](datasets/test.tsv) of six examples per class for evaluation. If test errors inform changes, use fresh examples for the next evaluation.
+The original two TSV files contain English examples written for this project. Each line holds a label and text separated by a tab. Tune rules and weights only on the [development set](datasets/dev.tsv). Reserve the [test set](datasets/test.tsv) of six examples per class for evaluation. If test errors inform changes, use fresh examples for the next evaluation.
 
 | Method | Test accuracy | Macro-F1 |
 | --- | ---: | ---: |
@@ -58,6 +58,19 @@ The benchmark also reports source size in bytes, mean time per message over repe
 ## Limitations
 
 This small sample only checks the workflow. The classifier mistook the time reference in “Are we meeting right now?” for pressure. It missed the kindness in “That was very thoughtful of you.” and the hostility in “You clearly have no brain.” It handles limited forms of negation and struggles with sarcasm, quotations and conversational context. Only English is supported. A neutral result for Chinese or other languages is unreliable.
+
+## Experiment 2 · Learning phrases
+
+Run `python3 -m discovery.phrases` to print the learned rules, scores and changed predictions. The standalone classifier is unchanged.
+
+The learner counts sequences of one to four words in 48 original [training examples](datasets/train.tsv). A phrase must occur in at least two messages, all friendly or all hostile. When a longer phrase covers exactly the same messages, the learner drops the shorter fragment. This yielded 17 rules, including “kind of you” and “spare me”. The experiment applies them only to neutral predictions. Conflicting matches stay neutral.
+
+| Evaluation set | Original accuracy | With phrases | Macro-F1 before → after |
+| --- | ---: | ---: | ---: |
+| Original test | 15/18 | 15/18 | 0.837 → 0.837 |
+| [Challenge](datasets/challenge.tsv) | 13/30 | 19/30 | 0.385 → 0.648 |
+
+The challenge uses new sentences written for this experiment, including training phrases in new contexts. It measures phrase reuse, not performance on real conversations. The fallback corrected nine predictions but introduced three false accusations of hostility involving a literal clown, quoted speech and negation. For example, “You're not a fool.” matched “a fool”. Keep both evaluation sets out of training.
 
 ## Contributing
 
