@@ -37,3 +37,32 @@ class LearningTests(unittest.TestCase):
         rows = sample()
         for model in fit(rows).values():
             self.assertEqual(list(model.predict([r.text for r in rows])), [r.label() for r in rows])
+
+    def test_hash_export_matches_sparse_features(self):
+        import numpy as np
+        from research.hashed import PATTERNS, classify, features, render
+        texts = ["", "Cool!", "Cool! Cool!", "x", "alpha\nbeta", "can't", "naïve 🐍"]
+        for kind in PATTERNS:
+            for width in (1, 251, 512):
+                weights = np.random.default_rng(27).integers(-128, 128, size=width, dtype=np.int8)
+                source = render(kind, weights, -30, 0)
+                namespace = {}
+                exec(source, namespace)
+                scores = features(texts, kind, width) @ weights
+                self.assertEqual([namespace["predict"](x) for x in texts], classify(scores, -30, 0))
+                if width == 1:
+                    self.assertTrue(all(v in (0, weights[0]) for v in scores))
+
+    def test_hash_thresholds_and_cost(self):
+        import numpy as np
+        from research.hashed import classify, cuts, select
+        self.assertEqual(cuts([0] * 8 + [10, 20], (0.7, 0.9)), [0, 10])
+        self.assertEqual(classify(np.array([-1, 0, 1, 2]), -1, 1),
+                         ["hostile", "neutral", "neutral", "friendly"])
+        rows = sample()
+        models, controls, trials = select(rows, rows)
+        self.assertEqual(set(models), {"ridge-word", "ridge-char"})
+        for name, source in models.items():
+            self.assertLessEqual(len(source.encode()), 997)
+            self.assertIn(name + "-float", controls)
+            self.assertTrue(any(t["macro_f1"] == 1 for t in trials if t["kind"] in name))
