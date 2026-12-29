@@ -26,6 +26,17 @@ The Base85 string holds 88 compressed cues. After masking paired double quotes a
 
 The [search](discovery/compact.py) starts with 54 fixed cues, selects integer weights by training loss and removes redundant phrases within each group. It ranks candidates by the sum of three development F1 scores under a 1,000-byte whole-file budget. Seed rules and vocabulary include manual choices.
 
+## 154-byte experiment
+
+Run these commands at the repository root. Only the exported `nano.py` is needed for inference.
+
+```sh
+python3 -m discovery.micro nano.py --budget 154
+python3 -c 'from nano import predict; print(predict("Please shut up."))'
+```
+
+The 154 bytes include the standard-library import, all matching terms, function, English labels and trailing newline. This version only exposes `predict(text)`, with no CLI. It checks two groups of English fragments, giving attack terms priority over friendly terms and defaulting to neutral. The patterns include offensive language. It ignores negation and quotation, and substring matches can misfire. It got 8 of the original 18 examples right. Export budgets below 364 bytes select this variant, with a minimum of 154 bytes.
+
 ## Optional 364-byte experiment
 
 Export a standalone file offline from the project root. Choose an output path that does not already exist.
@@ -41,12 +52,12 @@ The export keeps `predict(text)` and the CLI. Two readable English phrase groups
 
 The [earlier reference](EXPERIMENTS.md) has 13 functions and 9,705 bytes. Each row scores the default three-way predictions against one binary target using F1.
 
-| Prediction and target | Comments | 9,705 B | 997 B | 364 B |
-| --- | ---: | ---: | ---: | ---: |
-| Hostile vs any attack · Wikimedia | 22,991 | 0.631 | 0.656 | 0.616 |
-| Hostile vs recipient attack · Wikimedia | 22,991 | 0.631 | 0.615 | 0.593 |
-| Friendly vs polite · Wikipedia | 874 | 0.583 | 0.563 | 0.535 |
-| Friendly vs polite · Stack Exchange | 6,603 | 0.327 | 0.334 | 0.301 |
+| Prediction and target | Comments | 9,705 B | 997 B | 364 B | 154 B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Hostile vs any attack · Wikimedia | 22,991 | 0.631 | 0.656 | 0.616 | 0.589 |
+| Hostile vs recipient attack · Wikimedia | 22,991 | 0.631 | 0.615 | 0.593 | 0.558 |
+| Friendly vs polite · Wikipedia | 874 | 0.583 | 0.563 | 0.535 | 0.461 |
+| Friendly vs polite · Stack Exchange | 6,603 | 0.327 | 0.334 | 0.301 | 0.239 |
 
 Compared with the preceding 1,018-byte model, any-attack recall rose from 48.8% to 54.6% and precision fell from 82.4% to 82.2%. These reused datasets serve as regression checks. The proxy metrics do not measure overall three-way accuracy.
 
@@ -61,7 +72,7 @@ python3 -m unittest discover -s tests
 python3 -m benchmarks.evaluate
 ```
 
-Optional reproduction requires the public datasets below. The search uses the cached cue vocabulary in the reference implementation and the training and development splits. The final command compares the three bundled versions. Temporary data files are unnecessary for inference.
+Optional reproduction requires the public datasets below. The search uses the cached cue vocabulary in the reference implementation and the training and development splits. The final command compares the four bundled versions. Temporary data files are unnecessary for inference.
 
 ```sh
 data=$(mktemp -d)
@@ -73,6 +84,7 @@ curl -fsSL --proto '=https' https://ndownloader.figshare.com/files/7554637 -o "$
 python3 -m discovery.compact "$data" "$data/tone.py" --budget 1000
 python3 -I -S "$data/tone.py" "Thank you!"
 python3 -m discovery.micro "$data/micro.py" --train "$data"
+python3 -m discovery.micro "$data/nano.py" --budget 154 --train "$data"
 python3 -m benchmarks.compact "$data"
 ```
 

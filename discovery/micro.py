@@ -20,6 +20,37 @@ if __name__=='__main__':print(predict(' '.join(sys.argv[1:])))
 """
 
 
+NANO_PRESET = ('fag|fuck|idiot|shit|shut up|suck', '\\bplease|help|thank')
+NANO = """import re
+def predict(t):s=re.search;return s('{}',t,2)and'hostile'or s(r'{}',t,2)and'friendly'or'neutral'
+"""
+
+
+def nano_match(text, pool):
+    # Only use constrained literal stems. A boundary protects "displeased".
+    lower = text.lower()
+    hits = {c for c in pool if len(c) >= 3 and c != "please" and c in lower}
+    if re.search(r"\bplease", lower):
+        hits.add(r"\bplease")
+    if "thank" in lower:
+        hits.add("thank")
+    return hits
+
+
+def nano_predict(text):
+    attack, friendly = NANO_PRESET
+    if re.search(attack, text, re.I):
+        return "hostile"
+    return "friendly" if re.search(friendly, text, re.I) else "neutral"
+
+
+def nano_render(weights=None):
+    if weights is None:
+        return NANO.format(*NANO_PRESET)
+    return NANO.format(*("|".join(sorted(c for c in weights if weights[c] == w))
+                         for w in (-2, 1)))
+
+
 def predict(text):
     """Benchmark the frozen pair of patterns without loading generated code."""
     value = sum(w for w, pattern in PRESET if re.search(r'\b(' + pattern + r')\b', text.lower()))
@@ -43,9 +74,12 @@ def match(text, pool):
     return keys & pool
 
 
-def fit(rows, budget, penalty):
+def fit(rows, budget, penalty, nano=False):
     weights = {"thanks": 1, "please": 1, "thank you": 1, "idiot": -2, "shut up": -2}
-    if len(render(weights).encode()) > budget:
+    if nano:
+        weights = {"thank": 1, r"\bplease": 1, "shut up": -2}
+    initial = len((nano_render if nano else render)(weights).encode())
+    if initial > budget:
         raise ValueError("Budget too small for the micro model")
 
     # Cover new positives per byte, discounting candidates that also cover negatives.
@@ -67,7 +101,7 @@ def fit(rows, budget, penalty):
     covered = {1: set(), -2: set()}
     for cue, w in weights.items():
         covered[w].update(index[cue])
-    remaining = budget - len(render(weights).encode())
+    remaining = budget - initial
     while remaining > 1:
         options = []
         for cue, ids in index.items():
@@ -92,13 +126,13 @@ def fit(rows, budget, penalty):
     return weights
 
 
-def search(train, dev, budget=365):
+def search(train, dev, budget=365, nano=False):
     best = None
     for penalty in (0.25, 0.5, 0.75, 1.0):
-        weights = fit(train, budget, penalty)
+        weights = fit(train, budget, penalty, nano)
         # Tripling both weights maps the two bands to the compact evaluator.
         scores = assess({c: 3 * w for c, w in weights.items()}, dev)
-        code = render(weights)
+        code = (nano_render if nano else render)(weights)
         rank = (sum(scores), -len(code.encode()))
         if best is None or rank > best[0]:
             best = rank, code, scores
@@ -112,10 +146,17 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--train", type=Path, help="Refit from the public data directory")
-    parser.add_argument("--budget", type=int, default=365)
+    parser.add_argument("--budget", type=int, default=365,
+                        help="Maximum file size in bytes. Below 364, export a function without a CLI.")
     args = parser.parse_args()
-    code = search(*data(args.train, match), args.budget) if args.train else render()
-    if len(code.encode()) > args.budget:
-        parser.error("The frozen model exceeds this budget. Use --train to refit.")
+    if args.budget < 154:
+        parser.error("The smallest supported budget is 154 bytes.")
+    nano = args.budget < len(render().encode())
+    if args.train:
+        rows = data(args.train, nano_match if nano else match)
+        code = search(*rows, args.budget, nano)
+    else:
+        code = nano_render() if nano else render()
+    print(f"Writing {len(code.encode())} bytes to {args.output}")
     with args.output.open("x", encoding="utf8") as output:
         output.write(code)

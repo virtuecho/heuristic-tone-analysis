@@ -1,10 +1,12 @@
 import ast
+import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
 
+from benchmarks.evaluate import read_data
 from discovery import micro
 
 
@@ -24,6 +26,34 @@ class MicroTests(unittest.TestCase):
                 ).strip()
                 self.assertEqual(actual, expected)
                 self.assertEqual(actual, micro.predict(text))
+
+    def test_nano_standalone(self):
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "nano.py"
+            subprocess.run([sys.executable, "-m", "discovery.micro", str(file), "--budget", "154"],
+                           check=True, capture_output=True)
+            source = file.read_bytes()
+            self.assertEqual(len(source), 154)
+            self.assertEqual([f.name for f in ast.walk(ast.parse(source))
+                              if isinstance(f, ast.FunctionDef)], ["predict"])
+            texts = ["Please shut up.", "THANK YOU!", "I disagree.", "displeased"]
+            for split in ("test", "challenge", "context_test"):
+                texts.extend(x for _, x in read_data(split))
+            script = ("import json,runpy,sys; predict=runpy.run_path('nano.py')['predict']; "
+                      "print(json.dumps([predict(x) for x in json.load(sys.stdin)]))")
+            output = subprocess.check_output([sys.executable, "-I", "-S", "-c", script],
+                                             input=json.dumps(texts), cwd=folder, text=True)
+            actual = json.loads(output)
+            self.assertEqual(actual[:4], ["hostile", "friendly", "neutral", "neutral"])
+            self.assertEqual(actual, [micro.nano_predict(x) for x in texts])
+
+    def test_nano_search(self):
+        rows = [({"praise"}, "friendly"), ({"abuse"}, "hostile")]
+        model = micro.fit(rows, 154, 0.5, nano=True)
+        self.assertEqual((model["praise"], model["abuse"]), (1, -2))
+        self.assertLessEqual(len(micro.nano_render(model).encode()), 154)
+        self.assertFalse(micro.nano_match("displeased", {"please"}))
+        self.assertIn(r"\bplease", micro.nano_match("PLEASE!", {"please"}))
 
     def test_training_and_size_limit(self):
         pool = {"praise", "abuse", "good point"}

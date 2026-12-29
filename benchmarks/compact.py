@@ -14,7 +14,8 @@ def evaluate(directory):
     stack = [(x, y) for x, y in politeness.read_archive(directory, "stack-exchange")
              if politeness.key(x) not in seen]
     for name, predict in [("reference", lambda x: reference.analyze(x)["label"]),
-                          ("compact", tone.predict), ("micro", micro.predict)]:
+                          ("compact", tone.predict), ("micro", micro.predict),
+                          ("nano", micro.nano_predict)]:
         print(name)
         for split in ("test", "challenge", "context_test"):
             rows = read_data(split)
