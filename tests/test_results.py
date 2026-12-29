@@ -1,5 +1,6 @@
 """Check the aggregate record without data, model fitting or third-party libraries."""
 from hashlib import sha256
+from importlib.util import find_spec
 import json
 from pathlib import Path
 import unittest
@@ -71,3 +72,33 @@ class ResultTests(unittest.TestCase):
                 self.assertAlmostEqual(result["f1"], 2 * tp / (2 * tp + fp + fn))
                 self.assertAlmostEqual(result["precision"], tp / (tp + fp))
                 self.assertAlmostEqual(result["recall"], tp / (tp + fn))
+
+    @unittest.skipUnless(find_spec("sklearn"), "Install the optional research requirements")
+    def test_independent_sklearn_recalculation(self):
+        import numpy as np
+        from sklearn.metrics import accuracy_score, precision_recall_fscore_support
+
+        def verify(matrix, metrics):
+            # Expand counts only, with no access to individual comments.
+            pairs = np.indices(matrix.shape).reshape(2, -1)
+            truth, predicted = np.repeat(pairs, matrix.ravel(), axis=1)
+            p, r, f, support = precision_recall_fscore_support(
+                truth, predicted, labels=range(len(matrix)), average=None, zero_division=0)
+            for i, row in metrics.items():
+                np.testing.assert_allclose([p[i], r[i], f[i]], [row["precision"], row["recall"], row["f1"]],
+                                           rtol=0, atol=1e-14)
+                if "support" in row:
+                    self.assertEqual(row["support"], support[i])
+            return accuracy_score(truth, predicted), f.mean()
+
+        for section in (DEV["dev"], TEST["primary"], TEST["resampled"],
+                        TEST["threshold-0.5"], TEST["threshold-2"]):
+            for row in section["models"].values():
+                by_class = {i: row["by_label"][y] for i, y in enumerate(LABELS)}
+                metrics = verify(np.array(row["matrix"]), by_class)
+                np.testing.assert_allclose(metrics, [row["accuracy"], row["macro_f1"]], rtol=0, atol=1e-14)
+        proxies = json.loads((RESULTS / "proxies.json").read_bytes())
+        transfer = json.loads((RESULTS / "transfer.json").read_bytes())["scores"]
+        for group in [*proxies.values(), *(section["models"] for section in transfer.values())]:
+            for row in group.values():
+                verify(np.array([[row["tn"], row["fp"]], [row["fn"], row["tp"]]]), {1: row})
