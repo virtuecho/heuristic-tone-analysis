@@ -20,6 +20,7 @@ FILES = {
     "qr_averages.csv": "2a9b82a5a60b81db01f75efa82131c6d2daa0ffb7deb3f46ef918f3ee3c39c1c",
     "qr_resample.csv": "86d22489041f24f53954787bbc32113bdd83f17afcc8ad09186736fee7ba01c2",
 }
+OVERLAP = Path(__file__).with_name("iac_overlap.json")
 LOCAL = ("train", "dev", "test", "challenge", "context_train", "context_test")
 
 
@@ -116,12 +117,30 @@ def partition(texts, ratings, flags, previous, include_test=False):
     return groups, dict(counts)
 
 
-def load(directory, include_test=False):
+def overlap_digests(texts, previous):
+    candidates = {text_key(t) for t in texts.values()}
+    matches = {k for k in previous if k and k in candidates}
+    return sorted(sha256(k.encode()).hexdigest() for k in matches)
+
+
+def cached_keys(texts, digests):
+    keys = {text_key(t) for t in texts.values()}
+    matches = {k for k in keys if k and sha256(k.encode()).hexdigest() in digests}
+    if len(matches) != len(digests):
+        raise ValueError("Overlap manifest contains duplicates or unknown keys")
+    return matches
+
+
+def load(directory, include_test=False, verify_overlap=False):
+    texts = table(directory, "qr_meta.csv", "response")
+    digests = json.loads(OVERLAP.read_text(encoding="utf-8"))
+    if verify_overlap and overlap_digests(texts, old_keys(directory)) != digests:
+        raise ValueError("Recomputed overlap manifest differs from the stored digests")
     return partition(
-        table(directory, "qr_meta.csv", "response"),
+        texts,
         table(directory, "qr_averages.csv", "nicenasty"),
         table(directory, "qr_resample.csv", "resampled"),
-        old_keys(directory),
+        cached_keys(texts, digests),
         include_test,
     )
 
@@ -129,7 +148,9 @@ def load(directory, include_test=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    rows, counts = load(parser.parse_args().directory)
+    parser.add_argument("--verify-overlap", action="store_true", help="Recheck all old corpora.")
+    args = parser.parse_args()
+    rows, counts = load(args.directory, verify_overlap=args.verify_overlap)
     print(json.dumps(counts, sort_keys=True))
     for name, group in rows.items():
         print(name, len({r.discussion for r in group}), "discussions", dict(Counter(r.label() for r in group)))

@@ -53,3 +53,14 @@ class IACTests(unittest.TestCase):
             Path(d, "qr_meta.csv").write_text("bad")
             with self.assertRaisesRegex(ValueError, "Unexpected IAC"):
                 table(d, "qr_meta.csv", "response")
+
+    def test_pinned_overlap_without_the_original_large_archives(self):
+        from benchmarks.iac import cached_keys, overlap_digests
+        texts = {"a": "Thanks!", "b": "Other", "c": "THANKS"}
+        digests = overlap_digests(texts, ["thanks", "", "thanks", "unused"])
+        self.assertEqual(len(digests), 1)
+        self.assertEqual(cached_keys(texts, digests), {"thanks"})
+        with self.assertRaises(ValueError):
+            cached_keys(texts, digests * 2)
+        with self.assertRaises(ValueError):
+            cached_keys(texts, ["not-a-digest"])
