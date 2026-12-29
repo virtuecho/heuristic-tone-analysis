@@ -62,16 +62,16 @@ Run `python3 -m benchmarks.threeway` for split-level results. The [fixed lexicon
 
 ## Secondary metrics · Binary attack and politeness proxies
 
-The [earlier reference](EXPERIMENTS.md) has 13 functions and 9,705 bytes. Each row scores the default three-way predictions against one binary target using F1.
+Each cell is a binary F1 score. The [reference](EXPERIMENTS.md) specialist column uses the attack or politeness mode for its own task. The other columns treat hostile or friendly as the positive prediction.
 
-| Prediction and target | Comments | 9,705 B | 997 B | 364 B | 154 B |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Hostile vs any attack · Wikimedia | 22,991 | 0.631 | 0.656 | 0.616 | 0.589 |
-| Hostile vs recipient attack · Wikimedia | 22,991 | 0.631 | 0.615 | 0.593 | 0.558 |
-| Friendly vs polite · Wikipedia | 874 | 0.583 | 0.563 | 0.535 | 0.461 |
-| Friendly vs polite · Stack Exchange | 6,603 | 0.327 | 0.334 | 0.301 | 0.239 |
+| Prediction and target | Comments | Specialist | Reference default | 997 B | 364 B | 154 B |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Hostile vs any attack · Wikimedia | 22,991 | 0.751 | 0.631 | 0.656 | 0.616 | 0.589 |
+| Hostile vs recipient attack · Wikimedia | 22,991 | 0.682 | 0.631 | 0.615 | 0.593 | 0.558 |
+| Friendly vs polite · Wikipedia | 874 | 0.576 | 0.583 | 0.563 | 0.535 | 0.461 |
+| Friendly vs polite · Stack Exchange | 6,603 | 0.253 | 0.327 | 0.334 | 0.301 | 0.239 |
 
-Compared with the preceding 1,018-byte model, any-attack recall rose from 48.8% to 54.6% and precision fell from 82.4% to 82.2%. These reused datasets serve as regression checks. The proxy metrics do not measure overall three-way accuracy.
+Of 2,721 comments labeled as attacks, the 997-byte predictor missed 1,236 (45.4%) and raised 322 false alarms. The dedicated attack mode missed 739 and raised 577 false alarms. These reused binary datasets cannot measure three-class accuracy. See [counts and metrics for all methods](research/results/proxies.json).
 
 **API change.** `predict(text)` returns a label string. For the earlier JSON output, `analyze`, `--explain`, `--attack` or `--politeness`, use [benchmarks/reference.py](benchmarks/reference.py).
 
@@ -84,7 +84,7 @@ python3 -m unittest discover -s tests
 python3 -m benchmarks.evaluate
 ```
 
-Optional reproduction requires the public datasets below. The search uses the cached cue vocabulary in the reference implementation and the training and development splits. The final command compares the four bundled versions. Temporary data files are unnecessary for inference.
+Optional reproduction requires the public datasets below. The search uses the cached cue vocabulary in the reference implementation and the training and development splits. The final command compares defaults, lexicons and specialist modes. Temporary data files are unnecessary for inference.
 
 ```sh
 data=$(mktemp -d)
