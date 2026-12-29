@@ -2,11 +2,20 @@
 
 [English](./README.md) | **简体中文**
 
-**一个函数，包含权重共 997 字节。** 只需复制 [src/tone.py](src/tone.py)，用 Python 3.9+ 即可离线识别英文短句的语气。仅依赖标准库。
+**推荐使用 [src/tone.py](src/tone.py)。** 三个版本都在 `src/`，任选一个文件即可用 Python 3.9+ 离线运行，无需导出、训练或安装依赖。它们都提供 `predict(text)`，识别英文短句的语气。
+
+| 文件 | 大小（含权重） | 用途 | 命令行入口 |
+| --- | ---: | --- | --- |
+| [tone.py](src/tone.py) | 997 字节 | 默认版，处理部分否定和引用 | 有 |
+| [micro.py](src/micro.py) | 364 字节 | 按完整词和短语匹配 | 有 |
+| [nano.py](src/nano.py) | 154 字节 | 极简版，按子串匹配 | 仅供导入 |
+
+在仓库根目录任选一条命令，示例均输出 `hostile`。
 
 ```sh
-python3 src/tone.py "Could you please shut up?"
-# hostile
+python3 src/tone.py "Please shut up."
+python3 src/micro.py "Please shut up."
+python3 -c 'from src.nano import predict; print(predict("Please shut up."))'
 ```
 
 ```python
@@ -26,27 +35,11 @@ Base85 字符串中包含 88 条压缩线索。程序先屏蔽成对双引号内
 
 [搜索程序](discovery/compact.py)从 54 条固定线索出发，按训练误差选取整数权重，同时删除同分的重复短语。程序比较三项开发集 F1 的总和，并把整个文件限制在 1,000 字节内。初始规则和候选词表包含人工选择。
 
-## 154 字节极简实验
+## 使用精简版
 
-在仓库根目录运行以下命令。只需复制导出的 `nano.py` 即可使用。
+上面的 Python 示例可将导入行换成 `from src.micro import predict` 或 `from src.nano import predict`。如果只复制了 `nano.py` 到自己脚本所在的目录，使用 `from nano import predict`。
 
-```sh
-python3 -m discovery.micro nano.py --budget 154
-python3 -c 'from nano import predict; print(predict("Please shut up."))'
-```
-
-154 字节计入了标准库导入、全部匹配词、函数、英文输出标签和末尾换行。此版只有 `predict(text)`，没有命令行入口。程序按优先级匹配两组英文片段，攻击词优先，其次是友善词，未命中时返回中性。匹配词中包含冒犯性用语。它会忽略否定和引用，子串匹配也可能误判。18 条原始测试例句只答对 8 条。低于 364 字节的导出预算会选择这个版本，最低预算为 154 字节。
-
-## 可选的 364 字节实验版
-
-在仓库根目录运行以下命令即可离线导出一个独立文件。输出路径必须尚不存在。
-
-```sh
-python3 -m discovery.micro micro.py
-python3 -I -S micro.py "Please shut up."
-```
-
-实验版保留 `predict(text)` 和命令行接口。两个可读的英文词组分别计 +1 和 −2 分，含有辱骂词。两组同时命中时判为敌意。它不处理否定和引用，在 29 条上下文样例中只答对 12 条，默认版答对 24 条。
+两个精简版的源码都包含英文辱骂词，且不处理否定和引用。`micro.py` 的两组线索分别计 +1 和 −2 分，同时命中时判为敌意。`nano.py` 优先检查攻击性片段，其次检查友善片段，未命中时返回中性。子串匹配容易误判。
 
 ## 同口径评估
 

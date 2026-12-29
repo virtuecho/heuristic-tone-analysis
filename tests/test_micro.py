@@ -16,6 +16,8 @@ class MicroTests(unittest.TestCase):
             file = Path(folder) / "micro.py"
             subprocess.run([sys.executable, "-m", "discovery.micro", str(file)], check=True)
             source = file.read_bytes()
+            checked_in = Path(__file__).resolve().parents[1] / "src" / file.name
+            self.assertEqual(source, checked_in.read_bytes())
             self.assertLessEqual(len(source), 365)
             self.assertEqual([f.name for f in ast.walk(ast.parse(source))
                               if isinstance(f, ast.FunctionDef)], ["predict"])
@@ -33,6 +35,8 @@ class MicroTests(unittest.TestCase):
             subprocess.run([sys.executable, "-m", "discovery.micro", str(file), "--budget", "154"],
                            check=True, capture_output=True)
             source = file.read_bytes()
+            checked_in = Path(__file__).resolve().parents[1] / "src" / file.name
+            self.assertEqual(source, checked_in.read_bytes())
             self.assertEqual(len(source), 154)
             self.assertEqual([f.name for f in ast.walk(ast.parse(source))
                               if isinstance(f, ast.FunctionDef)], ["predict"])

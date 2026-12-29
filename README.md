@@ -2,11 +2,20 @@
 
 English | [简体中文](./README-zh_CN.md)
 
-**One function, 997 bytes including weights.** Copy [src/tone.py](src/tone.py) anywhere and run it with Python 3.9+. It classifies short English messages offline using only the standard library.
+**Start with [src/tone.py](src/tone.py).** All three versions are ready to use in `src/`. Copy any one file to classify short English messages offline with Python 3.9+. Each provides `predict(text)` and needs no export, training or third-party packages.
+
+| File | Size with weights | Use | CLI |
+| --- | ---: | --- | --- |
+| [tone.py](src/tone.py) | 997 bytes | Default, handles some negations and quotations | Yes |
+| [micro.py](src/micro.py) | 364 bytes | Whole words and phrases | Yes |
+| [nano.py](src/nano.py) | 154 bytes | Minimal substring matching | Import only |
+
+Run any command below from the repository root. Each prints `hostile`.
 
 ```sh
-python3 src/tone.py "Could you please shut up?"
-# hostile
+python3 src/tone.py "Please shut up."
+python3 src/micro.py "Please shut up."
+python3 -c 'from src.nano import predict; print(predict("Please shut up."))'
 ```
 
 ```python
@@ -26,27 +35,11 @@ The Base85 string holds 88 compressed cues. After masking paired double quotes a
 
 The [search](discovery/compact.py) starts with 54 fixed cues, selects integer weights by training loss and removes redundant phrases within each group. It ranks candidates by the sum of three development F1 scores under a 1,000-byte whole-file budget. Seed rules and vocabulary include manual choices.
 
-## 154-byte experiment
+## Using the smaller versions
 
-Run these commands at the repository root. Only the exported `nano.py` is needed for inference.
+In the Python example, change the import to `from src.micro import predict` or `from src.nano import predict`. If you copied just `nano.py` next to your script, use `from nano import predict`.
 
-```sh
-python3 -m discovery.micro nano.py --budget 154
-python3 -c 'from nano import predict; print(predict("Please shut up."))'
-```
-
-The 154 bytes include the standard-library import, all matching terms, function, English labels and trailing newline. This version only exposes `predict(text)`, with no CLI. It checks two groups of English fragments, giving attack terms priority over friendly terms and defaulting to neutral. The patterns include offensive language. It ignores negation and quotation, and substring matches can misfire. It got 8 of the original 18 examples right. Export budgets below 364 bytes select this variant, with a minimum of 154 bytes.
-
-## Optional 364-byte experiment
-
-Export a standalone file offline from the project root. Choose an output path that does not already exist.
-
-```sh
-python3 -m discovery.micro micro.py
-python3 -I -S micro.py "Please shut up."
-```
-
-The export keeps `predict(text)` and the CLI. Two readable English phrase groups score +1 and −2 and include offensive terms. Matching both yields hostile. The export skips negation and quotation handling. It classified 12 of 29 context examples correctly, compared with 24 for the default.
+Both smaller files contain offensive English terms and skip negation and quotation handling. In `micro.py`, the two groups score +1 and −2, so matching both yields hostile. In `nano.py`, attack fragments take priority over friendly fragments, with neutral as the fallback. Substring matches can misfire.
 
 ## Comparable results
 
