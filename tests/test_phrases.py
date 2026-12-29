@@ -21,7 +21,7 @@ class PhraseTests(unittest.TestCase):
 
     def test_distinct_examples(self):
         seen = set()
-        for split in ("train", "dev", "test", "challenge"):
+        for split in ("train", "dev", "test", "challenge", "context_train", "context_test"):
             for _, text in read_data(split):
                 key = text.casefold().strip(".!?")
                 self.assertNotIn(key, seen)

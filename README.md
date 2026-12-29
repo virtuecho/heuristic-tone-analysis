@@ -72,6 +72,23 @@ The learner counts sequences of one to four words in 48 original [training examp
 
 The challenge uses new sentences written for this experiment, including training phrases in new contexts. It measures phrase reuse, not performance on real conversations. The fallback corrected nine predictions but introduced three false accusations of hostility involving a literal clown, quoted speech and negation. For example, “You're not a fool.” matched “a fool”. Keep both evaluation sets out of training.
 
+## Experiment 3 · Learning context exceptions
+
+Run `python3 -m discovery.context` to compare the three variants and list remaining errors. This experiment leaves the standalone classifier unchanged.
+
+The [49 new training examples](datasets/context_train.tsv) include 24 friendly or hostile messages for phrase discovery and 25 neutral messages reserved for learning exceptions. New phrases must contain at least three words. The matcher uses the longest non-overlapping match at each position, yielding 27 rules in total.
+
+Two candidate features are predefined for each match, the preceding word and whether paired double quotes enclose the match. A feature suppresses a vote if it appears in at least two distinct training messages and all are neutral. Across 97 training messages the learner selected quotation marks and four preceding words (`not`, `aren't`, `a`, `the`). Only the affected match loses its vote.
+
+| Correct predictions | Experiment 2 | Expanded phrases | With exceptions |
+| --- | ---: | ---: | ---: |
+| Original test | 15/18 | 15/18 | 15/18 |
+| Previous challenge | 19/30 | 19/30 | 22/30 |
+| [New context test](datasets/context_test.tsv) | 15/29 | 16/29 | 24/29 |
+| New context test macro-F1 | 0.508 | 0.486 | 0.828 |
+
+The older sets are regression checks. The new examples were written for these contexts and reuse training phrases. One duplicate was removed before reporting scores. The exceptions miss unseen forms such as “isn't” and cannot override the original classifier when it flags quoted “shut up”. The phrase “take a hike” can still be mistaken for an insult on a hiking trip.
+
 ## Contributing
 
 Maintain project documentation in both Chinese and English. Use English for code, comments, docstrings, commit messages and the command-line interface.
