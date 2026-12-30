@@ -6,11 +6,11 @@ English | [简体中文](./README-zh_CN.md)
 
 heuristic-tone-analysis is an offline tone classifier for English replies. Given a single reply, it predicts `friendly`, `neutral`, or `hostile` using only the text of that reply.
 
-The project explores how well a classifier can recognize tone when the entire program must fit in **1,024 bytes**. The current [`src/tone.py`](src/tone.py) fits 424 learned weights, their decoder, the scoring formula and the command-line interface into **977 UTF-8 bytes**. This count excludes the Python interpreter, training tools, data and checkpoints.
+The project explores how well a classifier can recognize tone when the entire program must fit in **1,024 bytes**. The current [`src/tone.py`](src/tone.py) fits 321 learned weights, their decoder, the scoring formula and the command-line interface into **693 UTF-8 bytes**. This count excludes the Python interpreter, training tools, data and checkpoints.
 
 The repository includes a trained model, so you can make predictions immediately. You can also run a local search for better weights and scoring formulas. Training saves results to a checkpoint and leaves `src/tone.py` unchanged.
 
-**Limitations** The model labels “Thanks!” friendly but “Thank you!” hostile. Use it to experiment with small classifiers. Do not use it to moderate people.
+**Limitations** The model labels “Great job.” friendly but “Thank you!” hostile. Use it to experiment with small classifiers. Do not use it to moderate people.
 
 ## Quick start
 
@@ -32,13 +32,13 @@ Choose one option below. If `py` is missing or `python` and `python3` point to M
 These commands apply when Codex stores Python at the path shown below. Prediction and progress checks worked with Python 3.12.16. Full training on that version remains unverified.
 
 ```powershell
-& "$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe" src\tone.py "Thanks!"
+& "$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe" src\tone.py "Great job."
 ```
 
 **Use the Windows Python launcher (`py`)**
 
 ```powershell
-py -3 src\tone.py "Thanks!"
+py -3 src\tone.py "Great job."
 ```
 
 #### 2. Set up training once
@@ -80,7 +80,7 @@ Check progress from a second terminal in the repository root. Press `Ctrl+C` in 
 The expected output is `friendly`.
 
 ```sh
-python3 src/tone.py "Thanks!"
+python3 src/tone.py "Great job."
 ```
 
 #### 2. Set up training once
@@ -110,9 +110,9 @@ python3 src/tone.py --train --status
 ```python
 from src.tone import predict
 
-predict("Thanks!")                # friendly
+predict("Great job.")              # friendly
 predict("Can we meet tomorrow?")  # neutral
-predict("I hope you fail.")       # hostile
+predict("You are an idiot!")      # hostile
 ```
 
 ## Training options (all platforms)
@@ -145,34 +145,40 @@ Workers reuse text features and compute future rounds in parallel. If an earlier
 
 ## How the classifier works
 
-The Base85 string stores a zlib-compressed table of 424 weights learned by [ridge regression](discovery/frontier/linear.py) with α = 2048. [Quantization](discovery/frontier/encoding.py) clips the coefficients at 0.8739310134954583 times the largest absolute coefficient, maps them to integers from −127 to 127 and adds 127 for storage. Prediction uses no regular expressions or preset sentiment vocabulary.
+[Ridge regression](discovery/frontier/linear.py) with α = 2048 fits 321 weights. [Quantization](discovery/frontier/encoding.py) scales the largest absolute coefficient to 7, then rounds to signed integers. Of the 321 weights, 216 are nonzero. Adding 7 lets two weights share a byte. The 161 bytes, including one unused nibble, are compressed with zlib and encoded in Base85.
 
-1. Strip outer whitespace. Lowercase the result and encode it as UTF-8. For every overlapping byte pair `a, b`, add `W[(31*a+b) % 424] - 127` to a sum `S`. Repeats count. Unrelated pairs can share a bucket.
-2. On the stripped text **before lowercasing**, count words split on whitespace `w`, question marks (`?`) `q`, distinct characters `d` and uppercase characters `u`. Distinct characters include internal spaces and punctuation. The [selected formula](discovery/frontier/formulas.py) is `(16*S // (1+w+q)) * (d+u)`. The division rounds down before multiplication.
-3. Scores ≤ −10,374 give `hostile`, scores ≥ 2,848 give `friendly` and all others give `neutral`. Empty and whitespace-only inputs score zero.
+1. Strip the reply, lowercase it and encode it as UTF-8. Each overlapping three-byte window `a, b, c` contributes the weight at `(961*a + 31*b + c) % 321`. Repeats count. Different windows can collide. Call the sum `S`.
+2. Count ASCII question marks `q` and exclamation marks `e`. The [selected expression](discovery/frontier/formulas.py) computes `P = 16*q // (1+abs(S))`, then `A = 16*S // (1+P)` and finally `16*A // (1+abs(S+e))`. Each division rounds down.
+3. Scores ≤ −246 give `hostile`, scores ≥ 224 give `friendly` and all others give `neutral`. For a reply without either punctuation mark this simplifies to `S ≤ −23` for hostile and `S ≥ 7` for friendly. Inputs shorter than three encoded bytes are neutral.
 
-“Thanks!” scores `(16*64 // 2) * 8 = 4096`. “Thank you!” scores `(16*(-251) // 3) * 11 = -14729`. The model assigns opposite labels to two ways of expressing gratitude.
+“Great job.” has `S = 8` and scores 227. “Thank you.” scores −228. Changing the period to an exclamation mark makes “Thank you!” score −256, a false alarm.
 
 ## What changed in the local run
 
-On the 2,064 English forum replies used for model selection, macro-F1 rose from **0.4633 to 0.4728** and hostility false alarms rose from **179 to 250**. The model still labels “I hate you.” neutral.
-
-The checkpoint contained **41,214 completed rounds** with seed `20261230`. Round **25,789** won with search macro-F1 of 0.4789 and validation macro-F1 of 0.4728. All rows below use the same 2,064 validation replies from 348 discussions and the same [IAC rating thresholds](research/PROTOCOL.md). Byte counts include the CLI and training entry point.
+At round **166,762** (seed `20261230`), the saved winner was still round **130,196**. It scored 0.4685 macro-F1 on the search split. The table compares complete programs on the same 2,064 validation replies from 348 IAC discussions, using the [human rating thresholds](research/PROTOCOL.md).
 
 | Program | Bytes | Macro-F1 | Accuracy | Hostile found / 276 | False alarms |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Earlier lexical rules | 1,024 | 0.2925 | 40.0% | 16 | 47 |
 | Round 3,713 | 883 | 0.4633 | 51.3% | 88 | 179 |
-| Round 25,789 (current) | 977 | 0.4728 | 51.4% | 113 | 250 |
+| Round 25,789 | 977 | 0.4728 | 51.4% | 113 | 250 |
+| Round 130,196 (current) | 693 | 0.4736 | 51.6% | 100 | 209 |
 
-Compared with round 3,713, the new model corrected 215 predictions and introduced 213 errors. Hostile recall rose from 31.9% to 40.9% while precision fell from 33.0% to 31.1%. Friendly, neutral and hostile F1 now measure 0.6189, 0.4458 and 0.3537.
+**The clear gain is size.** The current file saves 284 bytes (29.1%). It corrected 306 predictions and introduced 302 errors. Friendly, neutral and hostile F1 are 0.5999, 0.4790 and 0.3419. Compared with round 25,789, the macro-F1 difference is +0.0008. The 95% interval from [2,000 paired resamples](research/estimates.py) of whole discussions is [−0.0244, +0.0235]. It includes zero and excludes uncertainty from repeated model selection. This review left the IAC and UCC test splits and the reader study untouched.
 
-**How much confidence to place in the gain.** The macro-F1 difference was +0.0095. A [paired bootstrap](research/estimates.py) with 2,000 draws of whole discussions gave a 95% interval of [−0.0129, +0.0321]. It includes zero and holds both selected models fixed. Repeated selection on these replies can overfit. The IAC and UCC test splits and the pending reader study stayed outside this review.
+- **Short replies.** On the 249 validation replies with at most ten whitespace-separated words, macro-F1 fell from 0.4468 to 0.3495. On the other 1,815 it rose from 0.4760 to 0.4822.
+- **Formula comparison.** Keeping the same weights and retuning thresholds on the search split gave validation macro-F1 of 0.4676 for `S`, 0.4734 with `P` fixed to zero and 0.4736 with both punctuation counts.
+- **Diagnostics.** On 77 reused project examples, macro-F1 fell from 0.3813 to 0.2605. On 36 [contrast pairs](research/contrasts.tsv), the number with both answers correct rose from 2 to 4. None of the six sarcasm pairs passed.
 
-- **Formula comparison.** With the same 424 weights, recalibrating both cuts on the search split gave validation macro-F1 of 0.4510 for `S`, 0.4695 for `16*S // (1+w)` and 0.4702 after multiplying by `d+u`. Including question marks in the denominator gave 0.4728.
-- **Diagnostics.** On 77 reused project examples, macro-F1 fell from 0.3951 to 0.3813. On 36 [contrast pairs](research/contrasts.tsv), the number with both answers correct fell from 3 to 2. None of the six sarcasm pairs passed.
+After setup, run the [reproduction checks](tests/test_trainer.py) to refit the selected tables and verify predictions, scores and uncertainty without a private checkpoint or a full search.
 
-After setup on macOS or Linux, run this [check](tests/test_trainer.py) to refit both tables in memory and verify the current predictions, scores and interval. It requires neither a saved checkpoint nor a repeat of the full search.
+**Windows (PowerShell)**
+
+```powershell
+.\.tone\env\Scripts\python.exe -m unittest discover -s tests -p test_trainer.py
+```
+
+**macOS / Linux**
 
 ```sh
 .tone/env/bin/python -m unittest discover -s tests -p test_trainer.py
@@ -180,7 +186,7 @@ After setup on macOS or Linux, run this [check](tests/test_trainer.py) to refit 
 
 ## Historical benchmarks
 
-The following tables describe [archived controls](benchmarks/legacy). “Tone” refers to the previous 997-byte rules before adding the training entry point. The current 977-byte model has no score in these tables.
+The following tables describe [archived controls](benchmarks/legacy). “Tone” refers to the previous 997-byte rules before adding the training entry point. The current 693-byte model has no score in these tables.
 
 ### Three-class evaluation on forum replies
 
