@@ -30,34 +30,36 @@ class EntryTests(unittest.TestCase):
             p = Path(d) / "tone.py"
             p.write_bytes(source)
             for message, label in (("Thanks!", "friendly"), ("Can we meet tomorrow?", "neutral"),
-                                   ("I hate you.", "hostile"), ("", "neutral")):
+                                   ("I hope you fail.", "hostile"), ("", "neutral")):
                 args = [sys.executable, "-I", "-S", str(p), *message.split()]
                 self.assertEqual(subprocess.check_output(args, cwd=d, text=True).strip(), label)
 
-    def test_round_3713_numeric_predictor(self):
-        self.assertEqual(len(tone.W), 361)
+    def test_round_25789_numeric_predictor(self):
+        self.assertEqual(len(tone.W), 424)
         self.assertEqual(sha256(tone.W).hexdigest(),
-                         "e8f5ec4cbeca719473e41e1b40d7e453f10629c631ca9b9bc6360e3d20f1d8da")
+                         "247153d9dfb027bfba81f88926ba60759477ba0068144a38c6818d759663b4d4")
         # Synthetic strings hit each cut and the integer immediately above it.
-        boundaries = {"adw": -248, "dTYgpCqVTgbk": -247, "dE": 16, "IaCbNMIISIP": 17}
+        boundaries = {"mxyoefwgckns????": -10374, "yougdelzst???????": -10373,
+                      "jmvelifdrzpa?????": 2847, "kjyphce??": 2848}
         texts = ["", " \t\n", "a", " café! ", "Hi\nTHERE", "abc" * 200, *boundaries]
         texts.extend(x for split in LOCAL for _, x in read_data(split))
         for text in texts:
             clean = text.strip()
             data = clean.lower().encode("utf8")
-            buckets = [(31 * data[i - 1] + data[i]) % 361 for i in range(1, len(data))]
+            buckets = [(31 * data[i - 1] + data[i]) % 424 for i in range(1, len(data))]
             total = sum(tone.W[i] for i in buckets) - 127 * len(buckets)
             upper = sum(1 for c in clean if c.isupper())
-            score = 16 * total // (1 + abs(len(clean.split()) - upper))
+            per_word = 16 * total // (1 + len(clean.split()) + clean.count("?"))
+            score = per_word * (len(set(clean)) + upper)
             if text in boundaries:
                 self.assertEqual(score, boundaries[text])
-            expected = "hostile" if score <= -248 else "neutral" if score <= 16 else "friendly"
+            expected = "hostile" if score <= -10374 else "neutral" if score <= 2847 else "friendly"
             self.assertEqual(tone.predict(text=text), expected, text)
 
     def test_published_diagnostics(self):
         pairs = contrasts.read_cases()
         rows = [r for split in threeway.REGRESSION for r in read_data(split)]
-        for fn, f1, passed in ((legacy.predict, 0.8219, 8), (tone.predict, 0.3951, 3)):
+        for fn, f1, passed in ((legacy.predict, 0.8219, 8), (tone.predict, 0.3813, 2)):
             matrix = threeway.confusion([y for y, _ in rows], [fn(x) for _, x in rows])
             self.assertEqual(round(threeway.summary(matrix)["macro_f1"], 4), f1)
             self.assertEqual(contrasts.score(pairs, fn)["all"]["passed"], passed)
@@ -117,46 +119,68 @@ class TrainingTests(unittest.TestCase):
         """Check the published fit and scores without a private checkpoint or test data."""
         import numpy as np
         from discovery.frontier import encoding, features, formulas, linear, pareto
+        from research.estimates import bootstrap
 
         data = train.HOME / "data"
         if (data / "train.tsv").exists() or not all((data / f).is_file() for f in FILES):
             self.skipTest("Run --train --setup to cache the public IAC files")
         fit, search, dev = train.inputs(data)
         texts = [r.text for r in fit + search + dev]
-        counts = features.Corpus(texts, "bigram").counts(361)
-        coefficients = linear.fit_ridge(counts[:len(fit)], linear.targets(fit), False, 338.79246)
-        weights = encoding.quantize(coefficients, 8, 1.0)
-        self.assertEqual((weights.astype(int) + 127).tolist(), list(tone.W))
+        corpus = features.Corpus(texts, "bigram")
+        fit_labels = linear.targets(fit)
+
+        def refit(width, alpha, clip):
+            counts = corpus.counts(width)
+            coefficients = linear.fit_ridge(counts[:len(fit)], fit_labels, False, alpha)
+            weights = encoding.quantize(coefficients, 8, clip)
+            return weights, (counts[len(fit):] @ weights).astype(np.int64)
 
         texts = texts[len(fit):]
         stats = formulas.columns(texts)
-        stats["score"] = (counts[len(fit):] @ weights).astype(np.int64)
         n = len(search)
         dev_labels = [r.label() for r in dev]
-        previous = [legacy.predict(r.text) for r in dev]
-        self.assertEqual(threeway.confusion(dev_labels, previous),
+        self.assertEqual(threeway.confusion(dev_labels, [legacy.predict(r.text) for r in dev]),
                          [[181, 811, 7], [121, 628, 40], [44, 216, 16]])
         search_labels = linear.targets(search)
 
-        def verify_formula(tree, expected):
+        def verify_formula(scores, tree, expected):
             # Recalibrate on search only, keeping the learned table fixed.
-            signal = formulas.values(tree, stats)
+            signal = formulas.values(tree, dict(stats, score=scores))
             f1, lo, hi = max(pareto.decision_cuts(signal[:n], search_labels))
             predicted = [LABELS[2 - int(s > lo) - int(s > hi)] for s in signal]
             matrix = threeway.confusion(dev_labels, predicted[n:])
             self.assertEqual(round(threeway.summary(matrix)["macro_f1"], 4), expected)
             return (round(f1, 4), lo, hi), predicted
 
-        verify_formula("score", 0.4431)
-        verify_formula(("ratio", "score", "words"), 0.4614)
-        result, labels = verify_formula(("ratio", "score", ("-", "words", "upper")), 0.4633)
+        # Refit the previous release in memory without shipping another predictor.
+        _, prior = refit(361, 338.79246, 1.0)
+        verify_formula(prior, "score", 0.4431)
+        verify_formula(prior, ("ratio", "score", "words"), 0.4614)
+        result, previous = verify_formula(prior, ("ratio", "score", ("-", "words", "upper")), 0.4633)
         self.assertEqual(result, (0.4604, -248, 16))
+        self.assertEqual(threeway.confusion(dev_labels, previous[n:]),
+                         [[611, 326, 62], [312, 360, 117], [57, 131, 88]])
+
+        weights, current = refit(424, 2048, 0.8739310134954583)
+        self.assertEqual((weights.astype(int) + 127).tolist(), list(tone.W))
+        length = ("+", "question", "words")
+        scale = ("+", "unique", "upper")
+        verify_formula(current, "score", 0.4510)
+        verify_formula(current, ("ratio", "score", "words"), 0.4695)
+        verify_formula(current, ("*", ("ratio", "score", "words"), scale), 0.4702)
+        tree = ("*", ("ratio", "score", length), scale)
+        result, labels = verify_formula(current, tree, 0.4728)
+        self.assertEqual(result, (0.4789, -10374, 2847))
         self.assertEqual(labels, [tone.predict(text) for text in texts])
         self.assertEqual(threeway.confusion(dev_labels, labels[n:]),
-                         [[611, 326, 62], [312, 360, 117], [57, 131, 88]])
-        changes = list(zip(previous, labels[n:], dev_labels))
-        self.assertEqual(sum(old != y == new for old, new, y in changes), 659)
-        self.assertEqual(sum(old == y != new for old, new, y in changes), 425)
+                         [[609, 292, 98], [298, 339, 152], [62, 101, 113]])
+        changes = list(zip(previous[n:], labels[n:], dev_labels))
+        self.assertEqual(sum(old != y == new for old, new, y in changes), 215)
+        self.assertEqual(sum(old == y != new for old, new, y in changes), 213)
+        samples = bootstrap([r.discussion for r in dev], dev_labels,
+                            {"old": previous[n:], "new": labels[n:]})
+        bounds = np.percentile(samples["new"] - samples["old"], [2.5, 97.5])
+        self.assertEqual(bounds.round(4).tolist(), [-0.0129, 0.0321])
 
     @staticmethod
     def dataset(path):

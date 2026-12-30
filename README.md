@@ -2,9 +2,9 @@
 
 English | [简体中文](./README-zh_CN.md)
 
-[`src/tone.py`](src/tone.py) labels English replies `friendly`, `neutral` or `hostile`. It is the only public program. The entire file is **883 UTF-8 bytes**, including 361 learned weights, their decoder, the classifier and the command-line entry point. Prediction needs only the Python standard library. The count excludes the interpreter, training tools, data and checkpoints.
+[`src/tone.py`](src/tone.py) labels English replies `friendly`, `neutral` or `hostile`. It is the only public program. The entire file is **977 UTF-8 bytes**, including 424 learned weights, their decoder, the classifier and the command-line entry point. Prediction needs only the Python standard library. The count excludes the interpreter, training tools, data and checkpoints.
 
-The model learned from English forum replies. On the 2,064 replies used for model selection, macro-F1 rose from **0.2925 to 0.4633** over the previous rules. Hostility false alarms rose from **47 to 179**. Short messages are particularly unreliable. The model labels “Thank you!” hostile. Do not use it to moderate people.
+On the 2,064 English forum replies used for model selection, macro-F1 rose from **0.4633 to 0.4728** and hostility false alarms rose from **179 to 250**. The model labels “Thank you!” hostile and “I hate you.” neutral. Do not use it to moderate people.
 
 ## Predict
 
@@ -19,7 +19,7 @@ from src.tone import predict
 
 predict("Thanks!")                # friendly
 predict("Can we meet tomorrow?")  # neutral
-predict("I hate you.")            # hostile
+predict("I hope you fail.")       # hostile
 ```
 
 ## Start or resume local training
@@ -57,29 +57,32 @@ Only one process may write a run directory. For a separate experiment, add `--ru
 
 ## How the classifier works
 
-The Base85 string holds a zlib-compressed table of 361 integers learned by [ridge regression](discovery/frontier/linear.py) with α = 338.79246. Each byte stores an 8-bit weight shifted by 127. The predictor uses no regular expressions or list of sentiment words.
+The Base85 string stores a zlib-compressed table of 424 weights learned by [ridge regression](discovery/frontier/linear.py) with α = 2048. [Quantization](discovery/frontier/encoding.py) clips the coefficients at 0.8739310134954583 times the largest absolute coefficient, maps them to integers from −127 to 127 and adds 127 for storage. Prediction uses no regular expressions or preset sentiment vocabulary.
 
-1. Strip outer whitespace, lowercase the text and encode it as UTF-8. For every overlapping byte pair `a, b`, add `W[(31*a+b) % 361] - 127` to a sum `S`. Repeats count. Unrelated pairs can share a bucket.
-2. In the original stripped text, count whitespace-separated words `w` and uppercase characters `u`. The [search](discovery/frontier/formulas.py) selected the integer score `16*S // (1 + abs(w-u))`. Python rounds this division down.
-3. A score ≤ −248 gives `hostile`, −247 through 16 gives `neutral`, and ≥ 17 gives `friendly`. Empty or whitespace-only text scores zero.
+1. Strip outer whitespace. Lowercase the result and encode it as UTF-8. For every overlapping byte pair `a, b`, add `W[(31*a+b) % 424] - 127` to a sum `S`. Repeats count. Unrelated pairs can share a bucket.
+2. On the stripped text **before lowercasing**, count words split on whitespace `w`, question marks (`?`) `q`, distinct characters `d` and uppercase characters `u`. Distinct characters include internal spaces and punctuation. The [selected formula](discovery/frontier/formulas.py) is `(16*S // (1+w+q)) * (d+u)`. The division rounds down before multiplication.
+3. Scores ≤ −10,374 give `hostile`, scores ≥ 2,848 give `friendly` and all others give `neutral`. Empty and whitespace-only inputs score zero.
 
-For “Thanks!”, `S = 13` and `w = u = 1`, giving 208. For “Thank you!”, `S = −90`, `w = 2` and `u = 1`, giving −720. Similar meanings can have very different byte pairs.
+“Thanks!” scores `(16*64 // 2) * 8 = 4096`. “Thank you!” scores `(16*(-251) // 3) * 11 = -14729`. The model assigns opposite labels to two ways of expressing gratitude.
 
 ## What changed in the local run
 
-Round **3,713** produced the best saved model across 7,829 completed rounds (seed `20261230`). Its search macro-F1 was 0.4604. The table compares the same 2,064 IAC validation replies from 348 discussions. Labels use the [human rating thresholds](research/PROTOCOL.md). The previous program used the [archived lexical rules](benchmarks/legacy/tone.py) plus a training entry point.
+The checkpoint contained **41,214 completed rounds** with seed `20261230`. Round **25,789** won with search macro-F1 of 0.4789 and validation macro-F1 of 0.4728. All rows below use the same 2,064 validation replies from 348 discussions and the same [IAC rating thresholds](research/PROTOCOL.md). Byte counts include the CLI and training entry point.
 
 | Program | Bytes | Macro-F1 | Accuracy | Hostile found / 276 | False alarms |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Previous rules | 1,024 | 0.2925 | 40.0% | 16 | 47 |
-| Current model | 883 | 0.4633 | 51.3% | 88 | 179 |
+| Earlier lexical rules | 1,024 | 0.2925 | 40.0% | 16 | 47 |
+| Round 3,713 | 883 | 0.4633 | 51.3% | 88 | 179 |
+| Round 25,789 (current) | 977 | 0.4728 | 51.4% | 113 | 250 |
 
-Friendly F1 rose from 0.2691 to 0.6175 and hostile F1 from 0.0944 to 0.3241. Neutral F1 fell from 0.5139 to 0.4483. The new program corrected 659 errors and introduced 425. Repeated selection on these replies can overfit. **These are validation results.** We left the IAC and UCC test splits and the pending reader study out of this review.
+Compared with round 3,713, the new model corrected 215 predictions and introduced 213 errors. Hostile recall rose from 31.9% to 40.9% while precision fell from 33.0% to 31.1%. Friendly, neutral and hostile F1 now measure 0.6189, 0.4458 and 0.3537.
 
-- **Score formula.** Keeping the weights fixed and retuning both cuts on the search split gave validation macro-F1 of 0.4431 for `S` and 0.4614 for `16*S // (1+w)`. Adding case information gave 0.4633. The small difference needs independent verification.
-- **Short examples.** On 77 reused project examples, macro-F1 fell from 0.8219 to 0.3951. On 36 [contrast pairs](research/contrasts.tsv), the number with both predictions correct fell from 8 to 3. The new model passed none of the six sarcasm pairs.
+**How much confidence to place in the gain.** The macro-F1 difference was +0.0095. A [paired bootstrap](research/estimates.py) with 2,000 draws of whole discussions gave a 95% interval of [−0.0129, +0.0321]. It includes zero and holds both selected models fixed. Repeated selection on these replies can overfit. The IAC and UCC test splits and the pending reader study stayed outside this review.
 
-After setup on macOS or Linux, run this [check](tests/test_trainer.py) to refit the selected weights and verify the predictions, scores and diagnostics without a local checkpoint. It skips the full search.
+- **Formula comparison.** With the same 424 weights, recalibrating both cuts on the search split gave validation macro-F1 of 0.4510 for `S`, 0.4695 for `16*S // (1+w)` and 0.4702 after multiplying by `d+u`. Including question marks in the denominator gave 0.4728.
+- **Diagnostics.** On 77 reused project examples, macro-F1 fell from 0.3951 to 0.3813. On 36 [contrast pairs](research/contrasts.tsv), the number with both answers correct fell from 3 to 2. None of the six sarcasm pairs passed.
+
+After setup on macOS or Linux, run this [check](tests/test_trainer.py) to refit both tables in memory and verify the current predictions, scores and interval. It requires neither a saved checkpoint nor a repeat of the full search.
 
 ```sh
 .tone/env/bin/python -m unittest discover -s tests -p test_trainer.py
@@ -87,7 +90,7 @@ After setup on macOS or Linux, run this [check](tests/test_trainer.py) to refit 
 
 ## Historical benchmarks
 
-The following tables describe [archived controls](benchmarks/legacy). “Tone” refers to the previous 997-byte rules before adding the training entry point. The current 883-byte model has no score in these tables.
+The following tables describe [archived controls](benchmarks/legacy). “Tone” refers to the previous 997-byte rules before adding the training entry point. The current 977-byte model has no score in these tables.
 
 ### Three-class evaluation on forum replies
 
