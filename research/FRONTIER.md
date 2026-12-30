@@ -120,3 +120,28 @@ The comparison was specified in `74b33af` and run at `e261a17` after fixing the 
 ```powershell
 .\.tone\env\Scripts\python.exe -m research.frontier
 ```
+
+## Can one score use both features?
+
+In a [follow-up](combined.py) at `8fd378b`, we kept the five discussion folds and changed the candidate grid. Both tables fit in one function. It multiplies the 4-bit byte-trigram sum by a learned integer from 1, 2, 4 and 8, then adds up to 64 weighted word IDs. The independent fit trains both tables against the original targets. The residual fit trains the word table on what the unquantized byte score misses. Each procedure can select raw or length-adjusted scores. The [plan](FRONTIER-PLAN.md) and [fold records](results/combined.json) give the full settings.
+
+| Procedure | Bytes | Macro-F1 | ≤10 words | >10 words | Hostile found / 745 | False alarms | 95% interval for difference from bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Bytes | 628–654 | 0.4256 | 0.3451 | 0.4339 | 175 | 528 | — |
+| Words | 666–951 | 0.4282 | 0.3314 | 0.4370 | 193 | 569 | [−0.0119, +0.0165] |
+| Independent | 854–991 | 0.4394 | 0.3500 | 0.4468 | 192 | 525 | [+0.0023, +0.0259] |
+| Residual | 913–991 | 0.4414 | 0.3548 | 0.4498 | 211 | 554 | [+0.0040, +0.0279] |
+
+Most of the evidence comes from the 5,360 longer replies. On 797 short replies the residual difference was +0.0097 with interval [−0.0211, +0.0397]. It found only 10 of 90 hostile short replies. Both word-assisted procedures deserve a place in the search. This comparison does not establish which of the two is better.
+
+**Separate checkpoint split.** Selecting once on 1,320 search replies after fitting on 4,837 gave an 854-byte residual program. It dropped from 0.5136 on search to 0.4329 on the 2,064 validation replies. Validation scores were 0.4337 for bytes, 0.4319 for words and 0.4446 for the independent fit. The current checkpoint scored 0.4736 after repeated validation-based selection. The new procedures have different selection histories and this comparison did not replace the release.
+
+To reproduce the grouped follow-up, use the same environment as above.
+
+```sh
+.tone/env/bin/python -m research.combined
+```
+
+```powershell
+.\.tone\env\Scripts\python.exe -m research.combined
+```

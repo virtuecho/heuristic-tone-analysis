@@ -106,7 +106,8 @@ def select_parents(parents, parent, *, diverse=False):
     # before filling remaining seats in score order.
     def family(p):
         mapping = p["mapping"]
-        return mapping.get("kind"), mapping.get("presence"), mapping.get("width") == 65536
+        return (mapping.get("kind"), mapping.get("presence"), mapping.get("width") == 65536,
+                p.get("correction", {}).get("residual"))
 
     seen = set(map(family, ranked[:6]))
     chosen = set(range(6))
@@ -141,7 +142,9 @@ def advance(state, report, candidate, seconds):
         recipe = candidate["recipe"]
         parent = dict(mapping=recipe["mapping"], tree=recipe["tree"], alpha=recipe["alpha"],
                       score=candidate["search_macro_f1"], bytes=candidate["bytes"])
-        state["parents"] = select_parents(state["parents"], parent)
+        if extra := recipe.get("correction"):
+            parent["correction"] = {k: extra[k] for k in ("alpha", "residual")}
+        state["parents"] = select_parents(state["parents"], parent, diverse=True)
         entry.update(validation=candidate["validation"]["macro_f1"], search=parent["score"],
                      bytes=parent["bytes"])
         if state["best"] is None or quality(candidate) < quality(state["best"]):

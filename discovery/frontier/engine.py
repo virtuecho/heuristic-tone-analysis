@@ -107,6 +107,24 @@ def rank(program):
     return -program.score, program.size, program.source
 
 
+def correction_proposal(parents, rng):
+    """Vary the two regularizers separately, periodically starting a new map."""
+    previous = [p for p in parents if "correction" in p]
+    if previous and rng.random() < 0.5:
+        parent = rng.choice(previous)
+        width = max(128, min(560, parent["mapping"]["width"] + rng.randint(-61, 61)))
+        alpha = min(4096.0, max(256.0, parent["alpha"] * 2 ** rng.uniform(-1, 1)))
+        extra = parent["correction"]
+        strength = min(4096.0, max(16.0, extra["alpha"] * 2 ** rng.uniform(-2, 2)))
+        residual = extra["residual"] ^ (rng.random() < 0.2)
+    else:
+        width = rng.randint(128, 560)
+        alpha = 2048.0
+        strength = 2 ** rng.uniform(5, 11)
+        residual = rng.choice((True, False))
+    return width, round(alpha, 5), round(strength, 5), "residual" if residual else "independent"
+
+
 def fitted_tables(mapping, x, y, alpha, rng):
     """Use only fitting rows for support screening, coefficient ranking and weights."""
     if mapping.indexed:
@@ -150,7 +168,7 @@ def explore(mapping, alpha, train, search, rng, parents=(), evolve=True, trials=
                       tree=formulas.ROOT, weights=weights)
         frontier.extend(calibrated(prefix, valid @ weight_vector(mapping, weights), truth, recipe))
     base = frontier.at(BUDGET - RELEASE_COST)
-    if base is None:
+    if base is None or not trials:
         return frontier, 0
     recipe = base.params
     q = weight_vector(mapping, recipe["weights"])
@@ -278,10 +296,20 @@ def verify_winner(candidate, validation):
 
 def generation(index, seed, parents, train, search, validation, trials=96, evolve=True):
     rng = random.Random(f"tone-v1:{seed}:{index}")
-    mapping, alpha = proposal(index, parents if evolve else [], rng)
-    frontier, formulas_tested = explore(mapping, alpha, train, search, rng, parents, evolve, trials)
+    # Reserve separate rounds so a higher-scoring expression cannot hide a
+    # simpler table or a two-feature margin from the validation step.
+    if evolve and index >= len(INITIAL) and (index - len(INITIAL)) % 6 == 3:
+        width, alpha, strength, mode = correction_proposal(parents, rng)
+        mapping = Map("trigram", width, False)
+        frontier = combined(train, search, width, alpha, (strength,), (mode,))[mode]
+        formulas_tested = 0
+    else:
+        mapping, alpha = proposal(index, parents if evolve else [], rng, indexed=evolve)
+        mode = "indexed" if mapping.indexed else "dense"
+        frontier, formulas_tested = explore(mapping, alpha, train, search, rng, parents, evolve,
+                                            0 if mapping.indexed else trials)
     winner = frontier.at(BUDGET - RELEASE_COST)
-    report = dict(mapping=asdict(mapping), alpha=alpha, formulas=formulas_tested,
+    report = dict(mapping=asdict(mapping), alpha=alpha, mode=mode, formulas=formulas_tested,
                   evaluated=frontier.tried, ceilings={str(cap): round(p.score, 8)
                   for cap in CAPS if (p := frontier.at(cap - RELEASE_COST)) is not None})
     if winner is None:

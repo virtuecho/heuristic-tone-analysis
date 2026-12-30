@@ -363,13 +363,17 @@ class TrainingTests(unittest.TestCase):
             root = Path(d)
             self.dataset(root)
             states = []
-            for folder, steps in (("serial", [(1, 6)]), ("resume", [(2, 4), (1, 2)])):
+            for folder, steps in (("serial", [(1, 15)]), ("resume", [(2, 12), (1, 3)])):
                 for workers, rounds in steps:
                     args = train.arguments(["--data", d, "--run-dir", str(root / folder),
                                             "--workers", str(workers), "--rounds", str(rounds)])
                     train.train(args)
                 states.append(checkpoint.read(args.run_dir))
-            self.assertEqual(states[0]["rounds"], 6)
+            self.assertEqual(states[0]["rounds"], 15)
+            recent = states[0]["recent"]
+            self.assertEqual(recent[8]["mode"], "indexed")
+            self.assertIn(recent[11]["mode"], ("independent", "residual"))
+            self.assertTrue(all(r.get("bytes", 0) <= 1024 for r in recent))
             for key in states[0].keys() - {"saved_utc", "seconds"}:
                 self.assertEqual(states[0][key], states[1][key], key)
             self.assertNotIn("def predict", json.dumps(states[0]))

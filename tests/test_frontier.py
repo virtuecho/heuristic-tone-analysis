@@ -149,3 +149,25 @@ class FrontierTests(unittest.TestCase):
             self.assertEqual({train.fold_id(r.discussion) for r in search}, {(fold + 1) % 5})
             scored.extend(score)
         self.assertCountEqual(rows, scored)
+
+    def test_word_correction_survives_json_and_isolated_inference(self):
+        import json
+        from discovery.frontier import engine
+        from research.combined import score_fold
+        rows = [Response("a", str(i), f"{word} {i} {word}!", rating, False)
+                for i in range(8) for word, rating in [("alpha", 1), ("beta", -1), ("plain", 0)]]
+        arms = ("independent", "residual")
+        fronts = engine.combined(rows[:12], rows[12:18], 157, 2048.0, (256.0,), arms)
+        selected = {name: f.at(f.limit) for name, f in fronts.items()}
+        outputs, _ = score_fold(selected, rows[12:18], rows[18:])
+        for name in arms:
+            recipe = json.loads(json.dumps(selected[name].params))
+            self.assertEqual(recipe["correction"]["residual"], name == "residual")
+            source = engine.rebuild(recipe)
+            self.assertLessEqual(len(source.encode()), 1024)
+            texts = ("", "   ", "BETA!", "café alpha\talpha", "unseen")
+            self.assertEqual(engine.predict_source(source, texts), engine.validation_labels(recipe, texts))
+            self.assertEqual(len(outputs[name]), 6)
+            recipe["correction"]["scale"] = "4"
+            with self.assertRaises(ValueError):
+                engine.rebuild(recipe)
