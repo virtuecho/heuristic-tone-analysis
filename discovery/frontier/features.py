@@ -63,9 +63,34 @@ class Corpus:
     """Cache offsets and raw IDs for ONE map at a time, independent of any labels."""
 
     def __init__(self, texts, kind):
-        arrays = [np.fromiter(hashes(text, kind), dtype=np.uint32) for text in texts]
-        self.offsets = np.cumsum([0] + list(map(len, arrays)), dtype=np.int64)
-        self.ids = np.concatenate(arrays)
+        if kind in ("byte", "letter", "bigram", "trigram"):
+            # Form overlapping byte windows in bulk. Omit the last n-1 starts
+            # in every row so no feature can span two different replies.
+            order = {"bigram": 2, "trigram": 3}.get(kind, 1)
+            encoding = "utf-32-le" if kind == "letter" else "utf8"
+            parts = [(t.strip() if kind == "byte" else t.strip().lower()).encode(encoding)
+                     for t in texts]
+            dtype = np.dtype("<u4" if kind == "letter" else "u1")
+            sizes = np.fromiter(map(len, parts), dtype=np.int64) // dtype.itemsize
+            data = np.frombuffer(b"".join(parts), dtype=dtype)
+            self.offsets = np.cumsum(np.r_[0, np.maximum(sizes - order + 1, 0)])
+            if order == 1:
+                self.ids = data.astype(np.uint32, copy=False)
+                return
+            ends = sizes.cumsum()
+            valid = np.ones(len(data), dtype=bool)
+            for tail in range(1, order):
+                valid[ends[sizes >= tail] - tail] = False
+            length = max(0, len(data) - order + 1)
+            ids = data[:length].astype(np.uint32)
+            for i in range(1, order):
+                ids *= 31
+                ids += data[i:i+length]
+            self.ids = ids[valid[:length]]
+        else:
+            arrays = [np.fromiter(hashes(text, kind), dtype=np.uint32) for text in texts]
+            self.offsets = np.cumsum([0] + list(map(len, arrays)), dtype=np.int64)
+            self.ids = np.concatenate(arrays)
 
     def counts(self, width):
         x = csr_matrix((np.ones(len(self.ids)), self.ids % width, self.offsets),

@@ -17,7 +17,7 @@ The repository includes a trained model, so you can make predictions immediately
 Open a terminal in the repository root and choose your platform. **For prediction only, stop after step 1.** Start at step 2 for first-time training, or skip to step 3 if setup is complete.
 
 - **Prediction** requires Python 3.9+ and its standard library. You can copy `src/tone.py` alone for offline use.
-- **Training** requires venv and curl. The examples use Python 3.13. Git ignores `.tone/`, so run `--setup` before training on a fresh clone. It creates `.tone/env`, installs the [training dependencies](research/requirements.txt), downloads three IAC files to `.tone/data`, verifies them and exits. Only setup needs internet access.
+- **Training** requires Python 3.12 or later, venv and curl. We recommend 64-bit Python 3.13. Git ignores `.tone/`, so run `--setup` before training on a fresh clone. It creates `.tone/env`, installs the [training dependencies](research/requirements.txt), downloads three IAC files to `.tone/data`, verifies them and exits. Only setup needs internet access.
 
 ### Windows (PowerShell)
 
@@ -126,16 +126,20 @@ For a quieter run or lower memory use, set a limit. Use `--workers 1` for serial
 Append options to your platform’s training command. Use `--workers 4` to limit training to four processes. Use `--rounds 50` for 50 additional rounds or `--minutes 60` for about an hour. Training stops at a round boundary.
 
 - **Save and stop.** The coordinator saves rounds in order by atomically replacing `.tone/run/checkpoint.json`. Press Ctrl+C to stop. Workers may take a moment to exit. Resume starts after the last saved round and repeats any unsaved work.
-- **Keep the best.** The checkpoint stores the best numeric weights, expression, thresholds, validation metrics and recent search state. A higher validation macro-F1 wins. Equal scores favor fewer bytes. The score can plateau. Repeated selection on validation data can overfit.
+- **Keep the best.** The checkpoint stores the best numeric weights, expression, thresholds, validation metrics and recent search state. A higher validation macro-F1 wins. Equal scores favor fewer bytes. The score can plateau. The progress field `rounds_since_best` counts completed rounds since the last improvement. Repeated selection on validation data can overfit.
 - **Review later.** Training never overwrites `tone.py`, writes another predictor file, commits changes or contacts an agent. When ready, ask for a review of `.tone/run/checkpoint.json` and an update to the same `src/tone.py`. The checkpoint is ignored by Git. Back it up before deleting `.tone` or moving machines.
 
 Only one process may write a run directory. For a separate experiment, add `--run-dir .tone/another-run` consistently, including when checking status. If the data, seed, budget or model encoding changes incompatibly, use a new directory. For custom data use `--data DIR` with headerless UTF-8 `train.tsv`, `search.tsv` and `dev.tsv` files. Each row contains a lowercase label, a tab and a message. Each file must cover all three labels, without duplicate normalized text within or across files.
+
+**Moving a run between computers.** Run `--setup` on the destination to create its own environment. Stop the original trainer and copy `.tone/run/checkpoint.json` to the same location in the new clone, taking care to preserve any existing run. Keep custom data and seed settings identical. The trainer checks data, budget and model reproducibility. Custom TSV files may use Windows CRLF endings and a UTF-8 BOM.
 
 ### What each round does
 
 1. The [trainer](discovery/train.py) splits the original IAC training discussions into 4,837 fitting and 1,320 search replies. It holds the original 2,064 development replies for choosing the saved winner. No historical test replies or reader-study data enter training.
 2. The [search engine](discovery/frontier/engine.py) varies character or word hashes, bucket counts, pooling and regression strength. It fits numerical weights, tries 2-, 4- and 8-bit quantization, and mutates integer expressions combining the learned score with text statistics. The search set chooses formulas, cuts and parents.
 3. A complete program must fit in 1,024 bytes including its CLI. An isolated standard-library process verifies the search score before validation. The [research plan](research/FRONTIER-PLAN.md) distinguishes this ongoing search from a separate cross-validation study. Neither the trainer nor its best validation score proves discovery of a new algorithm.
+
+The trainer computes byte and character features in batches while keeping replies separate. It can also score some models in batches on validation data. Before saving any new best model, it reruns the whole validation split in an isolated Python process. A failed check stops training and preserves the previous checkpoint.
 
 Workers reuse text features and compute future rounds in parallel. If an earlier round changes the parent models, the trainer discards work based on the old parents and recalculates those rounds. This keeps the search order independent of worker speed. CPU usage can dip when parents change frequently, especially during the first rounds.
 

@@ -172,6 +172,24 @@ class CheckpointTests(unittest.TestCase):
 
 @unittest.skipUnless(find_spec("sklearn"), "Install optional research packages")
 class TrainingTests(unittest.TestCase):
+    def test_failed_winner_check_preserves_last_saved_round(self):
+        from discovery.frontier import engine
+
+        with tempfile.TemporaryDirectory() as d, patch("builtins.print"):
+            folder = Path(d)
+            state = checkpoint.fresh({})
+            checkpoint.save(folder, state)
+            original = (folder / checkpoint.NAME).read_bytes()
+            args = train.arguments(["--run-dir", d, "--rounds", "1"])
+            candidate = dict(round=1, recipe=dict(mapping={}, tree="score", alpha=1), bytes=300,
+                             search_macro_f1=0.4, validation=dict(macro_f1=0.3))
+            report = dict(evaluated=1, ceilings={})
+            with patch.object(engine, "generation", return_value=(report, candidate)), \
+                    patch.object(engine, "verify_winner", side_effect=RuntimeError("mismatch")), \
+                    self.assertRaisesRegex(RuntimeError, "mismatch"):
+                train.search(args, ([], [], []), state)
+            self.assertEqual((folder / checkpoint.NAME).read_bytes(), original)
+
     def test_discard_lookahead_after_parent_change(self):
         # Even finished jobs on the old population must not enter the checkpoint.
         submitted = []
@@ -188,10 +206,12 @@ class TrainingTests(unittest.TestCase):
             return future
 
         with tempfile.TemporaryDirectory() as d, patch("builtins.print"), \
-                patch.object(train, "ProcessPoolExecutor") as pool:
+                patch.object(train, "ProcessPoolExecutor") as pool, \
+                patch("discovery.frontier.engine.verify_winner") as verify:
             args = train.arguments(["--workers", "3", "--rounds", "7", "--run-dir", d])
             pool.return_value.submit.side_effect = submit
-            train.search(args, (), checkpoint.fresh({}))
+            train.search(args, ([], [], []), checkpoint.fresh({}))
+            verify.assert_called_once()
             state = checkpoint.read(d)
         self.assertIn((3, 0), submitted)
         self.assertIn((3, 1), submitted)
@@ -304,9 +324,27 @@ class TrainingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d)
             self.dataset(path)
+            for file in path.glob("*.tsv"):
+                text = file.read_text().replace("\n", "\r\n")
+                file.write_bytes(text.encode("utf-8-sig"))
+            self.assertEqual([len(rows) for rows in train.inputs(path)], [18, 18, 18])
             (path / "dev.tsv").write_bytes((path / "train.tsv").read_bytes())
             with self.assertRaisesRegex(ValueError, "duplicate"):
                 train.inputs(path)
+
+    def test_bulk_hashes_and_validation_match_standalone_code(self):
+        from discovery.frontier import engine, features
+        texts = ("", "z", "  ", "ab", "", "Hi? OK", "café", "a\nB", "abc" * 500, "")
+        for kind in ("byte", "letter", "bigram", "trigram"):
+            corpus = features.Corpus(texts, kind)
+            for i, text in enumerate(texts):
+                start, end = corpus.offsets[i:i+2]
+                self.assertEqual(corpus.ids[start:end].tolist(), list(features.hashes(text, kind)))
+            recipe = dict(mapping=dict(kind=kind, width=7, presence=False), bits=8,
+                          weights=[4, 0, -2, -5, 0, 1, -1], lo=1, hi=4,
+                          tree=["ratio", "score", ["+", "words", "upper"]])
+            self.assertEqual(engine.validation_labels(recipe, texts),
+                             engine.predict_source(engine.rebuild(recipe), texts))
 
     def test_restored_expression_matches_integer_arithmetic(self):
         import numpy as np

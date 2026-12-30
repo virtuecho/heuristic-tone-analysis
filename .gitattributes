@@ -1,0 +1,2 @@
+# Keep byte budgets and frozen input hashes identical on Windows and macOS.
+* text=auto eol=lf

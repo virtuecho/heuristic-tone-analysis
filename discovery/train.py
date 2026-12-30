@@ -42,7 +42,8 @@ def positive(value):
 
 
 def arguments(argv):
-    parser = argparse.ArgumentParser(prog="python3 src/tone.py --train", description=__doc__)
+    parser = argparse.ArgumentParser(prog=f"{'py' if os.name == 'nt' else 'python3'} src/tone.py --train",
+                                     description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--setup", action="store_true", help="Install training packages and cache IAC, then exit.")
     mode.add_argument("--status", action="store_true", help="Read the last completed checkpoint and exit.")
@@ -64,6 +65,9 @@ def arguments(argv):
 def setup(directory):
     from research.download import fetch, sources
 
+    if sys.version_info < (3, 12) and not PYTHON.is_file():
+        command = "py -3.13" if os.name == "nt" else "python3.13"
+        raise ValueError(f"Training needs Python 3.12 or later. Run {command} src/tone.py --train --setup")
     if not PYTHON.is_file():
         subprocess.run([sys.executable, "-m", "venv", str(ENV)], check=True)
     subprocess.run([str(PYTHON), "-m", "pip", "install", "-r", str(ROOT / "research/requirements.txt")],
@@ -71,7 +75,8 @@ def setup(directory):
     directory.mkdir(parents=True, exist_ok=True)
     for source in sources():
         fetch(directory, *source)
-    print("Local setup complete. Start with python3 src/tone.py --train")
+    command = f'& "{PYTHON}"' if os.name == "nt" else "python3"
+    print(f"Local setup complete. Start with {command} src/tone.py --train")
 
 
 def inputs(directory):
@@ -84,7 +89,7 @@ def inputs(directory):
         for split in ("train", "search", "dev"):
             rows = []
             path = directory / f"{split}.tsv"
-            for i, line in enumerate(path.read_text(encoding="utf8").splitlines(), 1):
+            for i, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
                 label, sep, text = line.partition("\t")
                 key = text_key(text)
                 if not sep or label not in LABELS or not key or key in seen:
@@ -119,7 +124,7 @@ def status(state, directory):
     best = state["best"]
     if best:
         message += (f" best_round={best['round']} validation_macro_f1={best['validation']['macro_f1']:.5f}"
-                    f" bytes={best['bytes']}")
+                    f" bytes={best['bytes']} rounds_since_best={state['rounds'] - best['round']}")
     print(message, flush=True)
 
 
@@ -185,6 +190,8 @@ def search(args, groups, state):
                     pending.append(submit_round(next(slots), index + offset, args.seed, parents))
                 report, candidate = pending.popleft().result()
             improved = checkpoint.advance(state, report, candidate, time.monotonic() - tick)
+            if improved:
+                engine.verify_winner(candidate, groups[2])
             checkpoint.save(args.run_dir, state)
             if improved or state["rounds"] % 20 == 0 or state["rounds"] == 1:
                 status(state, args.run_dir)
@@ -234,9 +241,18 @@ def run(argv=None):
             setup(args.data)
             return
         if PYTHON.is_file() and Path(sys.prefix).resolve() != ENV.resolve():
-            os.execv(str(PYTHON), [str(PYTHON), str(ROOT / "src/tone.py"), "--train", *argv])
+            cmd = [str(PYTHON), str(ROOT / "src/tone.py"), "--train", *argv]
+            if os.name == "nt":
+                # CreateProcess needs quoted paths. Keep the console attached to the child.
+                child = subprocess.Popen(cmd)
+                try:
+                    raise SystemExit(child.wait())
+                except KeyboardInterrupt:
+                    # The console sends Ctrl+C to both processes. Let the writer shut down.
+                    raise SystemExit(child.wait())
+            os.execv(str(PYTHON), cmd)
         if not args.data.is_dir() or any(importlib.util.find_spec(m) is None for m in ("numpy", "scipy", "sklearn")):
-            raise ValueError("Setup required. Run python3 src/tone.py --train --setup")
+            raise ValueError("Setup required. Run the training command with --setup first.")
         for name in ("OMP_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
             os.environ.setdefault(name, "1")
         print("Loading local training packages and data...", flush=True)

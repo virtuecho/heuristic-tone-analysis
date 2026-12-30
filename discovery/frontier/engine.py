@@ -29,7 +29,8 @@ INITIAL = (("bigram", 383, False), ("char3", 509, True), ("letter", 97, False),
 # Each process sees the same texts over many rounds. Cache only input-derived
 # features, never fitted weights, validation scores or mutable count matrices.
 _corpus = lru_cache(maxsize=len(KINDS))(Corpus)
-_columns = lru_cache(maxsize=1)(formulas.columns)
+_columns = lru_cache(maxsize=2)(formulas.columns)
+_validation = lru_cache(maxsize=4)(Corpus)
 
 
 def release(source):
@@ -150,6 +151,35 @@ def explore(mapping, alpha, train, search, rng, parents=(), evolve=True, trials=
     return frontier, len(scored)
 
 
+def validation_labels(recipe, texts):
+    """Evaluate additive byte and letter models without rebuilding a sparse matrix."""
+    mapping = recipe["mapping"]
+    if mapping["presence"] or mapping["kind"] not in ("byte", "letter", "bigram", "trigram"):
+        return None
+    corpus = _validation(texts, mapping["kind"])
+    weights = np.asarray(recipe["weights"], dtype=np.int64)
+    terms = weights[corpus.ids % len(weights)]
+    # The sentinel makes an empty final row a legal reduceat index.
+    sums = np.add.reduceat(np.append(terms, 0), corpus.offsets[:-1])
+    sums[np.diff(corpus.offsets) == 0] = 0
+    try:
+        values = formulas.values(recipe["tree"], dict(_columns(texts), score=sums))
+    except OverflowError:
+        return None  # Use arbitrary-precision Python for unusually long replies.
+    indices = (values > recipe["lo"]).astype(int) + (values > recipe["hi"])
+    return [LABELS[2-i] if text.strip() else "neutral" for i, text in zip(indices, texts)]
+
+
+def verify_winner(candidate, validation):
+    """Always verify a prospective checkpoint with isolated standard-library Python."""
+    source = rebuild(candidate["recipe"])
+    if sha256(source.encode()).hexdigest() != candidate["sha256"] or len(source.encode()) > BUDGET:
+        raise RuntimeError("Selected source differs from the worker's result")
+    labels = predict_source(source, [r.text for r in validation])
+    if summary(confusion([r.label() for r in validation], labels)) != candidate["validation"]:
+        raise RuntimeError("Compiled predictor disagrees with validation. Previous checkpoint preserved.")
+
+
 def generation(index, seed, parents, train, search, validation, trials=96, evolve=True):
     rng = random.Random(f"tone-v1:{seed}:{index}")
     mapping, alpha = proposal(index, parents if evolve else [], rng)
@@ -164,14 +194,21 @@ def generation(index, seed, parents, train, search, validation, trials=96, evolv
     source = release(winner.source)
     if source != rebuild(winner.params):
         raise RuntimeError("Recipe does not reproduce selected source")
-    inputs = [r.text for r in (*search, *validation)] + ["", "   "]
+    texts = tuple(r.text for r in validation)
+    predicted = validation_labels(winner.params, texts)
+    inputs = [r.text for r in search]
+    if predicted is None:
+        inputs.extend(texts)
+    inputs.extend(["", "   "])
     labels = predict_source(source, inputs)
     if len(labels) != len(inputs) or labels[-2:] != ["neutral", "neutral"]:
         raise RuntimeError("Candidate violated the public interface")
     search_score = summary(confusion([r.label() for r in search], labels[:len(search)]))["macro_f1"]
     if abs(search_score - winner.score) > 1e-12:
         raise RuntimeError("Compiled score disagrees with the selection score")
-    quality = summary(confusion([r.label() for r in validation], labels[len(search):-2]))
+    if predicted is None:
+        predicted = labels[len(search):-2]
+    quality = summary(confusion([r.label() for r in validation], predicted))
     candidate = dict(recipe=winner.params, round=index + 1, bytes=len(source.encode()),
                      sha256=sha256(source.encode()).hexdigest(), search_macro_f1=search_score,
                      validation=quality)
