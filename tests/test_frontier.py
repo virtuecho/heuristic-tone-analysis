@@ -62,3 +62,25 @@ class FrontierTests(unittest.TestCase):
                 self.assertEqual(ns["predict"](" "), "neutral")
                 pred = [ns["predict"](x.text) for x in dev]
                 self.assertAlmostEqual(summary(confusion([r.label() for r in dev], pred))["macro_f1"], p.score)
+
+    def test_compiled_multiclass_margins_match_sparse_scores(self):
+        import numpy as np
+        from discovery.frontier.encoding import tables
+        from discovery.frontier.features import Corpus, KINDS, Map
+        from discovery.frontier.multiclass import classify, render
+        rows = ["", "  ", "a", "I will", "doing well \n", "t.t", "héllo", "BaD!", "x" * 400]
+        rng = np.random.default_rng(39)
+        for kind in KINDS:
+            mapping = Map(kind, 11, True)
+            x = Corpus(rows, kind).counts(mapping.width)
+            x.data[:] = 1
+            for bits in (2, 4, 8):
+                peak = 2 ** (bits - 1) - 1
+                weights = rng.integers(-peak, peak + 1, size=(2, mapping.width))
+                for bias in [(0, 0), (3, -2), (2, 2)]:
+                    expected = classify(x @ weights.T + bias).tolist()
+                    expected[:2] = [1, 1]
+                    for table in tables(weights.ravel(), bits):
+                        ns = {}
+                        exec(render(mapping, table, bias), ns)
+                        self.assertEqual([ns["predict"](r) for r in rows], [LABELS[i] for i in expected])
