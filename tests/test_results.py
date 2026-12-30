@@ -14,6 +14,34 @@ TEST = json.loads((RESULTS / "held-out.json").read_bytes())
 
 
 class ResultTests(unittest.TestCase):
+    def test_grouped_frontier_coverage_and_scores(self):
+        study = json.loads((RESULTS / "frontier.json").read_bytes())
+        folds, scores = study["folds"], study["metrics"]
+        self.assertEqual([f["fold"] for f in folds], list(range(5)))
+        self.assertEqual(sum(f["sizes"][2] for f in folds), 6157)
+        for f in folds:
+            self.assertEqual(sum(f["sizes"]), 6157)
+            self.assertEqual(f["paired_formulas_each"], 8 * study["trials"])
+        for interface, methods in folds[0]["search_frontiers"].items():
+            for name in methods:
+                curves = [f["search_frontiers"][interface][name] for f in folds]
+                for curve in curves:
+                    for (a, x), (b, y) in zip(curve, curve[1:]):
+                        self.assertTrue(a < b <= 1024 and x < y)
+                for cap in study["caps"]:
+                    eligible = all(curve and curve[0][0] <= cap for curve in curves)
+                    self.assertEqual(eligible, f"{interface}/{cap}/{name}" in scores)
+        for row in scores.values():
+            expected = summary(row["matrix"])
+            self.assertEqual([sum(v) for v in row["matrix"]], [3090, 2322, 745])
+            for key in ("macro_f1", "accuracy"):
+                self.assertAlmostEqual(row[key], expected[key], delta=5.1e-8)
+            for label, value in zip(LABELS, row["f1"]):
+                self.assertAlmostEqual(value, expected["by_label"][label]["f1"], delta=5.1e-8)
+        for pair, row in study["paired"].items():
+            a, b = pair.split(" - ")
+            self.assertAlmostEqual(row["delta"], scores[a]["macro_f1"] - scores[b]["macro_f1"], delta=5.1e-8)
+
     def test_frozen_model_set(self):
         self.assertEqual(TEST["freeze_sha256"], sha256(LOCK).hexdigest())
         self.assertEqual(TEST["bootstrap"], {"seed": 20261229, "draws": 2000, "unit": "discussion"})

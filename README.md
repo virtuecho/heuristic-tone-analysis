@@ -184,6 +184,10 @@ After setup, run the [reproduction checks](tests/test_trainer.py) to refit the s
 .tone/env/bin/python -m unittest discover -s tests -p test_trainer.py
 ```
 
+## Comparing search methods
+
+In [five-fold cross-validation](research/FRONTIER.md) on 6,157 training replies from 1,127 discussions, sparse word weights scored **0.4360** macro-F1 under the complete 1,024-byte budget. Dense ridge scored 0.4130 and the archived 997-byte rules scored 0.3006. Sparse weights still missed 558 of 745 hostile replies. These scores measure selection procedures on different data from the checkpoint comparison above.
+
 ## Historical benchmarks
 
 The following tables describe [archived controls](benchmarks/legacy). “Tone” refers to the previous 997-byte rules before adding the training entry point. The current 693-byte model has no score in these tables.

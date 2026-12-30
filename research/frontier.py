@@ -195,4 +195,4 @@ if __name__ == "__main__":
     parser.add_argument("--data", type=Path, default=train.HOME / "data")
     parser.add_argument("--workers", type=train.positive, default=min(5, train.available_cpus()))
     args = parser.parse_args()
-    print(json.dumps(run(args.data, args.workers), sort_keys=True, allow_nan=False))
+    print(json.dumps(run(args.data, args.workers), indent=2, sort_keys=True, allow_nan=False))

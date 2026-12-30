@@ -184,6 +184,10 @@ predict("You are an idiot!")      # hostile
 .tone/env/bin/python -m unittest discover -s tests -p test_trainer.py
 ```
 
+## 比较搜索方法
+
+用原训练集 1,127 场讨论中的 6,157 条回复做[五折交叉验证](research/FRONTIER-zh_CN.md)。在完整程序不超过 1,024 字节的条件下，稀疏单词权重的宏平均 F1 为 **0.4360**，密集岭回归为 0.4130，归档的 997 字节规则为 0.3006。稀疏模型仍然漏掉了 745 条敌意回复中的 558 条。这里评估的是选型方法，所用数据与上面的检查点比较不同。
+
 ## 历史基准
 
 以下各表记录[归档对照程序](benchmarks/legacy)的成绩。“Tone” 指加入训练入口前的 997 字节规则版。表中不含当前 693 字节模型的成绩。
