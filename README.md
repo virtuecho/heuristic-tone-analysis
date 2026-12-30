@@ -2,60 +2,72 @@
 
 English | [简体中文](./README-zh_CN.md)
 
-[`src/tone.py`](src/tone.py) labels English replies `friendly`, `neutral` or `hostile`. It is the only public program. The entire file is **977 UTF-8 bytes**, including 424 learned weights, their decoder, the classifier and the command-line entry point. Prediction needs only the Python standard library. The count excludes the interpreter, training tools, data and checkpoints.
+## About the project
 
-On the 2,064 English forum replies used for model selection, macro-F1 rose from **0.4633 to 0.4728** and hostility false alarms rose from **179 to 250**. The model labels “Thank you!” hostile and “I hate you.” neutral. Do not use it to moderate people.
+heuristic-tone-analysis is an offline tone classifier for English replies. Given a single reply, it predicts `friendly`, `neutral`, or `hostile` using only the text of that reply.
+
+The project explores how well a classifier can recognize tone when the entire program must fit in **1,024 bytes**. The current [`src/tone.py`](src/tone.py) fits 424 learned weights, their decoder, the scoring formula and the command-line interface into **977 UTF-8 bytes**. This count excludes the Python interpreter, training tools, data and checkpoints.
+
+The repository includes a trained model, so you can make predictions immediately. You can also run a local search for better weights and scoring formulas. Training saves results to a checkpoint and leaves `src/tone.py` unchanged.
+
+**Limitations** The model labels “Thanks!” friendly but “Thank you!” hostile. Use it to experiment with small classifiers. Do not use it to moderate people.
 
 ## Quick start
 
-Open a terminal in the repository root and follow the steps for your operating system.
+Open a terminal in the repository root and choose your platform. **For prediction only, stop after step 1.** Start at step 2 for first-time training, or skip to step 3 if setup is complete.
 
 - **Prediction** requires Python 3.9+ and its standard library. You can copy `src/tone.py` alone for offline use.
 - **Training** requires venv and curl. The examples use Python 3.13. Git ignores `.tone/`, so run `--setup` before training on a fresh clone. It creates `.tone/env`, installs the [training dependencies](research/requirements.txt), downloads three IAC files to `.tone/data`, verifies them and exits. Only setup needs internet access.
 
 ### Windows (PowerShell)
 
+#### 1. Predict the tone of a reply
+
+The expected output is `friendly`.
+
 Choose one option below. If `py` is missing or `python` and `python3` point to Microsoft Store aliases, you can use the Python interpreter bundled with Codex without changing `PATH`.
 
-#### Use Python bundled with Codex
+**Use Python bundled with Codex**
 
 These commands apply when Codex stores Python at the path shown below. Prediction and progress checks worked with Python 3.12.16. Full training on that version remains unverified.
-
-**Predict** (expected output `friendly`)
 
 ```powershell
 & "$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe" src\tone.py "Thanks!"
 ```
 
-**Set up training once**
-
-```powershell
-& "$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe" src\tone.py --train --setup
-```
-
-#### Use the Windows Python launcher (`py`)
-
-**Predict** (expected output `friendly`)
+**Use the Windows Python launcher (`py`)**
 
 ```powershell
 py -3 src\tone.py "Thanks!"
 ```
 
-**Set up training once**
+#### 2. Set up training once
+
+Choose one command based on the Python interpreter available to you.
+
+**Codex**
+
+```powershell
+& "$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe" src\tone.py --train --setup
+```
+
+**Windows Python Launcher (`py`)**
 
 ```powershell
 py -3.13 src\tone.py --train --setup
 ```
 
-#### After successful setup (both options)
+#### 3. Start or resume training
 
-**Start or resume training**
+Once you see `Local setup complete`, run the command below. Training continues until you stop it.
 
 ```powershell
 .\.tone\env\Scripts\python.exe src\tone.py --train
 ```
 
-**Check progress** in another terminal at the repository root
+#### 4. Check progress and stop training
+
+Check progress from a second terminal in the repository root. Press `Ctrl+C` in the training terminal to stop. Repeat step 3 to resume.
 
 ```powershell
 .\.tone\env\Scripts\python.exe src\tone.py --train --status
@@ -63,25 +75,31 @@ py -3.13 src\tone.py --train --setup
 
 ### macOS / Linux
 
-**Predict** (expected output `friendly`)
+#### 1. Predict the tone of a reply
+
+The expected output is `friendly`.
 
 ```sh
 python3 src/tone.py "Thanks!"
 ```
 
-**Set up training once**
+#### 2. Set up training once
 
 ```sh
 python3.13 src/tone.py --train --setup
 ```
 
-**Start or resume training**
+#### 3. Start or resume training
+
+Once you see `Local setup complete`, run the command below. Training continues until you stop it.
 
 ```sh
 python3 src/tone.py --train
 ```
 
-**Check progress** in another terminal at the repository root
+#### 4. Check progress and stop training
+
+Check progress from a second terminal in the repository root. Press `Ctrl+C` in the training terminal to stop. Repeat step 3 to resume.
 
 ```sh
 python3 src/tone.py --train --status
@@ -132,6 +150,8 @@ The Base85 string stores a zlib-compressed table of 424 weights learned by [ridg
 “Thanks!” scores `(16*64 // 2) * 8 = 4096`. “Thank you!” scores `(16*(-251) // 3) * 11 = -14729`. The model assigns opposite labels to two ways of expressing gratitude.
 
 ## What changed in the local run
+
+On the 2,064 English forum replies used for model selection, macro-F1 rose from **0.4633 to 0.4728** and hostility false alarms rose from **179 to 250**. The model still labels “I hate you.” neutral.
 
 The checkpoint contained **41,214 completed rounds** with seed `20261230`. Round **25,789** won with search macro-F1 of 0.4789 and validation macro-F1 of 0.4728. All rows below use the same 2,064 validation replies from 348 discussions and the same [IAC rating thresholds](research/PROTOCOL.md). Byte counts include the CLI and training entry point.
 

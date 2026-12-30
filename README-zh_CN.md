@@ -2,60 +2,72 @@
 
 [English](./README.md) | 简体中文
 
-[`src/tone.py`](src/tone.py) 是唯一的用户入口，将英文回复分为 `friendly`（友善）、`neutral`（中性）和 `hostile`（敌意）。整个文件共 **977 个 UTF-8 字节**，包含 424 个训练得到的权重、解码代码、分类算法和命令行入口。预测只需 Python 标准库。体积统计不含解释器、训练工具、数据和检查点。
+## 项目介绍
 
-在用于选型的 2,064 条英文论坛回复上，宏平均 F1 从上一版的 **0.4633 提高到 0.4728**，敌意误报从 **179 条增加到 250 条**。模型把 “Thank you!” 判为敌意，把 “I hate you.” 判为中性。请勿据此处罚用户。
+heuristic-tone-analysis 是一个离线英文语气分类器。输入一条英文回复，它会判断语气更接近 `friendly`（友善）、`neutral`（中性）还是 `hostile`（敌意）。它只分析这条回复，不读取上下文。
+
+这个项目探索在 **1,024 字节**的程序大小限制下，分类器能多准确地判断语气。当前的 [`src/tone.py`](src/tone.py) 用 **977 个 UTF-8 字节**容纳了 424 个训练得到的权重、解码代码、评分公式和命令行入口。这个大小不含 Python 解释器、训练工具、数据和检查点。
+
+仓库已经包含训练好的模型，可以直接预测。你也可以在本地训练，搜索更好的权重和评分公式。训练结果保存在检查点中，不会自动改写 `src/tone.py`。
+
+**使用限制**　模型把 “Thanks!” 判为友善，却把 “Thank you!” 判为敌意。它适合做小型分类器实验，请勿用它自动处罚用户。
 
 ## 快速开始
 
-在仓库根目录打开终端，只需按对应系统的步骤操作。
+在仓库根目录打开终端，选择对应系统。**只想预测，完成第 1 步即可。** 首次训练从第 2 步开始，已配置好环境可直接跳到第 3 步。
 
 - **只做预测**需要 Python 3.9+ 和标准库。离线使用时可单独复制 `src/tone.py`。
 - **本地训练**需要 venv 和 curl。下文以 Python 3.13 为例。Git 忽略 `.tone/`，首次克隆后请先运行 `--setup`。它会创建 `.tone/env`、安装[训练依赖](research/requirements.txt)，并下载三份 IAC 数据到 `.tone/data`，校验后退出。只有准备阶段需要联网。
 
 ### Windows（PowerShell）
 
+#### 1. 预测一条英文回复
+
+示例的预期输出为 `friendly`。
+
 以下两种方式任选一种。找不到 `py`，或 `python`、`python3` 指向 Microsoft Store 占位程序时，可以直接使用 Codex 自带的解释器，无需修改 `PATH`。
 
-#### 使用 Codex 自带的 Python
+**使用 Codex 自带的 Python**
 
 不同版本的 Codex 可能使用不同的解释器路径。已用 Python 3.12.16 验证预测和进度查询，尚未验证完整训练流程。
-
-**预测**（预期输出 `friendly`）
 
 ```powershell
 & "$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe" src\tone.py "Thanks!"
 ```
 
-**首次配置训练环境**
-
-```powershell
-& "$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe" src\tone.py --train --setup
-```
-
-#### 使用 Windows Python 启动器（`py`）
-
-**预测**（预期输出 `friendly`）
+**使用 Windows Python 启动器（`py`）**
 
 ```powershell
 py -3 src\tone.py "Thanks!"
 ```
 
-**首次配置训练环境**
+#### 2. 首次配置训练环境
+
+根据可用的 Python 解释器选择一条命令即可。
+
+**Codex**
+
+```powershell
+& "$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe" src\tone.py --train --setup
+```
+
+**Windows Python Launcher (`py`)**
 
 ```powershell
 py -3.13 src\tone.py --train --setup
 ```
 
-#### 初始化成功后（两种方式通用）
+#### 3. 启动或继续训练
 
-**启动或继续训练**
+看到 `Local setup complete` 后，运行以下命令。默认会持续训练。
 
 ```powershell
 .\.tone\env\Scripts\python.exe src\tone.py --train
 ```
 
-**查看进度**（另开终端，在仓库根目录运行）
+#### 4. 查看进度和停止训练
+
+另开终端，在仓库根目录查看进度。要停止训练，在原终端按 `Ctrl+C`。下次运行第 3 步的命令即可续训。
 
 ```powershell
 .\.tone\env\Scripts\python.exe src\tone.py --train --status
@@ -63,25 +75,31 @@ py -3.13 src\tone.py --train --setup
 
 ### macOS / Linux
 
-**预测**（预期输出 `friendly`）
+#### 1. 预测一条英文回复
+
+示例的预期输出为 `friendly`。
 
 ```sh
 python3 src/tone.py "Thanks!"
 ```
 
-**首次配置训练环境**
+#### 2. 首次配置训练环境
 
 ```sh
 python3.13 src/tone.py --train --setup
 ```
 
-**启动或继续训练**
+#### 3. 启动或继续训练
+
+看到 `Local setup complete` 后，运行以下命令。默认会持续训练。
 
 ```sh
 python3 src/tone.py --train
 ```
 
-**查看进度**（另开终端，在仓库根目录运行）
+#### 4. 查看进度和停止训练
+
+另开终端，在仓库根目录查看进度。要停止训练，在原终端按 `Ctrl+C`。下次运行第 3 步的命令即可续训。
 
 ```sh
 python3 src/tone.py --train --status
@@ -132,6 +150,8 @@ Base85 字符串保存了一张经 zlib 压缩的权重表。[岭回归](discove
 “Thanks!” 得分为 `(16*64 // 2) * 8 = 4096`，“Thank you!” 得分为 `(16*(-251) // 3) * 11 = -14729`。两种表达感谢的方式得到了相反的标签。
 
 ## 本地训练结果
+
+在用于选型的 2,064 条英文论坛回复上，宏平均 F1 从上一版的 **0.4633 提高到 0.4728**，敌意误报从 **179 条增加到 250 条**。模型仍会把 “I hate you.” 判为中性。
 
 本次检查点已完成 **41,214 轮**，随机种子为 `20261230`。第 **25,789** 轮的模型胜出，搜索集宏平均 F1 为 0.4789，验证集为 0.4728。下表统一使用来自 348 场讨论的 2,064 条验证回复和相同的 [IAC 人工评分阈值](research/PROTOCOL-zh_CN.md)。字节数包含命令行和训练入口。
 
