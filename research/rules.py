@@ -2,7 +2,7 @@
 import re
 
 from discovery.compact import seeds
-from src.tone import W
+from benchmarks.legacy.tone import W
 
 
 def deployed():

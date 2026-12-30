@@ -105,7 +105,7 @@ if __name__ == "__main__":
     if args.iac:
         from benchmarks import iac
         from benchmarks.threeway import confusion, summary
-        from src import tone
+        from benchmarks.legacy import tone
 
         rows = iac.load(args.iac)[0]["train"]
         truth = [r.label() for r in rows]

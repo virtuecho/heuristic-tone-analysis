@@ -1,0 +1,108 @@
+"""Atomic, bounded local training state. Only JSON data crosses process restarts."""
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import tempfile
+
+NAME = "checkpoint.json"
+FORMAT = 1
+
+
+def checksum(value):
+    return sha256(json.dumps(value, sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+
+def fresh(signature):
+    return dict(version=FORMAT, signature=signature, rounds=0, evaluated=0, improvements=0,
+                seconds=0.0, best=None, parents=[], recent=[], frontier={})
+
+
+def read(directory):
+    path = Path(directory) / NAME
+    if not path.exists():
+        return None
+    data = json.loads(path.read_bytes())
+    if data.pop("checksum", None) != checksum(data):
+        raise ValueError(f"Corrupt checkpoint. Preserving {path}")
+    if data.get("version") != FORMAT:
+        raise ValueError("Incompatible checkpoint format. Choose a new --run-dir.")
+    return data
+
+
+def save(directory, state):
+    path = Path(directory) / NAME
+    payload = dict(state, saved_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    payload["checksum"] = checksum(payload)
+    tmp = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf8", dir=directory, delete=False,
+                                         prefix=".tone-checkpoint-", suffix=".tmp") as stream:
+            tmp = Path(stream.name)
+            json.dump(payload, stream, allow_nan=False, sort_keys=True)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(tmp, path)
+        if hasattr(os, "O_DIRECTORY"):
+            fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+    finally:
+        if tmp:
+            tmp.unlink(missing_ok=True)
+
+
+@contextmanager
+def exclusive(directory):
+    directory = Path(directory)
+    directory.mkdir(exist_ok=True, parents=True)
+    with (directory / ".lock").open("a+b") as stream:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                stream.seek(0)
+                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise RuntimeError(f"Could not lock {directory}. Another trainer may be running.") from exc
+        # A hard kill can leave an uncommitted temporary file. The lock is now ours.
+        for fragment in directory.glob(".tone-checkpoint-*.tmp"):
+            if fragment.is_file():
+                fragment.unlink()
+        yield
+
+
+def quality(candidate):
+    return (-candidate["validation"]["macro_f1"], candidate["bytes"])
+
+
+def advance(state, report, candidate, seconds):
+    """Validation chooses the stored winner but never feeds the search population."""
+    state["rounds"] += 1
+    state["seconds"] += seconds
+    state["evaluated"] += report["evaluated"]
+    for cap, score in report["ceilings"].items():
+        state["frontier"][cap] = max(score, state["frontier"].get(cap, 0))
+    entry = dict(round=state["rounds"], **report)
+    improved = False
+    if candidate is not None:
+        recipe = candidate["recipe"]
+        parent = dict(mapping=recipe["mapping"], tree=recipe["tree"], alpha=recipe["alpha"],
+                      score=candidate["search_macro_f1"], bytes=candidate["bytes"])
+        parents = {checksum(p): p for p in [*state["parents"], parent]}
+        state["parents"] = sorted(parents.values(), key=lambda p: (-p["score"], p["bytes"]))[:12]
+        entry.update(validation=candidate["validation"]["macro_f1"], search=parent["score"],
+                     bytes=parent["bytes"])
+        if state["best"] is None or quality(candidate) < quality(state["best"]):
+            state["best"] = candidate
+            state["improvements"] += 1
+            improved = True
+    state["recent"] = [*state["recent"][-23:], entry]
+    return improved

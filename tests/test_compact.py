@@ -7,7 +7,7 @@ import unittest
 
 from benchmarks.evaluate import read_data
 from discovery.compact import match, path, prune, render, search, seeds
-from src import tone
+from benchmarks.legacy import tone
 
 
 class CompactTests(unittest.TestCase):

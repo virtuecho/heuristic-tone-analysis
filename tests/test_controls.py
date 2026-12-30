@@ -5,7 +5,7 @@ from benchmarks.evaluate import read_data
 from benchmarks.iac import LOCAL
 from discovery.compact import seeds
 from research.rules import ablations, deployed, rule
-from src import tone
+from benchmarks.legacy import tone
 
 
 class ControlsTest(unittest.TestCase):

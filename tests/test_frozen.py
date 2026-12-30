@@ -6,13 +6,15 @@ import subprocess
 import sys
 import unittest
 
+from research.relocation import archived_inputs
+
 ROOT = Path(__file__).resolve().parents[1]
 FREEZE = json.loads((ROOT / "research/results/development.json").read_bytes())
 
 
 class FrozenArtifacts(unittest.TestCase):
     def test_frozen_inputs(self):
-        for name, digest in FREEZE["input_sha256"].items():
+        for name, digest in archived_inputs(FREEZE["input_sha256"]).items():
             self.assertEqual(sha256((ROOT / name).read_bytes()).hexdigest(), digest, name)
 
     def test_standalone_programs(self):

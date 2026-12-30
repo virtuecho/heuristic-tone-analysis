@@ -31,7 +31,7 @@ def metrics(pairs):
 
 
 if __name__ == "__main__":
-    from src import tone
+    from benchmarks.legacy import tone
 
     rows = read_data("test")
     for name, predict in [("always neutral", lambda text: "neutral"),

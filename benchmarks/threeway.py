@@ -5,7 +5,7 @@ from pathlib import Path
 from benchmarks import reference
 from benchmarks.evaluate import LABELS, read_data
 from benchmarks.fixed import large, medium, small
-from src import micro, nano, tone
+from benchmarks.legacy import micro, nano, tone
 
 FIXED = {
     "lexicon-154": small,

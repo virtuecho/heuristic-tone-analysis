@@ -2,24 +2,16 @@
 
 [English](./README.md) | 简体中文
 
-把**英文关键词规则**写进 154 到 997 字节的 Python 文件，能识别多少语气？三个发布版分别匹配子串、单词或带权重的短语组。文件大小包含词表和运行代码。语言模型协助了编程，本实验没有证明发现了新算法、实现了语义理解或从语言模型获得独立收益。
+[`src/tone.py`](src/tone.py) 是唯一的用户入口。它将英文消息分为 `friendly`（友善）、`neutral`（中性）和 `hostile`（敌意）。完整文件为 1,024 个 UTF-8 字节，包含预测代码、压缩词表和命令行入口。训练需要仓库中的其他文件。体积统计不含解释器、训练代码、数据集和检查点。
 
-**在[外部论坛评估](research/README-zh_CN.md)中，997 字节版只识别出 199 条敌意回复中的 9 条。** 本项目用于研究代码体积，请勿据此对用户作出处罚。
+当前预测器采用加权词表规则。在[论坛评估](research/README-zh_CN.md)中，它只识别出 199 条敌意回复中的 9 条。请勿据此处罚用户。本地训练器会搜索数值算法，训练时无需调用语言模型。
 
-**推荐使用 [src/tone.py](src/tone.py)。** 三个版本都在 `src/`，任选一个文件即可用 Python 3.9+ 离线运行，无需导出、训练或安装依赖。它们都提供 `predict(text)`，识别英文短句的语气。
+## 预测
 
-| 文件 | 大小（含权重） | 用途 | 命令行入口 |
-| --- | ---: | --- | --- |
-| [tone.py](src/tone.py) | 997 字节 | 默认版，处理部分否定和引用 | 有 |
-| [micro.py](src/micro.py) | 364 字节 | 按完整词和短语匹配 | 有 |
-| [nano.py](src/nano.py) | 154 字节 | 极简版，按子串匹配 | 仅供导入 |
-
-在仓库根目录任选一条命令，示例均输出 `hostile`。
+下面的命令都在仓库根目录运行。只做离线预测时，复制 `tone.py` 一个文件即可，使用 Python 3.9+ 标准库。
 
 ```sh
 python3 src/tone.py "Please shut up."
-python3 src/micro.py "Please shut up."
-python3 -c 'from src.nano import predict; print(predict("Please shut up."))'
 ```
 
 ```python
@@ -30,7 +22,40 @@ predict("I disagree.")         # neutral
 predict("Please shut up.")     # hostile
 ```
 
-## 工作原理
+## 启动或继续本地训练
+
+**已准备好环境时，只需这一条命令。** 默认会一直搜索，直到你主动停止。请保持终端开启，电脑不要进入睡眠。
+
+```sh
+python3 src/tone.py --train
+```
+
+**新克隆的仓库首次使用**时，需要 Python 3.13、venv、curl 和网络。先执行下面的命令一次，将[训练依赖](research/requirements.txt)装入 `.tone/env`，并将三份 IAC 公开数据下载至 `.tone/data` 后校验。准备完成即退出，之后执行上面的训练命令。训练期间不需要 API 密钥、AI Agent 或网络连接。
+
+```sh
+python3.13 src/tone.py --train --setup
+```
+
+- **保存与停止**。每完成一轮，程序会以原子替换方式自动保存 `.tone/run/checkpoint.json`。按 Ctrl+C 停止。上一轮完整结果会保留，未完成的一轮下次重试。再次运行同一条命令即可续训。
+- **查看进度**。另开终端执行下面第一条命令。后两条是可选的限时运行方式，分别用于追加 50 轮或运行约 60 分钟，在一轮结束时停止。
+- **保留最优结果**。检查点保存最佳数值权重、公式、阈值、验证指标和近期搜索状态。验证集宏平均 F1 更高时更新，同分时优先保留更小的程序。分数可能长期不变，反复按同一验证集选型也可能过拟合。
+- **后续接手**。训练器不会改写 `tone.py`、生成第二份预测程序、提交 Git 或联系 AI。准备好后，可以直接告诉我“请研究 `.tone/run/checkpoint.json`，根据训练结果更新 `src/tone.py`”。Git 忽略该存档，删除 `.tone` 或更换电脑前请先备份。
+
+```sh
+python3 src/tone.py --train --status
+python3 src/tone.py --train --rounds 50
+python3 src/tone.py --train --minutes 60
+```
+
+同一目录只允许一个训练进程写入。需要单独实验时，启动和查询进度都加 `--run-dir .tone/another-run`。如果数据、随机种子、预算或模型编码发生不兼容的变化，请换用新目录。自备数据时使用 `--data DIR`，目录内放置无表头的 UTF-8 文件 `train.tsv`、`search.tsv`、`dev.tsv`。每行依次是小写标签、制表符和正文。每个文件均须包含三类，规范化后不允许文件内或跨文件重复。
+
+### 每轮做什么
+
+1. [训练器](discovery/train.py)按整场讨论划分原 IAC 训练数据，4,837 条用于拟合，1,320 条用于搜索。原开发集的 2,064 条用于选择存档中的最佳结果。历史测试回复和盲标数据都不进入训练。
+2. [搜索程序](discovery/frontier/engine.py)改变字符或词的哈希、桶数、聚合方式和回归正则化强度。它从数据拟合数值权重，尝试 2、4、8 位量化，并组合和变异包含数值得分与文本统计量的整数公式。搜索集用于选择公式、阈值和下一轮的父代。
+3. 候选程序连同命令行入口必须不超过 1,024 字节。隔离的标准库进程会在验证之前复核搜索分数。[研究方案](research/FRONTIER-PLAN-zh_CN.md)将持续搜索和单独的交叉验证实验分开。训练器及其最佳验证分数都无法证明发现了新算法。
+
+## 当前预测规则
 
 Base85 字符串中包含 88 条压缩线索。程序先屏蔽成对双引号内的文字和部分否定表达，再按整词匹配。至少三个字母的词根可以匹配常见词尾，例如 `clown` 也能匹配 `clowns`。每组的权重为从零开始的序号减六，**每个分值只计一次**。总分至少为 2 判为友善，至多为 −3 判为敌意，其余判为中性。
 
@@ -39,13 +64,9 @@ Base85 字符串中包含 88 条压缩线索。程序先屏蔽成对双引号内
 
 [搜索程序](discovery/compact.py)从 54 条固定线索出发，按训练误差选取整数权重，同时删除同分的重复短语。程序比较三项开发集 F1 的总和，并把整个文件限制在 1,000 字节内。初始规则和候选词表包含人工选择。
 
-## 使用精简版
-
-上面的 Python 示例可将导入行换成 `from src.micro import predict` 或 `from src.nano import predict`。如果只复制了 `nano.py` 到自己脚本所在的目录，使用 `from nano import predict`。
-
-两个精简版的源码都包含英文辱骂词，且不处理否定和引用。`micro.py` 的两组线索分别计 +1 和 −2 分，同时命中时判为敌意。`nano.py` 优先检查攻击性片段，其次检查友善片段，未命中时返回中性。子串匹配容易误判。
-
 ## 论坛回复三分类评估
+
+以下各表复现[历史基线](benchmarks/legacy)。997 字节版和当前程序使用相同的预测规则，历史体积不含新增的训练入口。旧程序只用于研究对照。
 
 留出集包含 FourForums 的 328 场讨论、1,677 条回复。三类标签由人工态度分数分段得到。标注者能看到上下文，程序只看回复。宏平均 F1 给三个类别相同权重。最后一列列出 199 条敌意回复中判对的数量。
 
@@ -99,27 +120,11 @@ Base85 字符串中包含 88 条压缩线索。程序先屏蔽成对双引号内
 
 在 2,721 条被判为人身攻击的评论中，997 字节版漏掉了 1,236 条（45.4%），误报 322 条。旧版攻击模式漏掉 739 条，误报 577 条。这些反复使用的二分类数据无法衡量三分类准确率。[查看所有方法的计数和指标](research/results/proxies.json)。
 
-**接口变更。** `predict(text)` 返回标签字符串。需要旧版 JSON 输出、`analyze`、`--explain`、`--attack` 或 `--politeness` 时，请使用 [benchmarks/reference.py](benchmarks/reference.py)。
-
-## 验证和重新生成
-
-在仓库根目录运行离线测试和本地评估。
+## 离线验证
 
 ```sh
 python3 -m unittest discover -s tests
 python3 -m benchmarks.threeway
-```
-
-可选的复现实验需要下载以下公开语料。如果 Figshare 拒绝下载，请参阅[复现说明](research/README-zh_CN.md)。搜索程序使用对照版本中保存的候选词表，以及语料的训练集与开发集。最后一条命令对比各版默认预测、固定词典和专用模式。部署时无需这些临时数据文件。
-
-```sh
-data=$(mktemp -d)
-python3 -m research.download "$data" --with-proxies
-python3 -m discovery.compact "$data" "$data/tone.py" --budget 1000
-python3 -I -S "$data/tone.py" "Thank you!"
-python3 -m discovery.micro "$data/micro.py" --train "$data"
-python3 -m discovery.micro "$data/nano.py" --budget 154 --train "$data"
-python3 -m benchmarks.compact "$data"
 ```
 
 ## 数据与许可

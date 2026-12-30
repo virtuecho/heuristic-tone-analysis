@@ -26,13 +26,13 @@ def balanced(y):
     return len(y) / (3 * totals[y])
 
 
-def fit_ridge(x, y, presence):
+def fit_ridge(x, y, presence, alpha=32):
     sample_weight = balanced(y)
     if not presence:
         # A few very long messages otherwise dominate the squared residuals.
         counts = np.asarray(x.sum(axis=1)).ravel()
         sample_weight *= np.minimum(1.0, 100 / np.maximum(counts, 1))
-    estimator = Ridge(alpha=32, solver="lsqr", tol=1e-5, max_iter=200)
+    estimator = Ridge(alpha=alpha, solver="lsqr", tol=1e-5, max_iter=200)
     estimator.fit(x, 1 - y, sample_weight=sample_weight)
     # Two fitted cut points absorb the constant intercept.
     return estimator.coef_

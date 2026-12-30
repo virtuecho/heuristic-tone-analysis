@@ -15,12 +15,13 @@ import sklearn
 from benchmarks import iac, threeway
 from benchmarks.evaluate import LABELS
 from research import classical, estimates, hashed, lexical, rules
+from research.relocation import archived_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
 INPUTS = [
     "research/PROTOCOL.md", "research/requirements.txt", "research/study.py", "research/estimates.py",
     "research/classical.py", "research/hashed.py", "research/lexical.py", "research/rules.py",
-    "src/tone.py", "src/micro.py", "src/nano.py", "discovery/compact.py", "discovery/context.py",
+    "benchmarks/legacy/tone.py", "benchmarks/legacy/micro.py", "benchmarks/legacy/nano.py", "discovery/compact.py", "discovery/context.py",
     "benchmarks/attacks.py", "benchmarks/politeness.py", "benchmarks/evaluate.py",
     "benchmarks/threeway.py", "benchmarks/reference.py", "benchmarks/iac.py", "benchmarks/iac_overlap.json",
     "benchmarks/fixed/small.py", "benchmarks/fixed/medium.py", "benchmarks/fixed/large.py",
@@ -89,6 +90,7 @@ def fit(groups, counts):
 
 
 def check_freeze(report, frozen):
+    frozen = {**frozen, "input_sha256": archived_inputs(frozen.get("input_sha256", {}))}
     for key in ("input_sha256", "partition", "selected", "program_sha256", "prediction_sha256"):
         if report[key] != frozen.get(key):
             raise ValueError(f"Development freeze mismatch in {key}. Test access cancelled.")
