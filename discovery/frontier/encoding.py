@@ -6,6 +6,8 @@ import zlib
 
 import numpy as np
 
+from discovery.frontier.features import ID_SPACE, WORD_COUNTS
+
 
 # Python's bytes repr escapes a NUL, so it cannot collide with any literal payload.
 SLOT = "\0"
@@ -57,12 +59,31 @@ def tables(weights, bits):
                 f"W=zlib.decompress(base64.b85decode('{compressed}'))\n", lookup)
 
 
-def body(mapping, table):
+def indexed_table(weights, bits, *, correction=False):
+    # Each occupied coordinate takes two bytes for its ID and one for its value.
+    payload = bytearray()
+    previous = -1
+    for index, weight in weights:
+        if (type(index) is not int or not previous < index < ID_SPACE or
+                type(weight) is not int or not 0 < abs(weight) <= 127):
+            raise ValueError("Expected sorted unique IDs and nonzero signed weights")
+        payload.extend(struct.pack("<Hb", index, weight))
+        previous = index
+    if bits != 8 or not payload:
+        raise ValueError("Expected a nonempty indexed 8-bit table")
+    data = base64.b85encode(payload).decode()
+    name = "R" if correction else "W"
+    return Table("indexed", ("base64", "struct"),
+                 f"{name}=dict(struct.iter_unpack('<Hb',base64.b85decode('{data}')))\n",
+                 f"{name}.get({SLOT},0)")
+
+
+def body(mapping, table, correction=None):
     prefix, index, loop = mapping.expression()
     imports = set(table.imports)
+    declarations = table.declaration
     if "zlib." in index:
         imports.add("zlib")
-    start = ("import " + ",".join(sorted(imports)) + "\n" if imports else "") + table.declaration
     if mapping.presence:
         lookup = table.lookup.replace(SLOT, "i")
         total = f"sum({lookup} for i in {{{index} for {loop}}})"
@@ -70,30 +91,28 @@ def body(mapping, table):
         total = f"sum({table.lookup.replace(SLOT, index)} for {loop})"
     else:
         total = f"sum({table.lookup.replace(SLOT, 'i')} for i in ({index} for {loop}))"
+    if correction is not None:
+        scale = correction["scale"]
+        if mapping.kind != "trigram" or type(scale) is not int or scale not in (1, 2, 4, 8):
+            raise ValueError("Invalid word correction")
+        extra = indexed_table(correction["weights"], 8, correction=True)
+        imports.update(extra.imports, ("zlib",))
+        declarations += extra.declaration
+        # Read words before the byte map changes the type of t.
+        _, key, words = WORD_COUNTS.expression()
+        prefix = f"m=sum({extra.lookup.replace(SLOT, key)} for {words});" + prefix
+        total += ("+" if scale == 1 else f"*{scale}+") + "m"
+    start = ("import " + ",".join(sorted(imports)) + "\n" if imports else "") + declarations
     return start + "def predict(t):" + prefix + "n=" + total
 
 
-def shortest(mapping, weights, bits):
+def shortest(mapping, weights, bits, *, correction=None):
     if mapping.indexed:
-        # Each occupied coordinate takes two bytes for its ID and one for its value.
-        payload = bytearray()
-        previous = -1
-        for index, weight in weights:
-            if (type(index) is not int or not previous < index < mapping.width or
-                    type(weight) is not int or not 0 < abs(weight) <= 127):
-                raise ValueError("Expected sorted unique IDs and nonzero signed weights")
-            payload.extend(struct.pack("<Hb", index, weight))
-            previous = index
-        if bits != 8 or not payload:
-            raise ValueError("Expected a nonempty indexed 8-bit table")
-        data = base64.b85encode(payload).decode()
-        table = Table("indexed", ("base64", "struct"),
-                      f"W=dict(struct.iter_unpack('<Hb',base64.b85decode('{data}')))\n",
-                      f"W.get({SLOT},0)")
-        return body(mapping, table), table.codec
+        table = indexed_table(weights, bits)
+        return body(mapping, table, correction), table.codec
     if len(weights) != mapping.width:
         raise ValueError("Must supply one weight per bucket")
-    candidates = [(body(mapping, t), t.codec) for t in tables(weights, bits)]
+    candidates = [(body(mapping, t, correction), t.codec) for t in tables(weights, bits)]
     return min(candidates, key=lambda pair: len(pair[0].encode()))
 
 

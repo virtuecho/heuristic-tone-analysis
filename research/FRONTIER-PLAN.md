@@ -28,3 +28,14 @@ The [runner](frontier.py) uses seed `20261230` in every fold. A pilot inspected 
 - Pair random and evolutionary expression proposals on the initial eight maps at α = 32. Only include maps where both complete 96 distinct eligible formula evaluations. Record that count per fold. Use all available initial maps for the population searches.
 - Compare 96 rounds of the original search, a population protecting the top six with remaining places prioritized by feature family and pooling mode, and the latter with an indexed word proposal every sixth round after initialization. These arms match round counts, not computing time or numbers of legal formulas. No adaptive stopping. The search split alone chooses the round in each fold. This differs from choosing a live checkpoint on repeated validation scores.
 - The primary contrasts use the 1,024-byte CLI. Report paired discussion intervals for the differences specified in the runner. They are descriptive and unadjusted for multiple comparisons. Preserve every fold's non-dominated selection curve, including configurations that lose on the scoring fold.
+
+## Follow-up after the first comparison
+
+The [combined study](combined.py) reuses these five folds after seeing the first comparison and the checkpoint's short-reply weakness. Its choices also reflect fit/search pilots. Compare four fixed procedures at 1,024 CLI bytes. Report the pooled score first, then exploratory slices of at most ten whitespace-separated words and longer replies. Use paired discussion intervals against the byte-only arm.
+
+1. Use 4-bit trigram counts with α = 2048 and 157, 251, 321, 367 or 509 buckets.
+2. Use trimmed word counts with α of 64, 256 or 1024 and 12, 24, 48, 64, 96 or 128 signed weights.
+3. Add the two integer scores with a multiplier of 1, 2, 4 or 8 on the byte score and at most 64 ranked word weights. Fit both sets of coefficients to the same targets.
+4. Repeat with word weights fitted to the remaining error after subtracting the unquantized trigram contribution from each fitting target.
+
+In each arm compare the raw sum with 16 times the sum divided by one plus the word count, rounded down. Use inner macro-F1, then actual size and source order. Verify every selected program in isolated Python. No subgroup influences selection.

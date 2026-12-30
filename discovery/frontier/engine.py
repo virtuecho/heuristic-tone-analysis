@@ -13,8 +13,8 @@ from benchmarks.evaluate import LABELS
 from benchmarks.threeway import confusion, summary
 from discovery.frontier import formulas
 from discovery.frontier.encoding import complete, quantize, shortest
-from discovery.frontier.features import Corpus, ID_SPACE, INDEXED, KINDS, Map
-from discovery.frontier.linear import BITS, CLIPPING, fit_ridge, targets
+from discovery.frontier.features import Corpus, ID_SPACE, INDEXED, KINDS, Map, WORD_COUNTS
+from discovery.frontier.linear import BITS, CLIPPING, fit_ridge, indexed_tables, targets
 from discovery.frontier.pareto import CAPS, EMPTY_GUARD, Frontier, calibrated
 
 BUDGET = max(CAPS)
@@ -60,7 +60,7 @@ def expression(prefix, tree):
 def rebuild(recipe):
     """Reconstruct only from numeric data and whitelisted grammar tokens."""
     mapping = Map(**recipe["mapping"])
-    prefix, _ = shortest(mapping, recipe["weights"], recipe["bits"])
+    prefix, _ = shortest(mapping, recipe["weights"], recipe["bits"], correction=recipe.get("correction"))
     prefix = expression(prefix, recipe["tree"])
     lo, hi = recipe["lo"], recipe["hi"]
     if not lo < 0 <= hi:
@@ -110,20 +110,8 @@ def rank(program):
 def fitted_tables(mapping, x, y, alpha, rng):
     """Use only fitting rows for support screening, coefficient ranking and weights."""
     if mapping.indexed:
-        frequency = np.bincount(x.indices, minlength=mapping.width)
-        keep = np.flatnonzero((frequency >= (len(y) + 999) // 1000) & (frequency < len(y)))
-        if not len(keep):
-            return
-        weights = fit_ridge(x[:, keep], y, mapping.presence, alpha)
-        order = np.argsort(-np.abs(weights), kind="stable")
-        for size in (16, 32, 56, 80, 96, 112, 136, 152):
-            top = order[:size]
-            q = quantize(weights[top], 8, 1.0)
-            pairs = sorted([int(k), int(v)] for k, v in zip(keep[top], q) if v)
-            if pairs:
-                yield 8, 1.0, pairs
-            if size >= len(order):
-                return
+        for pairs in indexed_tables(x, y, mapping.presence, alpha):
+            yield 8, 1.0, pairs
         return
     weights = fit_ridge(x, y, mapping.presence, alpha)
     seen = set()
@@ -197,11 +185,62 @@ def explore(mapping, alpha, train, search, rng, parents=(), evolve=True, trials=
     return frontier, len(scored)
 
 
-def validation_labels(recipe, texts):
-    """Reuse the same tokenization for all validation passes on a map."""
-    mapping = Map(**recipe["mapping"])
+def additive_programs(mapping, weights, bits, alpha, signal, truth, lengths, correction=None):
+    """Compare a raw margin and an integer length adjustment with the same weights."""
+    prefix, codec = shortest(mapping, weights, bits, correction=correction)
+    recipe = dict(mapping=asdict(mapping), weights=weights, bits=bits, alpha=alpha, clip=1.0, codec=codec)
+    if correction is not None:
+        recipe["correction"] = correction
+    for tree in (formulas.ROOT, ("ratio", "score", "words")):
+        body = expression(prefix, tree)
+        if len(complete(body, -1, 0)) + RELEASE_COST > BUDGET:
+            continue
+        scores = formulas.values(tree, dict(score=signal, words=lengths))
+        yield from calibrated(body, scores, truth, dict(recipe, tree=tree))
+
+
+def combined(train, search, width, alpha, word_alphas, modes):
+    """Learn one additive score from overlapping bytes and sparse whole words."""
+    texts = tuple(r.text for r in (*train, *search))
+    n = len(train)
+    y, truth = targets(train), targets(search)
+    lengths = _columns(tuple(r.text for r in search))["words"]
+    results = {key: Frontier(BUDGET - RELEASE_COST) for key in modes}
+    mapping = Map("trigram", width, False)
+    x = _corpus(texts, mapping.kind).counts(width)
+    coefficients = fit_ridge(x[:n], y, False, alpha)
+    weights = quantize(coefficients, 4, 1.0)
+    byte_score = (x[n:] @ weights).astype(np.int64)
+    if "bytes" in modes:
+        results["bytes"].extend(additive_programs(mapping, weights.tolist(), 4, alpha, byte_score, truth, lengths))
+    words = _corpus(texts, WORD_COUNTS.kind).counts(WORD_COUNTS.width)
+    a, b = words[:n], words[n:]
+    for residual in (False, True):
+        mode = "residual" if residual else "independent"
+        include_words = not residual and "words" in modes
+        if mode not in modes and not include_words:
+            continue
+        offset = x[:n] @ coefficients if residual else None
+        sizes = (12, 24, 48, 64, 96, 128) if include_words else (12, 24, 48, 64)
+        for strength in word_alphas:
+            for pairs in indexed_tables(a, y, False, strength, sizes, offset=offset):
+                word_score = (b @ weight_vector(WORD_COUNTS, pairs)).astype(np.int64)
+                if include_words:
+                    results["words"].extend(additive_programs(WORD_COUNTS, pairs, 8, strength,
+                                                              word_score, truth, lengths))
+                if mode not in modes or len(pairs) > 64:
+                    continue
+                for scale in (1, 2, 4, 8):
+                    extra = dict(weights=pairs, scale=scale, alpha=strength, residual=residual)
+                    signal = scale * byte_score + word_score
+                    results[mode].extend(additive_programs(mapping, weights.tolist(), 4, alpha, signal,
+                                                           truth, lengths, extra))
+    return results
+
+
+def validation_sums(mapping, table, texts):
     corpus = _validation(texts, mapping.kind)
-    weights = weight_vector(mapping, recipe["weights"])
+    weights = weight_vector(mapping, table)
     if mapping.presence:
         x = corpus.counts(mapping.width)
         x.data[:] = 1
@@ -211,6 +250,14 @@ def validation_labels(recipe, texts):
         # The sentinel makes an empty final row a legal reduceat index.
         sums = np.add.reduceat(np.append(terms, 0), corpus.offsets[:-1])
         sums[np.diff(corpus.offsets) == 0] = 0
+    return sums
+
+
+def validation_labels(recipe, texts):
+    """Reuse the same tokenization for all validation passes on a map."""
+    sums = validation_sums(Map(**recipe["mapping"]), recipe["weights"], texts)
+    if extra := recipe.get("correction"):
+        sums = sums * extra["scale"] + validation_sums(WORD_COUNTS, extra["weights"], texts)
     try:
         values = formulas.values(recipe["tree"], dict(_columns(texts), score=sums))
     except OverflowError:

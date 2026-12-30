@@ -69,6 +69,9 @@ class Map:
         return prefix, f"{raw}%{self.width}", loop
 
 
+WORD_COUNTS = Map("word-trim", ID_SPACE, False)
+
+
 class Corpus:
     """Cache offsets and raw IDs for ONE map at a time, independent of any labels."""
 
