@@ -1,5 +1,6 @@
 """Search two integer decision cuts and retain non-dominated whole programs."""
 from dataclasses import dataclass
+from functools import lru_cache
 from hashlib import sha256
 
 import numpy as np
@@ -25,34 +26,48 @@ class Program:
                     sha256=sha256(self.source.encode()).hexdigest(), params=self.params)
 
 
+@lru_cache(maxsize=8)
+def grid_positions(length):
+    return np.linspace(0, length - 1, 41, dtype=int)
+
+
+@lru_cache(maxsize=85)
+def cut_pairs(length):
+    # The 41 quantiles, their predecessors and two fixed cuts give at most 84.
+    return np.triu_indices(length, 1)
+
+
 def decision_cuts(scores, actual):
     """Development-only grid, including zero. Return the best pair at each new byte cost."""
     scores = np.asarray(scores, dtype=np.int64)
     actual = np.asarray(actual)
     if len(actual) != len(scores) or not len(scores):
         raise ValueError("Need aligned nonempty development scores")
-    # Evaluate both ways to break ties at the empirical quantiles.
-    grid = np.sort(scores)[np.linspace(0, len(scores)-1, 41, dtype=int)]
-    cuts = np.unique(np.r_[grid, grid - 1, -1, 0])
-    low, high = np.triu_indices(len(cuts), 1)
+    grid = np.sort(scores)[grid_positions(len(scores))]
+    cuts = np.unique(np.concatenate((grid, grid - 1, [-1, 0])))
+    low, high = cut_pairs(len(cuts))
     total = np.bincount(actual, minlength=3)
-    le = np.array([np.searchsorted(np.sort(scores[actual == k]), cuts, side="right") for k in range(3)])
-    counts = le.sum(axis=0)
-    tp = np.array([total[0] - le[0, high], le[1, high] - le[1, low], le[2, low]])
-    predicted = np.array([len(scores) - counts[high], counts[high] - counts[low], counts[low]])
-    denom = predicted + total[:, None]
-    f1 = np.divide(2 * tp, denom, out=np.zeros_like(tp, dtype=float), where=denom > 0).mean(axis=0)
-    lengths = np.array([len(str(x)) for x in cuts])
-    overhead = lengths[low] + lengths[high]
-    # Every deployed predictor returns neutral for empty input.
-    guard = (cuts[low] >= 0) | (cuts[high] < 0)
-    overhead += guard * len(EMPTY_GUARD)
+    friendly, neutral, hostile = [np.searchsorted(np.sort(scores[actual == k]), cuts, side="right")
+                                  for k in range(3)]
+    counts = friendly + neutral + hostile
+    left, right = counts[low], counts[high]
+    # Each denominator is support + predicted count. A zero denominator
+    # necessarily has zero true positives and contributes zero to macro-F1.
+    a = 2 * (total[0] - friendly[high]) / np.maximum(total[0] + len(scores) - right, 1)
+    b = 2 * (neutral[high] - neutral[low]) / np.maximum(total[1] + right - left, 1)
+    c = 2 * hostile[low] / np.maximum(total[2] + left, 1)
+    f1 = (a + b + c) / 3
+
+    lengths = np.array([len(str(int(x))) for x in cuts])
+    costs = lengths[low] + lengths[high]
+    costs += ((cuts[low] >= 0) | (cuts[high] < 0)) * len(EMPTY_GUARD)
+    maxima = np.full(costs.max() + 1, -1.0)
+    np.maximum.at(maxima, costs, f1)
     best = -1.0
-    for size in np.unique(overhead):
-        indices = np.flatnonzero(overhead == size)
-        winner = indices[f1[indices].argmax()]
-        if f1[winner] > best:
-            best = float(f1[winner])
+    for size in np.flatnonzero(maxima >= 0):
+        if maxima[size] > best:
+            best = float(maxima[size])
+            winner = np.argmax((costs == size) & (f1 == best))
             yield best, int(cuts[low[winner]]), int(cuts[high[winner]])
 
 

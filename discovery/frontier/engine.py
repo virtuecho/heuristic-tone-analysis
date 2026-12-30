@@ -198,16 +198,19 @@ def explore(mapping, alpha, train, search, rng, parents=(), evolve=True, trials=
 
 
 def validation_labels(recipe, texts):
-    """Evaluate additive byte and letter models without rebuilding a sparse matrix."""
-    mapping = recipe["mapping"]
-    if mapping["presence"] or mapping["kind"] not in ("byte", "letter", "bigram", "trigram"):
-        return None
-    corpus = _validation(texts, mapping["kind"])
-    weights = np.asarray(recipe["weights"], dtype=np.int64)
-    terms = weights[corpus.ids % len(weights)]
-    # The sentinel makes an empty final row a legal reduceat index.
-    sums = np.add.reduceat(np.append(terms, 0), corpus.offsets[:-1])
-    sums[np.diff(corpus.offsets) == 0] = 0
+    """Reuse the same tokenization for all validation passes on a map."""
+    mapping = Map(**recipe["mapping"])
+    corpus = _validation(texts, mapping.kind)
+    weights = weight_vector(mapping, recipe["weights"])
+    if mapping.presence:
+        x = corpus.counts(mapping.width)
+        x.data[:] = 1
+        sums = (x @ weights).astype(np.int64)
+    else:
+        terms = weights[corpus.ids % mapping.width]
+        # The sentinel makes an empty final row a legal reduceat index.
+        sums = np.add.reduceat(np.append(terms, 0), corpus.offsets[:-1])
+        sums[np.diff(corpus.offsets) == 0] = 0
     try:
         values = formulas.values(recipe["tree"], dict(_columns(texts), score=sums))
     except OverflowError:

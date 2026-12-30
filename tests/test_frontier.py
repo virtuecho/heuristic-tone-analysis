@@ -105,6 +105,7 @@ class FrontierTests(unittest.TestCase):
                 recipe = dict(mapping=asdict(m), weights=pairs, bits=8, lo=-3, hi=5, tree="score")
                 source = engine.rebuild(json.loads(json.dumps(recipe)))
                 self.assertEqual(engine.predict_source(source, texts), expected)
+                self.assertEqual(engine.validation_labels(recipe, tuple(texts)), expected)
                 self.assertEqual(values[4], 8 if not presence and kind == "word-trim" else 4)
                 self.assertEqual(np.count_nonzero(engine.weight_vector(m, pairs)), 3)
                 for invalid in [[], pairs[::-1], [[5, 2], [5, 3]], [[65536, 1]], [[3, 0]], [[3, -128]]]:

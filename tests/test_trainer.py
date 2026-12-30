@@ -399,7 +399,7 @@ class TrainingTests(unittest.TestCase):
     def test_bulk_hashes_and_validation_match_standalone_code(self):
         from discovery.frontier import engine, features
         texts = ("", "z", "  ", "ab", "", "Hi? OK", "café", "a\nB", "abc" * 500, "")
-        for kind in ("byte", "letter", "bigram", "trigram"):
+        for kind in features.KINDS:
             corpus = features.Corpus(texts, kind)
             for i, text in enumerate(texts):
                 start, end = corpus.offsets[i:i+2]
@@ -407,8 +407,10 @@ class TrainingTests(unittest.TestCase):
             recipe = dict(mapping=dict(kind=kind, width=7, presence=False), bits=8,
                           weights=[4, 0, -2, -5, 0, 1, -1], lo=1, hi=4,
                           tree=["ratio", "score", ["+", "words", "upper"]])
-            self.assertEqual(engine.validation_labels(recipe, texts),
-                             engine.predict_source(engine.rebuild(recipe), texts))
+            for presence in (False, True):
+                recipe["mapping"]["presence"] = presence
+                self.assertEqual(engine.validation_labels(recipe, texts),
+                                 engine.predict_source(engine.rebuild(recipe), texts))
 
     def test_restored_expression_matches_integer_arithmetic(self):
         import numpy as np
