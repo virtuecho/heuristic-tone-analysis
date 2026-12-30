@@ -30,13 +30,21 @@ predict("I hope you fail.")       # hostile
 python3 src/tone.py --train
 ```
 
+**CPU use.** The trainer automatically uses one search process per logical CPU available to Python on this machine. A run with fewer rounds uses at most one worker per requested round. Only the coordinator writes the checkpoint. No GPU is required or used.
+
+For a quieter run or lower memory use, set a limit. Use `--workers 1` for serial training. You can stop with Ctrl+C and change the worker count on resume without resetting progress. Omit the option to use all available CPUs again.
+
+```sh
+python3 src/tone.py --train --workers 4
+```
+
 **First use on a new clone** requires Python 3.13 with venv, curl and internet access. Run the following once to install the [training dependencies](research/requirements.txt) under `.tone/env` and verify three public IAC files under `.tone/data`. Setup exits without starting training. Then use the command above. No API key, AI agent or network connection is needed during training.
 
 ```sh
 python3.13 src/tone.py --train --setup
 ```
 
-- **Save and stop.** Each completed round atomically replaces `.tone/run/checkpoint.json`. Press Ctrl+C to stop. The last finished round is safe and an interrupted round is retried. Start again with the same command to resume.
+- **Save and stop.** The coordinator saves rounds in order by atomically replacing `.tone/run/checkpoint.json`. Press Ctrl+C to stop. Workers may take a moment to exit. Resume starts after the last saved round and repeats any unsaved work.
 - **Check progress.** In another terminal run the first command below. The other two commands are optional alternatives to an unlimited run. They add 50 rounds or run for about 60 minutes, stopping at a round boundary.
 - **Keep the best.** The checkpoint stores the best numeric weights, expression, thresholds, validation metrics and recent search state. A higher validation macro-F1 wins. Equal scores favor fewer bytes. The score can plateau. Repeated selection on validation data can overfit.
 - **Review later.** Training never overwrites `tone.py`, writes another predictor file, commits changes or contacts an agent. When ready, ask for a review of `.tone/run/checkpoint.json` and an update to the same `src/tone.py`. The checkpoint is ignored by Git. Back it up before deleting `.tone` or moving machines.
@@ -54,6 +62,8 @@ Only one process may write a run directory. For a separate experiment, add `--ru
 1. The [trainer](discovery/train.py) splits the original IAC training discussions into 4,837 fitting and 1,320 search replies. It holds the original 2,064 development replies for choosing the saved winner. No historical test replies or reader-study data enter training.
 2. The [search engine](discovery/frontier/engine.py) varies character or word hashes, bucket counts, pooling and regression strength. It fits numerical weights, tries 2-, 4- and 8-bit quantization, and mutates integer expressions combining the learned score with text statistics. The search set chooses formulas, cuts and parents.
 3. A complete program must fit in 1,024 bytes including its CLI. An isolated standard-library process verifies the search score before validation. The [research plan](research/FRONTIER-PLAN.md) distinguishes this ongoing search from a separate cross-validation study. Neither the trainer nor its best validation score proves discovery of a new algorithm.
+
+Workers reuse text features and compute future rounds in parallel. If an earlier round changes the parent models, the trainer discards work based on the old parents and recalculates those rounds. This keeps the search order independent of worker speed. CPU usage can dip when parents change frequently, especially during the first rounds.
 
 ## How the classifier works
 

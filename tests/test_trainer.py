@@ -1,5 +1,8 @@
 import ast
+from concurrent.futures import Future
+from contextlib import ExitStack, redirect_stderr
 from hashlib import sha256
+import io
 import json
 from pathlib import Path
 from importlib.util import find_spec
@@ -7,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from benchmarks import contrasts, threeway
 from benchmarks.evaluate import LABELS, read_data
@@ -19,6 +22,29 @@ from src import tone
 
 
 class EntryTests(unittest.TestCase):
+    def test_workers_follow_available_cpus_and_allow_a_smaller_limit(self):
+        for cpus in (1, 2, 8, 32, 128):
+            with patch.object(train.os, "process_cpu_count", return_value=cpus, create=True), \
+                    patch.object(train.os, "sched_getaffinity", return_value=set(range(128)), create=True):
+                self.assertEqual(train.arguments([]).workers, cpus)
+        with patch.object(train.os, "process_cpu_count", return_value=32, create=True), \
+                patch.object(train.os, "sched_getaffinity", return_value={2, 5}, create=True):
+            self.assertEqual(train.arguments([]).workers, 2)
+            self.assertEqual(train.arguments(["--workers", "1"]).workers, 1)
+        for invalid in ("0", "-1", "1.5"):
+            with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+                train.arguments(["--workers", invalid])
+
+    def test_large_windows_hosts_use_all_slots(self):
+        pools = [Mock() for _ in range(3)]
+        with patch.object(train.sys, "platform", "win32"), \
+                patch.object(train, "ProcessPoolExecutor", side_effect=pools) as build, ExitStack() as stack:
+            slots = train.worker_slots(stack, 128, ())
+            self.assertEqual([call.args[0] for call in build.call_args_list], [61, 61, 6])
+            self.assertEqual([next(slots) for _ in range(128)].count(pools[-1]), 6)
+        for pool in pools:
+            pool.shutdown.assert_called_once_with(cancel_futures=True)
+
     def test_just_one_deployed_file(self):
         path = Path(tone.__file__)
         self.assertEqual(list(path.parent.glob("*.py")), [path])
@@ -115,6 +141,33 @@ class CheckpointTests(unittest.TestCase):
 
 @unittest.skipUnless(find_spec("sklearn"), "Install optional research packages")
 class TrainingTests(unittest.TestCase):
+    def test_discard_lookahead_after_parent_change(self):
+        # Even finished jobs on the old population must not enter the checkpoint.
+        submitted = []
+
+        def submit(worker, index, seed, parents):
+            submitted.append((index, len(parents)))
+            report = dict(evaluated=1, ceilings={}, population=len(parents))
+            candidate = None
+            if index == 2:
+                candidate = dict(round=index + 1, recipe=dict(mapping={}, tree="score", alpha=1), bytes=300,
+                                 search_macro_f1=0.4, validation=dict(macro_f1=0.3))
+            future = Future()
+            future.set_result((report, candidate))
+            return future
+
+        with tempfile.TemporaryDirectory() as d, patch("builtins.print"), \
+                patch.object(train, "ProcessPoolExecutor") as pool:
+            args = train.arguments(["--workers", "3", "--rounds", "7", "--run-dir", d])
+            pool.return_value.submit.side_effect = submit
+            train.search(args, (), checkpoint.fresh({}))
+            state = checkpoint.read(d)
+        self.assertIn((3, 0), submitted)
+        self.assertIn((3, 1), submitted)
+        self.assertEqual(max(i for i, _ in submitted), 6)
+        self.assertEqual(state["evaluated"], 7)
+        self.assertEqual([r["population"] for r in state["recent"]], [0, 0, 0, 1, 1, 1, 1])
+
     def test_reproduce_release_from_public_data(self):
         """Check the published fit and scores without a private checkpoint or test data."""
         import numpy as np
@@ -195,15 +248,15 @@ class TrainingTests(unittest.TestCase):
             root = Path(d)
             self.dataset(root)
             states = []
-            for folder, steps in (("single", (3,)), ("resume", (1, 2))):
-                args = train.arguments(["--data", d, "--run-dir", str(root / folder)])
-                for n in steps:
-                    args.rounds = n
+            for folder, steps in (("serial", [(1, 6)]), ("resume", [(2, 4), (1, 2)])):
+                for workers, rounds in steps:
+                    args = train.arguments(["--data", d, "--run-dir", str(root / folder),
+                                            "--workers", str(workers), "--rounds", str(rounds)])
                     train.train(args)
                 states.append(checkpoint.read(args.run_dir))
-            self.assertEqual(states[0]["rounds"], 3)
-            self.assertEqual(states[0]["best"], states[1]["best"])
-            self.assertEqual(states[0]["parents"], states[1]["parents"])
+            self.assertEqual(states[0]["rounds"], 6)
+            for key in states[0].keys() - {"saved_utc", "seconds"}:
+                self.assertEqual(states[0][key], states[1][key], key)
             self.assertNotIn("def predict", json.dumps(states[0]))
             winner = states[0]["best"]
             code = engine.rebuild(winner["recipe"])

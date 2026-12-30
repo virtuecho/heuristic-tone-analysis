@@ -1,10 +1,16 @@
 """Continuous, resumable local search for the single tone predictor."""
 import argparse
+from collections import deque
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import ExitStack
 from hashlib import sha256
 import importlib.util
+from itertools import cycle
 import math
+import multiprocessing
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import time
@@ -16,6 +22,16 @@ HOME = ROOT / ".tone"
 ENV = HOME / "env"
 PYTHON = ENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 DEFAULT_SEED = 20261230
+
+
+def available_cpus():
+    count = getattr(os, "process_cpu_count", os.cpu_count)() or os.cpu_count() or 1
+    if hasattr(os, "sched_getaffinity"):
+        try:
+            count = min(count, len(os.sched_getaffinity(0)))
+        except OSError:
+            pass
+    return max(1, count)
 
 
 def positive(value):
@@ -32,6 +48,8 @@ def arguments(argv):
     mode.add_argument("--status", action="store_true", help="Read the last completed checkpoint and exit.")
     parser.add_argument("--rounds", type=positive, help="Run this many additional rounds. Default: continuous.")
     parser.add_argument("--minutes", type=float, help="Stop at a round boundary after this many minutes.")
+    parser.add_argument("--workers", type=positive, default=available_cpus(),
+                        help="Search processes (default: all available CPUs, %(default)s here). Use 1 for serial training.")
     parser.add_argument("--data", type=Path, default=HOME / "data", help="IAC directory or three labeled TSVs.")
     parser.add_argument("--run-dir", type=Path, default=HOME / "run", help="Keep one independent run per folder.")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
@@ -105,6 +123,82 @@ def status(state, directory):
     print(message, flush=True)
 
 
+def start_worker(groups):
+    # Send the data once per process. Only the coordinator handles Ctrl+C and writes files.
+    global _groups
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    _groups = groups
+
+
+def worker_round(index, seed, parents):
+    from discovery.frontier.engine import generation
+    return generation(index, seed, parents, *_groups)
+
+
+def submit_round(pool, index, seed, parents):
+    # Spawned workers must not receive Ctrl+C while still unpickling their inputs.
+    # On POSIX the child inherits this mask. The coordinator restores its own
+    # mask immediately after submit, so an interrupt during launch is delivered.
+    if not hasattr(signal, "pthread_sigmask"):
+        return pool.submit(worker_round, index, seed, parents)
+    mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+    try:
+        return pool.submit(worker_round, index, seed, parents)
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, mask)
+
+
+def worker_slots(stack, workers, groups):
+    # ProcessPoolExecutor on Windows accepts at most 61 processes per pool.
+    slots = []
+    while workers:
+        size = min(61, workers) if sys.platform == "win32" else workers
+        pool = ProcessPoolExecutor(size, mp_context=multiprocessing.get_context("spawn"),
+                                   initializer=start_worker, initargs=(groups,))
+        stack.callback(pool.shutdown, cancel_futures=True)
+        slots.extend([pool] * size)
+        workers -= size
+    return cycle(slots)
+
+
+def search(args, groups, state):
+    from discovery.frontier import engine
+
+    workers = min(args.workers, args.rounds or args.workers)
+    limit = state["rounds"] + args.rounds if args.rounds else None
+    started = time.monotonic()
+    print(f"Search workers: {workers}. Ctrl+C stops without changing tone.py.", flush=True)
+    pending = deque()
+    window = 2 * workers if state["parents"] else workers
+    with ExitStack() as stack:
+        slots = worker_slots(stack, workers, groups) if workers > 1 else None
+        while limit is None or state["rounds"] < limit:
+            tick = time.monotonic()
+            if args.minutes and tick - started >= args.minutes * 60:
+                break
+            index, parents = state["rounds"], state["parents"]
+            if slots is None:
+                report, candidate = engine.generation(index, args.seed, parents, *groups)
+            else:
+                count = window if limit is None else min(window, limit - index)
+                for offset in range(len(pending), count):
+                    pending.append(submit_round(next(slots), index + offset, args.seed, parents))
+                report, candidate = pending.popleft().result()
+            improved = checkpoint.advance(state, report, candidate, time.monotonic() - tick)
+            checkpoint.save(args.run_dir, state)
+            if improved or state["rounds"] % 20 == 0 or state["rounds"] == 1:
+                status(state, args.run_dir)
+            # Later rounds are valid only if they started with the same parents as serial search.
+            if parents != state["parents"]:
+                for future in pending:
+                    future.cancel()
+                pending.clear()
+                window = 1
+            else:
+                # Keep faster workers busy when an earlier, slower round blocks saving.
+                window = min(4 * workers, 2 * window)
+
+
 def train(args):
     from discovery.frontier import engine
 
@@ -121,20 +215,10 @@ def train(args):
             model = engine.rebuild(state["best"]["recipe"])
             if sha256(model.encode()).hexdigest() != state["best"]["sha256"]:
                 raise ValueError("Saved model cannot be reproduced by this build. Use a new --run-dir.")
-        started = time.monotonic()
-        limit = state["rounds"] + args.rounds if args.rounds else None
         print(f"Local training. Checkpoint: {directory / checkpoint.NAME}", flush=True)
-        print(f"Fit/search/validation: {identity['sizes']}. Ctrl+C stops without changing tone.py.", flush=True)
+        print(f"Fit/search/validation: {identity['sizes']}.", flush=True)
         status(state, directory)
-        while limit is None or state["rounds"] < limit:
-            tick = time.monotonic()
-            if args.minutes and tick - started >= args.minutes * 60:
-                break
-            report, candidate = engine.generation(state["rounds"], args.seed, state["parents"], *groups)
-            improved = checkpoint.advance(state, report, candidate, time.monotonic() - tick)
-            checkpoint.save(directory, state)
-            if improved or state["rounds"] % 20 == 0 or state["rounds"] == 1:
-                status(state, directory)
+        search(args, groups, state)
         print("Stopped at a round boundary. The public predictor is unchanged.")
         status(state, directory)
 
@@ -153,7 +237,7 @@ def run(argv=None):
             os.execv(str(PYTHON), [str(PYTHON), str(ROOT / "src/tone.py"), "--train", *argv])
         if not args.data.is_dir() or any(importlib.util.find_spec(m) is None for m in ("numpy", "scipy", "sklearn")):
             raise ValueError("Setup required. Run python3 src/tone.py --train --setup")
-        for name in ("OMP_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "OPENBLAS_NUM_THREADS"):
+        for name in ("OMP_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
             os.environ.setdefault(name, "1")
         print("Loading local training packages and data...", flush=True)
         train(args)

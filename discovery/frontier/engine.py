@@ -1,5 +1,6 @@
 """One resumable generation of integer program search. No deployed file is written."""
 from dataclasses import asdict
+from functools import lru_cache
 from hashlib import sha256
 import json
 import random
@@ -24,6 +25,11 @@ CLI = """if __name__=='__main__':
 INITIAL = (("bigram", 383, False), ("char3", 509, True), ("letter", 97, False),
            ("word", 251, True), ("trigram", 769, False), ("byte", 53, False),
            ("char4", 383, True), ("word-sum", 149, False))
+
+# Each process sees the same texts over many rounds. Cache only input-derived
+# features, never fitted weights, validation scores or mutable count matrices.
+_corpus = lru_cache(maxsize=len(KINDS))(Corpus)
+_columns = lru_cache(maxsize=1)(formulas.columns)
 
 
 def release(source):
@@ -85,7 +91,7 @@ def rank(program):
 
 def explore(mapping, alpha, train, search, rng, parents=(), evolve=True, trials=96):
     """Fit on train. Select quantization and expression on search. Never read dev here."""
-    corpus = Corpus([r.text for r in (*train, *search)], mapping.kind)
+    corpus = _corpus(tuple(r.text for r in (*train, *search)), mapping.kind)
     x = corpus.counts(mapping.width)
     if mapping.presence:
         x.data[:] = 1
@@ -114,7 +120,7 @@ def explore(mapping, alpha, train, search, rng, parents=(), evolve=True, trials=
     recipe = base.params
     q = np.array(recipe["weights"], dtype=np.int64)
     prefix, _ = shortest(mapping, q, recipe["bits"])
-    columns = formulas.columns([r.text for r in search])
+    columns = _columns(tuple(r.text for r in search)).copy()
     columns[formulas.ROOT] = (valid @ q).astype(np.int64)
     pool = [p["tree"] for p in parents] if evolve else []
     scored, tested = [], set()
