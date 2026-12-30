@@ -70,7 +70,8 @@ def rebuild(recipe):
 
 def predict_source(source, texts):
     # Execute the generated standard-library program outside the trainer's interpreter.
-    runner = "__name__='candidate'\n" + source + "\nimport json\nprint(json.dumps([predict(t) for t in json.load(sys.stdin)]))"
+    runner = ("__name__='candidate'\n" + source +
+              "\nimport json\nfrom sys import stdin\nprint(json.dumps([predict(t) for t in json.load(stdin)]))")
     output = subprocess.check_output([sys.executable, "-I", "-S", "-c", runner],
                                      input=json.dumps(texts), text=True, timeout=120)
     return json.loads(output)
@@ -229,15 +230,14 @@ def generation(index, seed, parents, train, search, validation, trials=96, evolv
     rng = random.Random(f"tone-v1:{seed}:{index}")
     mapping, alpha = proposal(index, parents if evolve else [], rng)
     frontier, formulas_tested = explore(mapping, alpha, train, search, rng, parents, evolve, trials)
-    feasible = [p for p in frontier.points() if len(release(p.source).encode()) <= BUDGET]
+    winner = frontier.at(BUDGET - RELEASE_COST)
     report = dict(mapping=asdict(mapping), alpha=alpha, formulas=formulas_tested,
                   evaluated=frontier.tried, ceilings={str(cap): round(p.score, 8)
-                  for cap in CAPS if (p := frontier.at(cap)) is not None})
-    if not feasible:
+                  for cap in CAPS if (p := frontier.at(cap - RELEASE_COST)) is not None})
+    if winner is None:
         return report, None
-    winner = min(feasible, key=rank)
     source = release(winner.source)
-    if source != rebuild(winner.params):
+    if len(source.encode()) > BUDGET or source != rebuild(winner.params):
         raise RuntimeError("Recipe does not reproduce selected source")
     texts = tuple(r.text for r in validation)
     predicted = validation_labels(winner.params, texts)

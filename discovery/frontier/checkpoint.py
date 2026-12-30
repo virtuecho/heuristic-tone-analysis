@@ -9,7 +9,7 @@ import tempfile
 import time
 
 NAME = "checkpoint.json"
-FORMAT = 1
+FORMAT = 2
 
 
 def checksum(value):
@@ -18,7 +18,7 @@ def checksum(value):
 
 def fresh(signature):
     return dict(version=FORMAT, signature=signature, rounds=0, evaluated=0, improvements=0,
-                seconds=0.0, best=None, parents=[], recent=[], frontier={})
+                seconds=0.0, best=None, parents=[], recent=[], frontier={}, frontier_from_round=1)
 
 
 def read(directory):
@@ -28,7 +28,7 @@ def read(directory):
     data = json.loads(path.read_bytes())
     if data.pop("checksum", None) != checksum(data):
         raise ValueError(f"Corrupt checkpoint. Preserving {path}")
-    if data.get("version") != FORMAT:
+    if data.get("version") not in (1, FORMAT):
         raise ValueError("Incompatible checkpoint format. Choose a new --run-dir.")
     return data
 
@@ -123,6 +123,13 @@ def select_parents(parents, parent, *, diverse=False):
 
 def advance(state, report, candidate, seconds):
     """Validation chooses the stored winner but never feeds the search population."""
+    if state["version"] == 1:
+        # Old per-cap scores omit the wrapper. There is no source per cap from
+        # which to recover full sizes, so keep those scores separately.
+        state["legacy_kernel_frontier"] = state["frontier"]
+        state["frontier"] = {}
+        state["frontier_from_round"] = state["rounds"] + 1
+        state["version"] = FORMAT
     state["rounds"] += 1
     state["seconds"] += seconds
     state["evaluated"] += report["evaluated"]

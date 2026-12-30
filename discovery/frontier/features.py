@@ -103,7 +103,9 @@ class Corpus:
             self.ids = np.concatenate(arrays)
 
     def counts(self, width):
+        # Column conversion groups each feature's row IDs in sorted order.
+        # Merge duplicates there instead of sorting every long reply.
         x = csr_matrix((np.ones(len(self.ids)), self.ids % width, self.offsets),
-                       shape=(len(self.offsets) - 1, width))
+                       shape=(len(self.offsets) - 1, width)).tocsc()
         x.sum_duplicates()
-        return x
+        return x.tocsr()

@@ -6,6 +6,7 @@ import io
 import json
 from pathlib import Path
 from importlib.util import find_spec
+import random
 import subprocess
 import sys
 import tempfile
@@ -171,9 +172,52 @@ class CheckpointTests(unittest.TestCase):
         self.assertEqual((len(store["parents"]), len(store["recent"])), (12, 24))
         self.assertEqual(store["rounds"], 35)
 
+    def test_previous_frontier_is_kept_separate_on_resume(self):
+        with tempfile.TemporaryDirectory() as d:
+            state = checkpoint.fresh({"seed": 17})
+            del state["frontier_from_round"]
+            state.update(version=1, rounds=110, frontier={"154": 0.42, "1024": 0.51},
+                         best={"round": 90}, improvements=4)
+            checkpoint.save(d, state)
+            before = (Path(d) / checkpoint.NAME).read_bytes()
+            resumed = checkpoint.read(d)
+            self.assertEqual(resumed["version"], 1)
+            for score in (0.44, 0.45):
+                checkpoint.advance(resumed, dict(ceilings={"1024": score}, evaluated=4), None, 0.1)
+            self.assertEqual((Path(d) / checkpoint.NAME).read_bytes(), before)
+            self.assertEqual(resumed["legacy_kernel_frontier"], state["frontier"])
+            self.assertEqual(resumed["frontier"], {"1024": 0.45})
+            self.assertEqual(resumed["frontier_from_round"], 111)
+            self.assertEqual(resumed["version"], checkpoint.FORMAT)
+            self.assertEqual(resumed["best"], state["best"])
+            self.assertEqual(resumed["improvements"], 4)
+
 
 @unittest.skipUnless(find_spec("sklearn"), "Install optional research packages")
 class TrainingTests(unittest.TestCase):
+    def test_report_measures_whole_program_at_each_ceiling(self):
+        from discovery.frontier import engine, pareto
+        with tempfile.TemporaryDirectory() as d:
+            self.dataset(Path(d))
+            fit, search, dev = train.inputs(Path(d))
+            rng = random.Random("tone-v1:3:0")
+            mapping, alpha = engine.proposal(0, [], rng)
+            frontier, count = engine.explore(mapping, alpha, fit, search, rng, trials=4)
+            with patch.object(engine, "explore", return_value=(frontier, count)):
+                report, winner = engine.generation(0, 3, [], fit, search, dev, trials=4)
+            expected = {}
+            for p in frontier.points():
+                size = len(engine.release(p.source).encode())
+                for cap in pareto.CAPS:
+                    if size <= cap:
+                        expected[str(cap)] = round(p.score, 8)
+            self.assertEqual(report["ceilings"], expected)
+            self.assertNotIn("256", expected)
+            self.assertEqual(expected["1024"], round(winner["search_macro_f1"], 8))
+            p = frontier.at(1024 - engine.RELEASE_COST)
+            self.assertEqual(engine.predict_source(engine.inference(p.source), ["", "example"]),
+                             engine.predict_source(engine.release(p.source), ["", "example"]))
+
     def test_failed_winner_check_preserves_last_saved_round(self):
         from discovery.frontier import engine
 
