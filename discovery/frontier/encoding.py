@@ -1,6 +1,7 @@
 """Compile quantized bucket sums. Measure UTF-8 Python including all learned data."""
 import base64
 from dataclasses import dataclass
+import struct
 import zlib
 
 import numpy as np
@@ -73,6 +74,23 @@ def body(mapping, table):
 
 
 def shortest(mapping, weights, bits):
+    if mapping.indexed:
+        # Each occupied coordinate takes two bytes for its ID and one for its value.
+        payload = bytearray()
+        previous = -1
+        for index, weight in weights:
+            if (type(index) is not int or not previous < index < mapping.width or
+                    type(weight) is not int or not 0 < abs(weight) <= 127):
+                raise ValueError("Expected sorted unique IDs and nonzero signed weights")
+            payload.extend(struct.pack("<Hb", index, weight))
+            previous = index
+        if bits != 8 or not payload:
+            raise ValueError("Expected a nonempty indexed 8-bit table")
+        data = base64.b85encode(payload).decode()
+        table = Table("indexed", ("base64", "struct"),
+                      f"W=dict(struct.iter_unpack('<Hb',base64.b85decode('{data}')))\n",
+                      f"W.get({SLOT},0)")
+        return body(mapping, table), table.codec
     if len(weights) != mapping.width:
         raise ValueError("Must supply one weight per bucket")
     candidates = [(body(mapping, t), t.codec) for t in tables(weights, bits)]

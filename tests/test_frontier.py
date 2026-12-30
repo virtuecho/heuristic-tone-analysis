@@ -84,3 +84,67 @@ class FrontierTests(unittest.TestCase):
                         ns = {}
                         exec(render(mapping, table, bias), ns)
                         self.assertEqual([ns["predict"](r) for r in rows], [LABELS[i] for i in expected])
+
+    def test_indexed_tables_round_trip_and_match_pooling(self):
+        from dataclasses import asdict
+        import json
+        import numpy as np
+        from discovery.frontier import encoding, engine, features
+
+        texts = ["", "\n", "ALPHA!", "(alpha)", "alpha ALPHA!", "café", "café\talpha", "unseen", "!!!"]
+        for kind in features.INDEXED:
+            ids = [next(features.hashes(word, kind)) % features.ID_SPACE for word in ("alpha", "café", "!!!")]
+            pairs = [list(p) for p in sorted(zip(ids, (4, -5, 2)))]
+            for presence in (True, False):
+                m = features.Map(kind, features.ID_SPACE, presence)
+                x = features.Corpus(texts, kind).counts(m.width)
+                if presence:
+                    x.data[:] = 1
+                values = x @ engine.weight_vector(m, pairs)
+                expected = [LABELS[2-int(v > -3)-int(v > 5)] for v in values]
+                recipe = dict(mapping=asdict(m), weights=pairs, bits=8, lo=-3, hi=5, tree="score")
+                source = engine.rebuild(json.loads(json.dumps(recipe)))
+                self.assertEqual(engine.predict_source(source, texts), expected)
+                self.assertEqual(values[4], 8 if not presence and kind == "word-trim" else 4)
+                self.assertEqual(np.count_nonzero(engine.weight_vector(m, pairs)), 3)
+                for invalid in [[], pairs[::-1], [[5, 2], [5, 3]], [[65536, 1]], [[3, 0]], [[3, -128]]]:
+                    with self.assertRaises(ValueError):
+                        encoding.shortest(m, invalid, 8)
+
+    def test_indexed_fitting_only_keeps_training_buckets(self):
+        import random
+        from discovery.frontier import engine, features
+        fit = [Response("a", str(i), word, rating, False)
+               for i, (word, rating) in enumerate([("one", 1), ("two", 0), ("three", -1)])]
+        search = [Response("b", r.key, r.text + " extra", r.rating, False) for r in fit]
+        mapping = features.Map("word-trim", features.ID_SPACE, False)
+        f, _ = engine.explore(mapping, 16, fit, search, random.Random(5), trials=4)
+        best = f.at(1024 - engine.RELEASE_COST)
+        fitted = {next(features.hashes(r.text, mapping.kind)) % mapping.width for r in fit}
+        self.assertTrue({k for k, _ in best.params["weights"]} <= fitted)
+        self.assertEqual(engine.release(best.source), engine.rebuild(best.params))
+        self.assertLessEqual(len(engine.rebuild(best.params).encode()), 1024)
+
+    def test_diversity_preserves_elites_and_breaks_map_monopoly(self):
+        from discovery.frontier import checkpoint
+        pool = [dict(mapping=dict(kind="trigram", width=367, presence=False), score=1 - i/100, bytes=800)
+                for i in range(12)]
+        other = dict(mapping=dict(kind="word", width=65536, presence=False), score=0.5, bytes=920)
+        self.assertEqual(checkpoint.select_parents(pool, other, diverse=False), pool)
+        diverse = checkpoint.select_parents(pool, other, diverse=True)
+        self.assertEqual(diverse, pool[:11] + [other])
+        self.assertEqual(checkpoint.select_parents(diverse, other, diverse=True), diverse)
+
+    def test_discussions_do_not_cross_roles(self):
+        from discovery import train
+        from research.frontier import partition
+        rows = [Response(str(i), str(j), "sample", 0, False) for i in range(50) for j in range(2)]
+        scored = []
+        for fold in range(5):
+            fit, search, score = partition(rows, fold)
+            self.assertEqual(len(rows), len(fit) + len(search) + len(score))
+            for a, b in combinations((fit, search, score), 2):
+                self.assertTrue(set(r.discussion for r in a).isdisjoint(r.discussion for r in b))
+            self.assertEqual({train.fold_id(r.discussion) for r in search}, {(fold + 1) % 5})
+            scored.extend(score)
+        self.assertCountEqual(rows, scored)

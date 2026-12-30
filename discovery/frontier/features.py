@@ -7,6 +7,9 @@ from scipy.sparse import csr_matrix
 
 
 KINDS = ("byte", "letter", "bigram", "trigram", "char3", "char4", "word", "word-sum")
+INDEXED = ("word", "word-trim")
+ID_SPACE = 1 << 16
+PUNCTUATION = """.,;:'?!()[]"-"""
 
 
 def hashes(text, kind):
@@ -28,6 +31,8 @@ def hashes(text, kind):
         return (zlib.crc32(text[i:i+n].encode()) for i in range(len(text) - n + 1))
     if kind == "word":
         return (zlib.crc32(w.encode()) for w in text.split())
+    if kind == "word-trim":
+        return (zlib.crc32(w.strip(PUNCTUATION).encode()) for w in text.split())
     if kind == "word-sum":
         return (sum(w.encode()) for w in text.split())
     raise ValueError(f"Unknown feature family: {kind}")
@@ -40,8 +45,12 @@ class Map:
     presence: bool
 
     def __post_init__(self):
-        if self.kind not in KINDS or not isinstance(self.width, int) or self.width < 1:
+        if self.kind not in KINDS + INDEXED or not isinstance(self.width, int) or self.width < 1:
             raise ValueError("Invalid feature family or bucket count")
+
+    @property
+    def indexed(self):
+        return self.kind in INDEXED and self.width == ID_SPACE
 
     def expression(self):
         """Return a fixed Python prefix, bucket expression and iteration clause."""
@@ -53,6 +62,7 @@ class Map:
             "char3": ("t=t.strip().lower();", "zlib.crc32(t[i:i+3].encode())", "i in range(len(t)-2)"),
             "char4": ("t=t.strip().lower();", "zlib.crc32(t[i:i+4].encode())", "i in range(len(t)-3)"),
             "word": ("", "zlib.crc32(w.encode())", "w in t.lower().split()"),
+            "word-trim": ("", f"zlib.crc32(w.strip({PUNCTUATION!r}).encode())", "w in t.lower().split()"),
             "word-sum": ("", "sum(w.encode())", "w in t.lower().split()"),
         }
         prefix, raw, loop = templates[self.kind]

@@ -97,6 +97,30 @@ def quality(candidate):
     return (-candidate["validation"]["macro_f1"], candidate["bytes"])
 
 
+def select_parents(parents, parent, *, diverse=False):
+    unique = {checksum(p): p for p in [*parents, parent]}
+    ranked = sorted(unique.values(), key=lambda p: (-p["score"], p["bytes"]))
+    if not diverse or len(ranked) <= 12:
+        return ranked[:12]
+    # Protect the top six. Give each new map and pooling mode one chance
+    # before filling remaining seats in score order.
+    def family(p):
+        mapping = p["mapping"]
+        return mapping.get("kind"), mapping.get("presence"), mapping.get("width") == 65536
+
+    seen = set(map(family, ranked[:6]))
+    chosen = set(range(6))
+    for i, p in enumerate(ranked[6:], 6):
+        if family(p) not in seen and len(chosen) < 12:
+            seen.add(family(p))
+            chosen.add(i)
+    for i in range(6, len(ranked)):
+        if len(chosen) == 12:
+            break
+        chosen.add(i)
+    return [ranked[i] for i in sorted(chosen)]
+
+
 def advance(state, report, candidate, seconds):
     """Validation chooses the stored winner but never feeds the search population."""
     state["rounds"] += 1
@@ -110,8 +134,7 @@ def advance(state, report, candidate, seconds):
         recipe = candidate["recipe"]
         parent = dict(mapping=recipe["mapping"], tree=recipe["tree"], alpha=recipe["alpha"],
                       score=candidate["search_macro_f1"], bytes=candidate["bytes"])
-        parents = {checksum(p): p for p in [*state["parents"], parent]}
-        state["parents"] = sorted(parents.values(), key=lambda p: (-p["score"], p["bytes"]))[:12]
+        state["parents"] = select_parents(state["parents"], parent)
         entry.update(validation=candidate["validation"]["macro_f1"], search=parent["score"],
                      bytes=parent["bytes"])
         if state["best"] is None or quality(candidate) < quality(state["best"]):

@@ -79,6 +79,11 @@ def setup(directory):
     print(f"Local setup complete. Start with {command} src/tone.py --train")
 
 
+def fold_id(discussion):
+    prefix = sha256(("frontier-v1:" + discussion).encode()).hexdigest()[:8]
+    return int(prefix, 16) % 5
+
+
 def inputs(directory):
     from benchmarks.evaluate import LABELS
     from benchmarks.iac import Response, load, text_key
@@ -101,8 +106,7 @@ def inputs(directory):
         all_rows, _ = load(directory)
         fit, search = [], []
         for row in all_rows["train"]:
-            code = sha256(("frontier-v1:" + row.discussion).encode()).hexdigest()
-            (search if int(code[:8], 16) % 5 == 0 else fit).append(row)
+            (search if fold_id(row.discussion) == 0 else fit).append(row)
         groups = [fit, search, all_rows["dev"]]
     if any({r.label() for r in rows} != set(LABELS) for rows in groups):
         raise ValueError("Each split needs examples of all three classes.")
