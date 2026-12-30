@@ -100,6 +100,37 @@ class EntryTests(unittest.TestCase):
 
 
 class CheckpointTests(unittest.TestCase):
+    def test_retry_windows_checkpoint_contention(self):
+        for code in (5, 32):
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as d:
+                state = checkpoint.fresh({})
+                checkpoint.save(d, state)
+                state["rounds"] = 1
+                busy = PermissionError("busy")
+                busy.winerror = code
+                replace = checkpoint.os.replace
+                with patch.object(checkpoint.os, "replace", side_effect=[busy, busy, unittest.mock.DEFAULT],
+                                  wraps=replace), patch.object(checkpoint.time, "sleep") as sleep:
+                    checkpoint.save(d, state)
+                self.assertEqual(sleep.call_count, 2)
+                self.assertEqual(checkpoint.read(d)["rounds"], 1)
+                self.assertEqual(list(Path(d).iterdir()), [Path(d) / checkpoint.NAME])
+
+    def test_persistent_denial_preserves_checkpoint(self):
+        with tempfile.TemporaryDirectory() as d:
+            state = checkpoint.fresh({})
+            checkpoint.save(d, state)
+            state["rounds"] = 1
+            busy = PermissionError("busy")
+            busy.winerror = 5
+            with patch.object(checkpoint.os, "replace", side_effect=busy), \
+                    patch.object(checkpoint.time, "sleep") as sleep:
+                with self.assertRaises(PermissionError):
+                    checkpoint.save(d, state)
+            self.assertGreater(sleep.call_count, 0)
+            self.assertEqual(checkpoint.read(d)["rounds"], 0)
+            self.assertEqual(list(Path(d).iterdir()), [Path(d) / checkpoint.NAME])
+
     def test_partial_write_never_replaces_previous_state(self):
         with tempfile.TemporaryDirectory() as d:
             state = checkpoint.fresh({"test": 1})

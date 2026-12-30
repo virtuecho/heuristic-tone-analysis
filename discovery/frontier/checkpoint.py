@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import time
 
 NAME = "checkpoint.json"
 FORMAT = 1
@@ -32,6 +33,19 @@ def read(directory):
     return data
 
 
+def _replace_checkpoint(tmp, path):
+    # Windows readers can briefly prevent replacing an open checkpoint.
+    for delay in (0.02, 0.04, 0.08, 0.16, 0.32, 0.64, 1.0):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError as exc:
+            if getattr(exc, "winerror", None) not in (5, 32):
+                raise
+            time.sleep(delay)
+    os.replace(tmp, path)
+
+
 def save(directory, state):
     path = Path(directory) / NAME
     payload = dict(state, saved_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"))
@@ -45,7 +59,7 @@ def save(directory, state):
             stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(tmp, path)
+        _replace_checkpoint(tmp, path)
         if hasattr(os, "O_DIRECTORY"):
             fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
             try:
