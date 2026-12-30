@@ -100,8 +100,15 @@ def body(mapping, table, correction=None):
         declarations += extra.declaration
         # Read words before the byte map changes the type of t.
         _, key, words = WORD_COUNTS.expression()
-        prefix = f"m=sum({extra.lookup.replace(SLOT, key)} for {words});" + prefix
-        total += ("+" if scale == 1 else f"*{scale}+") + "m"
+        total += "+m" if scale == 1 else f"*{scale}+m"
+        start = ""
+        if "rate" in correction:
+            rate = correction["rate"]
+            if type(rate) is not int or rate not in (1, 8, 32):
+                raise ValueError("Invalid word-count offset")
+            start, words = "s=t.lower().split();", "w in s"
+            total += f";n=n*16//(len(s)+{rate})"
+        prefix = start + f"m=sum({extra.lookup.replace(SLOT, key)} for {words});" + prefix
     start = ("import " + ",".join(sorted(imports)) + "\n" if imports else "") + declarations
     return start + "def predict(t):" + prefix + "n=" + total
 

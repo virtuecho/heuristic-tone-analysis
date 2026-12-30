@@ -168,6 +168,17 @@ class FrontierTests(unittest.TestCase):
             texts = ("", "   ", "BETA!", "café alpha\talpha", "unseen")
             self.assertEqual(engine.predict_source(source, texts), engine.validation_labels(recipe, texts))
             self.assertEqual(len(outputs[name]), 6)
+            adjusted = engine.adjust_length(selected[name], rows[12:18], 32)
+            calibrated = adjusted.at(adjusted.limit)
+            self.assertIsNotNone(calibrated)
+            restored = json.loads(json.dumps(calibrated.params))
+            self.assertEqual(restored["correction"]["rate"], 32)
+            self.assertEqual(engine.rebuild(restored), engine.release(calibrated.source))
+            self.assertEqual(engine.predict_source(engine.rebuild(restored), texts),
+                             engine.validation_labels(restored, texts))
+            restored["correction"]["rate"] = 0
+            with self.assertRaises(ValueError):
+                engine.rebuild(restored)
             recipe["correction"]["scale"] = "4"
             with self.assertRaises(ValueError):
                 engine.rebuild(recipe)

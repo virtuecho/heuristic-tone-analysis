@@ -60,6 +60,8 @@ def expression(prefix, tree):
 def rebuild(recipe):
     """Reconstruct only from numeric data and whitelisted grammar tokens."""
     mapping = Map(**recipe["mapping"])
+    if "rate" in recipe.get("correction", {}) and recipe["tree"] != formulas.ROOT:
+        raise ValueError("Rate normalization requires an additive margin")
     prefix, _ = shortest(mapping, recipe["weights"], recipe["bits"], correction=recipe.get("correction"))
     prefix = expression(prefix, recipe["tree"])
     lo, hi = recipe["lo"], recipe["hi"]
@@ -217,7 +219,7 @@ def additive_programs(mapping, weights, bits, alpha, signal, truth, lengths, cor
         yield from calibrated(body, scores, truth, dict(recipe, tree=tree))
 
 
-def combined(train, search, width, alpha, word_alphas, modes):
+def combined(train, search, width, alpha, word_alphas, modes, *, short_weight=1.0):
     """Learn one additive score from overlapping bytes and sparse whole words."""
     texts = tuple(r.text for r in (*train, *search))
     n = len(train)
@@ -226,7 +228,10 @@ def combined(train, search, width, alpha, word_alphas, modes):
     results = {key: Frontier(BUDGET - RELEASE_COST) for key in modes}
     mapping = Map("trigram", width, False)
     x = _corpus(texts, mapping.kind).counts(width)
-    coefficients = fit_ridge(x[:n], y, False, alpha)
+    factors = None
+    if short_weight != 1.0:
+        factors = np.where(_columns(texts[:n])["words"] <= 10, short_weight, 1.0)
+    coefficients = fit_ridge(x[:n], y, False, alpha, factors=factors)
     weights = quantize(coefficients, 4, 1.0)
     byte_score = (x[n:] @ weights).astype(np.int64)
     if "bytes" in modes:
@@ -241,7 +246,7 @@ def combined(train, search, width, alpha, word_alphas, modes):
         offset = x[:n] @ coefficients if residual else None
         sizes = (12, 24, 48, 64, 96, 128) if include_words else (12, 24, 48, 64)
         for strength in word_alphas:
-            for pairs in indexed_tables(a, y, False, strength, sizes, offset=offset):
+            for pairs in indexed_tables(a, y, False, strength, sizes, offset=offset, factors=factors):
                 word_score = (b @ weight_vector(WORD_COUNTS, pairs)).astype(np.int64)
                 if include_words:
                     results["words"].extend(additive_programs(WORD_COUNTS, pairs, 8, strength,
@@ -250,6 +255,8 @@ def combined(train, search, width, alpha, word_alphas, modes):
                     continue
                 for scale in (1, 2, 4, 8):
                     extra = dict(weights=pairs, scale=scale, alpha=strength, residual=residual)
+                    if short_weight != 1.0:
+                        extra["short_weight"] = short_weight
                     signal = scale * byte_score + word_score
                     results[mode].extend(additive_programs(mapping, weights.tolist(), 4, alpha, signal,
                                                            truth, lengths, extra))
@@ -271,11 +278,30 @@ def validation_sums(mapping, table, texts):
     return sums
 
 
-def validation_labels(recipe, texts):
-    """Reuse the same tokenization for all validation passes on a map."""
+def margin(recipe, texts):
     sums = validation_sums(Map(**recipe["mapping"]), recipe["weights"], texts)
     if extra := recipe.get("correction"):
         sums = sums * extra["scale"] + validation_sums(WORD_COUNTS, extra["weights"], texts)
+        if "rate" in extra:
+            sums = sums * 16 // (_columns(texts)["words"] + extra["rate"])
+    return sums
+
+
+def adjust_length(base, search, rate):
+    """Freeze both tables, then calibrate only the two cuts for a new denominator."""
+    extra = dict(base.params["correction"], rate=rate)
+    recipe = dict(base.params, tree=formulas.ROOT, correction=extra)
+    mapping = Map(**recipe["mapping"])
+    prefix, recipe["codec"] = shortest(mapping, recipe["weights"], recipe["bits"], correction=extra)
+    scores = margin(recipe, tuple(r.text for r in search))
+    frontier = Frontier(BUDGET - RELEASE_COST)
+    frontier.extend(calibrated(prefix, scores, targets(search), recipe))
+    return frontier
+
+
+def validation_labels(recipe, texts):
+    """Reuse the same tokenization for all validation passes on a map."""
+    sums = margin(recipe, texts)
     try:
         values = formulas.values(recipe["tree"], dict(_columns(texts), score=sums))
     except OverflowError:
@@ -301,7 +327,19 @@ def generation(index, seed, parents, train, search, validation, trials=96, evolv
     if evolve and index >= len(INITIAL) and (index - len(INITIAL)) % 6 == 3:
         width, alpha, strength, mode = correction_proposal(parents, rng)
         mapping = Map("trigram", width, False)
-        frontier = combined(train, search, width, alpha, (strength,), (mode,))[mode]
+        # Every third combined round measures a separate calibration. Only its
+        # final program may enter validation, even if its inner score falls.
+        adjust = (index - len(INITIAL)) // 6 % 3 == 2
+        if adjust:
+            mode = "residual"
+        frontier = combined(train, search, width, alpha, (strength,), (mode,),
+                            short_weight=0.5 if adjust else 1.0)[mode]
+        if adjust:
+            mode = "length"
+            if base := frontier.at(frontier.limit):
+                initial_count = frontier.tried
+                frontier = adjust_length(base, search, 32)
+                frontier.tried += initial_count
         formulas_tested = 0
     else:
         mapping, alpha = proposal(index, parents if evolve else [], rng, indexed=evolve)

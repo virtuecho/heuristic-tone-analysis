@@ -140,6 +140,8 @@ def status(state, directory, *, details=False):
         mode = mapping["kind"]
         if extra := recipe.get("correction"):
             mode += "+residual" if extra["residual"] else "+independent"
+            if "rate" in extra:
+                mode += "+length"
         elif recipe.get("codec") == "indexed":
             mode += "+indexed"
         print(f"best_map={mode} width={mapping['width']} matches_src_tone_py={str(matches).lower()}")

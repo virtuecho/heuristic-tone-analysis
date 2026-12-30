@@ -145,3 +145,32 @@ To reproduce the grouped follow-up, use the same environment as above.
 ```powershell
 .\.tone\env\Scripts\python.exe -m research.combined
 ```
+
+## Short replies and length adjustment
+
+The [length study](length.py) reused the same folds. Multiply fitting weights for replies of at most ten words by the stated factor and normalize the multipliers to mean one. After the original residual selection in each fold, hold both tables fixed. Compare the standard score with `16*S // (L+k)` for three offsets k, where S is the combined sum and L the word count. Refit only the two cuts on the search group.
+
+| Factor | Offset | Max bytes | All F1 | Short F1 | Long F1 | Short hostile / 90 | Hostile / 745 | False alarms | 95% interval for overall difference |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | standard | 991 | 0.4414 | 0.3548 | 0.4498 | 10 | 211 | 554 | [+0.0000, +0.0000] |
+| 1 | 1 | 1013 | 0.4322 | 0.3490 | 0.4455 | 39 | 249 | 725 | [-0.0210, +0.0029] |
+| 1 | 8 | 1012 | 0.4358 | 0.3708 | 0.4459 | 28 | 262 | 731 | [-0.0159, +0.0050] |
+| 1 | 32 | 1012 | 0.4420 | 0.3503 | 0.4512 | 13 | 251 | 667 | [-0.0100, +0.0106] |
+| 4 | standard | 1001 | 0.4262 | 0.3482 | 0.4332 | 10 | 218 | 649 | [-0.0271, -0.0024] |
+| 4 | 1 | 1024 | 0.4164 | 0.3388 | 0.4293 | 35 | 238 | 799 | [-0.0403, -0.0098] |
+| 4 | 8 | 1023 | 0.4228 | 0.3638 | 0.4322 | 28 | 259 | 810 | [-0.0329, -0.0039] |
+| 4 | 32 | 1024 | 0.4292 | 0.3764 | 0.4338 | 17 | 229 | 641 | [-0.0265, +0.0015] |
+| 0.5 | standard | 991 | 0.4405 | 0.3750 | 0.4469 | 12 | 220 | 614 | [-0.0101, +0.0085] |
+| 0.5 | 1 | 1014 | 0.4322 | 0.3570 | 0.4440 | 42 | 259 | 752 | [-0.0218, +0.0035] |
+| 0.5 | 8 | 1013 | 0.4321 | 0.3649 | 0.4424 | 30 | 249 | 711 | [-0.0215, +0.0030] |
+| 0.5 | 32 | 1013 | 0.4482 | 0.3894 | 0.4534 | 17 | 245 | 595 | [-0.0052, +0.0185] |
+
+[All results](results/length.json) use three-class macro-F1 and paired discussion intervals against the standard score with factor one. The highest score, 0.4482, was chosen after inspecting twelve settings on reused data. Its interval includes zero and false alarms increased from 554 to 595. Separate cuts for short and long inputs failed to fit the 1,024-byte ceiling across all five folds in the pilot. One in three combined search rounds tries factor 0.5 and offset 32. Reproduce with the following commands.
+
+```sh
+.tone/env/bin/python -m research.length
+```
+
+```powershell
+.\.tone\env\Scripts\python.exe -m research.length
+```
