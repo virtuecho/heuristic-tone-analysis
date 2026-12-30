@@ -1,0 +1,74 @@
+"""Deterministic, data-independent feature maps shared by fitting and one-file export."""
+from dataclasses import dataclass
+import zlib
+
+import numpy as np
+from scipy.sparse import csr_matrix
+
+
+KINDS = ("byte", "letter", "bigram", "trigram", "char3", "char4", "word", "word-sum")
+
+
+def hashes(text, kind):
+    """Yield pre-modulus IDs. No sentiment vocabulary or platform-specific hash()."""
+    text = text.strip()
+    if kind == "byte":
+        return iter(text.encode())
+    text = text.lower()
+    if kind == "letter":
+        return map(ord, text)
+    if kind == "bigram":
+        s = text.encode()
+        return (a * 31 + b for a, b in zip(s, s[1:]))
+    if kind == "trigram":
+        s = text.encode()
+        return (a * 961 + b * 31 + c for a, b, c in zip(s, s[1:], s[2:]))
+    if kind in ("char3", "char4"):
+        n = int(kind[-1])
+        return (zlib.crc32(text[i:i+n].encode()) for i in range(len(text) - n + 1))
+    if kind == "word":
+        return (zlib.crc32(w.encode()) for w in text.split())
+    if kind == "word-sum":
+        return (sum(w.encode()) for w in text.split())
+    raise ValueError(f"Unknown feature family: {kind}")
+
+
+@dataclass(frozen=True)
+class Map:
+    kind: str
+    width: int
+    presence: bool
+
+    def __post_init__(self):
+        if self.kind not in KINDS or not isinstance(self.width, int) or self.width < 1:
+            raise ValueError("Invalid feature family or bucket count")
+
+    def expression(self):
+        """Return a fixed Python prefix, bucket expression and iteration clause."""
+        templates = {
+            "byte": ("", "c", "c in t.strip().encode()"),
+            "letter": ("", "ord(c)", "c in t.strip().lower()"),
+            "bigram": ("t=t.strip().lower().encode();", "(a*31+b)", "a,b in zip(t,t[1:])"),
+            "trigram": ("t=t.strip().lower().encode();", "(a*961+b*31+c)", "a,b,c in zip(t,t[1:],t[2:])"),
+            "char3": ("t=t.strip().lower();", "zlib.crc32(t[i:i+3].encode())", "i in range(len(t)-2)"),
+            "char4": ("t=t.strip().lower();", "zlib.crc32(t[i:i+4].encode())", "i in range(len(t)-3)"),
+            "word": ("", "zlib.crc32(w.encode())", "w in t.lower().split()"),
+            "word-sum": ("", "sum(w.encode())", "w in t.lower().split()"),
+        }
+        prefix, raw, loop = templates[self.kind]
+        return prefix, f"{raw}%{self.width}", loop
+
+
+class Corpus:
+    """Cache offsets and raw IDs for ONE map at a time, independent of any labels."""
+
+    def __init__(self, texts, kind):
+        arrays = [np.fromiter(hashes(text, kind), dtype=np.uint32) for text in texts]
+        self.offsets = np.cumsum([0] + list(map(len, arrays)), dtype=np.int64)
+        self.ids = np.concatenate(arrays)
+
+    def counts(self, width):
+        x = csr_matrix((np.ones(len(self.ids)), self.ids % width, self.offsets),
+                       shape=(len(self.offsets) - 1, width))
+        x.sum_duplicates()
+        return x

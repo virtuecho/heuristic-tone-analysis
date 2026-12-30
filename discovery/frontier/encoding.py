@@ -1,0 +1,85 @@
+"""Compile quantized bucket sums. Measure UTF-8 Python including all learned data."""
+import base64
+from dataclasses import dataclass
+import zlib
+
+import numpy as np
+
+
+# Python's bytes repr escapes a NUL, so it cannot collide with any literal payload.
+SLOT = "\0"
+
+
+@dataclass(frozen=True)
+class Table:
+    codec: str
+    imports: tuple
+    declaration: str
+    lookup: str
+
+
+def quantize(weights, bits, clipping):
+    if bits not in (2, 4, 8) or clipping <= 0:
+        raise ValueError("Expected 2, 4 or 8 bits and a positive clipping scale")
+    # Symmetric rounding preserves zero. Two-bit weights use three levels.
+    peak = 2 ** (bits - 1) - 1
+    bound = max(float(np.max(np.abs(weights))) * clipping, 1e-12)
+    return np.rint(weights * peak / bound).clip(-peak, peak).astype(np.int8)
+
+
+def tables(weights, bits):
+    """Yield interchangeable codecs. The caller accounts for shared imports."""
+    q = np.asarray(weights, dtype=int)
+    peak = 2 ** (bits - 1) - 1
+    if bits not in (2, 4, 8) or not len(q) or np.any(abs(q) > peak):
+        raise ValueError("Weights outside the symmetric integer range")
+    offset = 80 if max(abs(q)) <= 31 else 128
+    literal = bytes((q + offset).astype("u1"))
+    yield Table("literal", (), "", f"{literal!r}[{SLOT}]-{offset}")
+    if bits == 2:
+        # Four trits fit into 81 values. Adding 81 to low codes leaves every
+        # base-3 digit unchanged and avoids most non-printable source bytes.
+        trits = np.pad(q + 1, (0, -len(q) % 4)).reshape(-1, 4) @ [1, 3, 9, 27]
+        trits[trits < 32] += 81
+        data = bytes(trits.astype("u1"))
+        yield Table("trits", (), f"W={data!r}\n", f"W[{SLOT}//4]//3**({SLOT}%4)%3-1")
+    block = 8 // bits
+    values = np.pad(q + peak, (0, -len(q) % block)).reshape(-1, block)
+    packed = bytes((values @ (1 << (bits * np.arange(block)))).astype("u1"))
+    lookup = (f"(W[{SLOT}//{block}]>>({SLOT}%{block}*{bits})&{2*peak+1})-{peak}"
+              if block > 1 else f"W[{SLOT}]-{peak}")
+    yield Table("bits", (), f"W={packed!r}\n", lookup)
+    encoded = base64.b85encode(packed).decode()
+    yield Table("base85", ("base64",), f"W=base64.b85decode('{encoded}')\n", lookup)
+    compressed = base64.b85encode(zlib.compress(packed, 9)).decode()
+    yield Table("deflate", ("base64", "zlib"),
+                f"W=zlib.decompress(base64.b85decode('{compressed}'))\n", lookup)
+
+
+def body(mapping, table):
+    prefix, index, loop = mapping.expression()
+    imports = set(table.imports)
+    if "zlib." in index:
+        imports.add("zlib")
+    start = ("import " + ",".join(sorted(imports)) + "\n" if imports else "") + table.declaration
+    if mapping.presence:
+        lookup = table.lookup.replace(SLOT, "i")
+        total = f"sum({lookup} for i in {{{index} for {loop}}})"
+    elif table.lookup.count(SLOT) == 1:
+        total = f"sum({table.lookup.replace(SLOT, index)} for {loop})"
+    else:
+        total = f"sum({table.lookup.replace(SLOT, 'i')} for i in ({index} for {loop}))"
+    return start + "def predict(t):" + prefix + "n=" + total
+
+
+def shortest(mapping, weights, bits):
+    if len(weights) != mapping.width:
+        raise ValueError("Must supply one weight per bucket")
+    candidates = [(body(mapping, t), t.codec) for t in tables(weights, bits)]
+    return min(candidates, key=lambda pair: len(pair[0].encode()))
+
+
+def complete(prefix, lo, hi):
+    if not isinstance(lo, int) or not isinstance(hi, int) or lo >= hi:
+        raise ValueError("Expected ordered integer cuts")
+    return prefix + f";return('hostile','neutral','friendly')[(n>{lo})+(n>{hi})]\n"
