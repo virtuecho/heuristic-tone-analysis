@@ -1,5 +1,5 @@
 import ast
-import itertools
+from hashlib import sha256
 import json
 from pathlib import Path
 from importlib.util import find_spec
@@ -9,8 +9,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from benchmarks import contrasts, threeway
 from benchmarks.evaluate import LABELS, read_data
-from benchmarks.iac import LOCAL
+from benchmarks.iac import FILES, LOCAL
 from benchmarks.legacy import tone as legacy
 from discovery import train
 from discovery.frontier import checkpoint
@@ -28,17 +29,38 @@ class EntryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "tone.py"
             p.write_bytes(source)
-            args = [sys.executable, "-I", "-S", str(p), "Thank", "you!"]
-            self.assertEqual(subprocess.check_output(args, cwd=d, text=True).strip(), "friendly")
+            for message, label in (("Thanks!", "friendly"), ("Can we meet tomorrow?", "neutral"),
+                                   ("I hate you.", "hostile"), ("", "neutral")):
+                args = [sys.executable, "-I", "-S", str(p), *message.split()]
+                self.assertEqual(subprocess.check_output(args, cwd=d, text=True).strip(), label)
 
-    def test_behavior_of_repacked_baseline(self):
-        self.assertEqual([sorted(g.split("|")) for g in tone.W], [sorted(g.split("|")) for g in legacy.W])
-        for split in LOCAL:
-            for _, x in read_data(split):
-                self.assertEqual(tone.predict(text=x), legacy.predict(x))
-        for cue, suffix in itertools.product("|".join(tone.W).split("|"),
-                                              ("", "s", "es", "in", "ing", "ed", "er", "ers")):
-            self.assertEqual(tone.predict(cue + suffix), legacy.predict(cue + suffix))
+    def test_round_3713_numeric_predictor(self):
+        self.assertEqual(len(tone.W), 361)
+        self.assertEqual(sha256(tone.W).hexdigest(),
+                         "e8f5ec4cbeca719473e41e1b40d7e453f10629c631ca9b9bc6360e3d20f1d8da")
+        # Synthetic strings hit each cut and the integer immediately above it.
+        boundaries = {"adw": -248, "dTYgpCqVTgbk": -247, "dE": 16, "IaCbNMIISIP": 17}
+        texts = ["", " \t\n", "a", " café! ", "Hi\nTHERE", "abc" * 200, *boundaries]
+        texts.extend(x for split in LOCAL for _, x in read_data(split))
+        for text in texts:
+            clean = text.strip()
+            data = clean.lower().encode("utf8")
+            buckets = [(31 * data[i - 1] + data[i]) % 361 for i in range(1, len(data))]
+            total = sum(tone.W[i] for i in buckets) - 127 * len(buckets)
+            upper = sum(1 for c in clean if c.isupper())
+            score = 16 * total // (1 + abs(len(clean.split()) - upper))
+            if text in boundaries:
+                self.assertEqual(score, boundaries[text])
+            expected = "hostile" if score <= -248 else "neutral" if score <= 16 else "friendly"
+            self.assertEqual(tone.predict(text=text), expected, text)
+
+    def test_published_diagnostics(self):
+        pairs = contrasts.read_cases()
+        rows = [r for split in threeway.REGRESSION for r in read_data(split)]
+        for fn, f1, passed in ((legacy.predict, 0.8219, 8), (tone.predict, 0.3951, 3)):
+            matrix = threeway.confusion([y for y, _ in rows], [fn(x) for _, x in rows])
+            self.assertEqual(round(threeway.summary(matrix)["macro_f1"], 4), f1)
+            self.assertEqual(contrasts.score(pairs, fn)["all"]["passed"], passed)
 
     def test_status_does_not_start_training(self):
         with tempfile.TemporaryDirectory() as d:
@@ -91,6 +113,51 @@ class CheckpointTests(unittest.TestCase):
 
 @unittest.skipUnless(find_spec("sklearn"), "Install optional research packages")
 class TrainingTests(unittest.TestCase):
+    def test_reproduce_release_from_public_data(self):
+        """Check the published fit and scores without a private checkpoint or test data."""
+        import numpy as np
+        from discovery.frontier import encoding, features, formulas, linear, pareto
+
+        data = train.HOME / "data"
+        if (data / "train.tsv").exists() or not all((data / f).is_file() for f in FILES):
+            self.skipTest("Run --train --setup to cache the public IAC files")
+        fit, search, dev = train.inputs(data)
+        texts = [r.text for r in fit + search + dev]
+        counts = features.Corpus(texts, "bigram").counts(361)
+        coefficients = linear.fit_ridge(counts[:len(fit)], linear.targets(fit), False, 338.79246)
+        weights = encoding.quantize(coefficients, 8, 1.0)
+        self.assertEqual((weights.astype(int) + 127).tolist(), list(tone.W))
+
+        texts = texts[len(fit):]
+        stats = formulas.columns(texts)
+        stats["score"] = (counts[len(fit):] @ weights).astype(np.int64)
+        n = len(search)
+        dev_labels = [r.label() for r in dev]
+        previous = [legacy.predict(r.text) for r in dev]
+        self.assertEqual(threeway.confusion(dev_labels, previous),
+                         [[181, 811, 7], [121, 628, 40], [44, 216, 16]])
+        search_labels = linear.targets(search)
+
+        def verify_formula(tree, expected):
+            # Recalibrate on search only, keeping the learned table fixed.
+            signal = formulas.values(tree, stats)
+            f1, lo, hi = max(pareto.decision_cuts(signal[:n], search_labels))
+            predicted = [LABELS[2 - int(s > lo) - int(s > hi)] for s in signal]
+            matrix = threeway.confusion(dev_labels, predicted[n:])
+            self.assertEqual(round(threeway.summary(matrix)["macro_f1"], 4), expected)
+            return (round(f1, 4), lo, hi), predicted
+
+        verify_formula("score", 0.4431)
+        verify_formula(("ratio", "score", "words"), 0.4614)
+        result, labels = verify_formula(("ratio", "score", ("-", "words", "upper")), 0.4633)
+        self.assertEqual(result, (0.4604, -248, 16))
+        self.assertEqual(labels, [tone.predict(text) for text in texts])
+        self.assertEqual(threeway.confusion(dev_labels, labels[n:]),
+                         [[611, 326, 62], [312, 360, 117], [57, 131, 88]])
+        changes = list(zip(previous, labels[n:], dev_labels))
+        self.assertEqual(sum(old != y == new for old, new, y in changes), 659)
+        self.assertEqual(sum(old == y != new for old, new, y in changes), 425)
+
     @staticmethod
     def dataset(path):
         for split in ("train", "search", "dev"):

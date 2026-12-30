@@ -2,24 +2,24 @@
 
 English | [简体中文](./README-zh_CN.md)
 
-[`src/tone.py`](src/tone.py) is the only public program. It labels English messages `friendly`, `neutral` or `hostile`. Its 1,024 UTF-8 bytes include prediction code, the compressed vocabulary and the command-line entry point. Training uses other files in this repository. The byte count excludes the interpreter, training code, datasets and checkpoints.
+[`src/tone.py`](src/tone.py) labels English replies `friendly`, `neutral` or `hostile`. It is the only public program. The entire file is **883 UTF-8 bytes**, including 361 learned weights, their decoder, the classifier and the command-line entry point. Prediction needs only the Python standard library. The count excludes the interpreter, training tools, data and checkpoints.
 
-The current predictor uses weighted lexical rules. It detected only 9 of 199 hostile replies in the [forum evaluation](research/README.md). Do not rely on it to moderate people. The local trainer explores numeric alternatives without calling a language model.
+The model learned from English forum replies. On the 2,064 replies used for model selection, macro-F1 rose from **0.2925 to 0.4633** over the previous rules. Hostility false alarms rose from **47 to 179**. Short messages are particularly unreliable. The model labels “Thank you!” hostile. Do not use it to moderate people.
 
 ## Predict
 
 Run these commands from the repository root. For offline prediction you can copy `tone.py` alone and use Python 3.9+ with its standard library.
 
 ```sh
-python3 src/tone.py "Please shut up."
+python3 src/tone.py "Thanks!"
 ```
 
 ```python
 from src.tone import predict
 
-predict("Thank you!")          # friendly
-predict("I disagree.")         # neutral
-predict("Please shut up.")     # hostile
+predict("Thanks!")                # friendly
+predict("Can we meet tomorrow?")  # neutral
+predict("I hate you.")            # hostile
 ```
 
 ## Start or resume local training
@@ -55,18 +55,41 @@ Only one process may write a run directory. For a separate experiment, add `--ru
 2. The [search engine](discovery/frontier/engine.py) varies character or word hashes, bucket counts, pooling and regression strength. It fits numerical weights, tries 2-, 4- and 8-bit quantization, and mutates integer expressions combining the learned score with text statistics. The search set chooses formulas, cuts and parents.
 3. A complete program must fit in 1,024 bytes including its CLI. An isolated standard-library process verifies the search score before validation. The [research plan](research/FRONTIER-PLAN.md) distinguishes this ongoing search from a separate cross-validation study. Neither the trainer nor its best validation score proves discovery of a new algorithm.
 
-## Current prediction rules
+## How the classifier works
 
-The Base85 string holds 88 compressed cues. After masking paired double quotes and some negations, the classifier matches whole words. Stems of at least three letters can take common endings, so `clown` matches `clowns`. The zero-based group index minus six is the weight. **Each distinct weight counts once.** Scores of 2 or more are friendly, −3 or less are hostile, and the rest are neutral.
+The Base85 string holds a zlib-compressed table of 361 integers learned by [ridge regression](discovery/frontier/linear.py) with α = 338.79246. Each byte stores an 8-bit weight shifted by 127. The predictor uses no regular expressions or list of sentiment words.
 
-- In “Could you please shut up?”, `could` and `please` share +3. Adding −1 for `you` and −6 for `shut up` gives −4.
-- In “You are stupid.”, −1 for `you` and −2 for `stupid` give −3. Neither is enough alone. Co-occurrence can still mislead the classifier, as in “You found a stupid bug.”
+1. Strip outer whitespace, lowercase the text and encode it as UTF-8. For every overlapping byte pair `a, b`, add `W[(31*a+b) % 361] - 127` to a sum `S`. Repeats count. Unrelated pairs can share a bucket.
+2. In the original stripped text, count whitespace-separated words `w` and uppercase characters `u`. The [search](discovery/frontier/formulas.py) selected the integer score `16*S // (1 + abs(w-u))`. Python rounds this division down.
+3. A score ≤ −248 gives `hostile`, −247 through 16 gives `neutral`, and ≥ 17 gives `friendly`. Empty or whitespace-only text scores zero.
 
-The [search](discovery/compact.py) starts with 54 fixed cues, selects integer weights by training loss and removes redundant phrases within each group. It ranks candidates by the sum of three development F1 scores under a 1,000-byte whole-file budget. Seed rules and vocabulary include manual choices.
+For “Thanks!”, `S = 13` and `w = u = 1`, giving 208. For “Thank you!”, `S = −90`, `w = 2` and `u = 1`, giving −720. Similar meanings can have very different byte pairs.
 
-## Three-class evaluation on forum replies
+## What changed in the local run
 
-The tables below refer to [archived baselines](benchmarks/legacy). The 997-byte version uses the same prediction rules as the current file. Its size predates the training entry point. Old programs are research controls only.
+Round **3,713** produced the best saved model across 7,829 completed rounds (seed `20261230`). Its search macro-F1 was 0.4604. The table compares the same 2,064 IAC validation replies from 348 discussions. Labels use the [human rating thresholds](research/PROTOCOL.md). The previous program used the [archived lexical rules](benchmarks/legacy/tone.py) plus a training entry point.
+
+| Program | Bytes | Macro-F1 | Accuracy | Hostile found / 276 | False alarms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Previous rules | 1,024 | 0.2925 | 40.0% | 16 | 47 |
+| Current model | 883 | 0.4633 | 51.3% | 88 | 179 |
+
+Friendly F1 rose from 0.2691 to 0.6175 and hostile F1 from 0.0944 to 0.3241. Neutral F1 fell from 0.5139 to 0.4483. The new program corrected 659 errors and introduced 425. Repeated selection on these replies can overfit. **These are validation results.** We left the IAC and UCC test splits and the pending reader study out of this review.
+
+- **Score formula.** Keeping the weights fixed and retuning both cuts on the search split gave validation macro-F1 of 0.4431 for `S` and 0.4614 for `16*S // (1+w)`. Adding case information gave 0.4633. The small difference needs independent verification.
+- **Short examples.** On 77 reused project examples, macro-F1 fell from 0.8219 to 0.3951. On 36 [contrast pairs](research/contrasts.tsv), the number with both predictions correct fell from 8 to 3. The new model passed none of the six sarcasm pairs.
+
+After setup on macOS or Linux, run this [check](tests/test_trainer.py) to refit the selected weights and verify the predictions, scores and diagnostics without a local checkpoint. It skips the full search.
+
+```sh
+.tone/env/bin/python -m unittest discover -s tests -p test_trainer.py
+```
+
+## Historical benchmarks
+
+The following tables describe [archived controls](benchmarks/legacy). “Tone” refers to the previous 997-byte rules before adding the training entry point. The current 883-byte model has no score in these tables.
+
+### Three-class evaluation on forum replies
 
 On 1,677 held-out replies from 328 FourForums discussions, the ground truth comes from human attitude scores converted to three bands. Annotators saw context. Programs saw only the reply. Macro-F1 gives equal weight to all three classes. The last column counts correct hostile predictions out of 199.
 
@@ -90,7 +113,7 @@ A [622-byte follow-up](research/POSITION.md) can distinguish who receives praise
 
 [Direct three-class annotation](research/BLIND.md) has a fixed sample of 150 new comments. Independent reader labels are still pending.
 
-## Three-class regression checks
+### Three-class regression checks
 
 These metrics pool confusion matrices across 18, 30 and 29 project-written examples. All 77 were reused in development. The fixed lexicons use the same source-byte ceilings. They were written with AI assistance and frozen before scoring, without a search against these results. They do not represent independent human experts.
 
@@ -107,7 +130,7 @@ These metrics pool confusion matrices across 18, 30 and 29 project-written examp
 
 Run `python3 -m benchmarks.threeway` for split-level results. The [fixed lexicons](benchmarks/fixed) are included. These regression scores cannot establish cross-domain generalization.
 
-## Secondary metrics · Binary attack and politeness proxies
+### Secondary metrics · Binary attack and politeness proxies
 
 Each cell is a binary F1 score. The [reference](EXPERIMENTS.md) specialist column uses the attack or politeness mode for its own task. The other columns treat hostile or friendly as the positive prediction.
 
@@ -129,7 +152,7 @@ python3 -m benchmarks.threeway
 
 ## Data and license
 
-The model contains derived phrase groups. The code uses [Apache 2.0](LICENSE). Keep documentation bilingual and use English for code, CLI and commits.
+The model stores numerical weights derived from IAC replies. The code uses [Apache 2.0](LICENSE). Keep documentation bilingual and use English for code, CLI and commits.
 
 - Ellery Wulczyn, Nithum Thain & Lucas Dixon (2016), [Wikipedia Talk Labels · Personal Attacks](https://doi.org/10.6084/m9.figshare.4054689.v6) · [CC0](https://meta.wikimedia.org/wiki/Research:Detox/Data_Release#License)
 - Danescu-Niculescu-Mizil et al. (ACL 2013), Stanford Politeness Corpus · [Wikipedia](https://convokit.cornell.edu/documentation/wiki_politeness.html) · [Stack Exchange](https://convokit.cornell.edu/documentation/stack_politeness.html) · © 2017–2020 The ConvoKit Developers · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)

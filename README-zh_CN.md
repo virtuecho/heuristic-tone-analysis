@@ -2,24 +2,24 @@
 
 [English](./README.md) | 简体中文
 
-[`src/tone.py`](src/tone.py) 是唯一的用户入口。它将英文消息分为 `friendly`（友善）、`neutral`（中性）和 `hostile`（敌意）。完整文件为 1,024 个 UTF-8 字节，包含预测代码、压缩词表和命令行入口。训练需要仓库中的其他文件。体积统计不含解释器、训练代码、数据集和检查点。
+[`src/tone.py`](src/tone.py) 是唯一的用户入口，将英文回复分为 `friendly`（友善）、`neutral`（中性）和 `hostile`（敌意）。整个文件共 **883 个 UTF-8 字节**，包含 361 个训练得到的权重、解码代码、分类算法和命令行入口。预测只需 Python 标准库。体积统计不含解释器、训练工具、数据和检查点。
 
-当前预测器采用加权词表规则。在[论坛评估](research/README-zh_CN.md)中，它只识别出 199 条敌意回复中的 9 条。请勿据此处罚用户。本地训练器会搜索数值算法，训练时无需调用语言模型。
+模型从英文论坛回复中学习。在用于选型的 2,064 条回复上，宏平均 F1 从旧规则的 **0.2925 提高到 0.4633**，敌意误报也从 **47 条增加到 179 条**。短消息尤其容易误判，例如模型会把 “Thank you!” 判为敌意。请勿据此处罚用户。
 
 ## 预测
 
 下面的命令都在仓库根目录运行。只做离线预测时，复制 `tone.py` 一个文件即可，使用 Python 3.9+ 标准库。
 
 ```sh
-python3 src/tone.py "Please shut up."
+python3 src/tone.py "Thanks!"
 ```
 
 ```python
 from src.tone import predict
 
-predict("Thank you!")          # friendly
-predict("I disagree.")         # neutral
-predict("Please shut up.")     # hostile
+predict("Thanks!")                # friendly
+predict("Can we meet tomorrow?")  # neutral
+predict("I hate you.")            # hostile
 ```
 
 ## 启动或继续本地训练
@@ -55,18 +55,41 @@ python3 src/tone.py --train --minutes 60
 2. [搜索程序](discovery/frontier/engine.py)改变字符或词的哈希、桶数、聚合方式和回归正则化强度。它从数据拟合数值权重，尝试 2、4、8 位量化，并组合和变异包含数值得分与文本统计量的整数公式。搜索集用于选择公式、阈值和下一轮的父代。
 3. 候选程序连同命令行入口必须不超过 1,024 字节。隔离的标准库进程会在验证之前复核搜索分数。[研究方案](research/FRONTIER-PLAN-zh_CN.md)将持续搜索和单独的交叉验证实验分开。训练器及其最佳验证分数都无法证明发现了新算法。
 
-## 当前预测规则
+## 分类算法
 
-Base85 字符串中包含 88 条压缩线索。程序先屏蔽成对双引号内的文字和部分否定表达，再按整词匹配。至少三个字母的词根可以匹配常见词尾，例如 `clown` 也能匹配 `clowns`。每组的权重为从零开始的序号减六，**每个分值只计一次**。总分至少为 2 判为友善，至多为 −3 判为敌意，其余判为中性。
+Base85 字符串保存一张经 zlib 压缩的表。表中的 361 个整数由[岭回归](discovery/frontier/linear.py)学习得到，正则化参数 α = 338.79246。每个 8 位权重加上 127 后存入一个字节。预测时不使用正则表达式或预设褒贬词表。
 
-- “Could you please shut up?” 中 `could` 和 `please` 同属 +3 组，再加上 `you` 的 −1 和 `shut up` 的 −6，合计 −4。
-- “You are stupid.” 中 `you` 的 −1 和 `stupid` 的 −2 合计 −3。两者单独出现时都不足以判为敌意。仅凭同句出现仍可能误判，例如 “You found a stupid bug.”。
+1. 去掉首尾空白，转成小写，再编码为 UTF-8。依次取每一对相邻字节 `a, b`，将 `W[(31*a+b) % 361] - 127` 累加为 `S`。重复出现会重复计分，不相关的字节对也可能映射到同一个位置。
+2. 在去掉首尾空白、保留原大小写的文本中，按空白分词，统计词数 `w` 和大写字符数 `u`。[搜索程序](discovery/frontier/formulas.py)选出的分数公式为 `16*S // (1 + abs(w-u))`。Python 的整除向下取整。
+3. 分数 ≤ −248 判为 `hostile`，−247 到 16 判为 `neutral`，≥ 17 判为 `friendly`。空输入或纯空白的分数为零。
 
-[搜索程序](discovery/compact.py)从 54 条固定线索出发，按训练误差选取整数权重，同时删除同分的重复短语。程序比较三项开发集 F1 的总和，并把整个文件限制在 1,000 字节内。初始规则和候选词表包含人工选择。
+“Thanks!” 的 `S = 13`，`w = u = 1`，得分 208。“Thank you!” 的 `S = −90`，`w = 2`，`u = 1`，得分 −720。意思相近的表达可能包含很不一样的字节对。
 
-## 论坛回复三分类评估
+## 本地训练结果
 
-以下各表复现[历史基线](benchmarks/legacy)。997 字节版和当前程序使用相同的预测规则，历史体积不含新增的训练入口。旧程序只用于研究对照。
+共完成 7,829 轮，随机种子为 `20261230`，保存的最佳模型来自第 **3,713** 轮，搜索集宏平均 F1 为 0.4604。下表在同一批 IAC 验证数据上比较两个程序，共 348 场讨论、2,064 条回复。标签按[人工评分阈值](research/PROTOCOL-zh_CN.md)划分。上一版程序使用[归档词表规则](benchmarks/legacy/tone.py)，包含训练入口。
+
+| 程序 | 字节数 | 宏平均 F1 | 准确率 | 识别出的敌意回复 / 276 | 敌意误报 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 上一版规则 | 1,024 | 0.2925 | 40.0% | 16 | 47 |
+| 当前模型 | 883 | 0.4633 | 51.3% | 88 | 179 |
+
+友善类 F1 从 0.2691 升到 0.6175，敌意类从 0.0944 升到 0.3241，中性类从 0.5139 降到 0.4483。新程序纠正了 659 条误判，同时新增了 425 条误判。**这些是验证集成绩**，反复在同一批回复上选型可能导致过拟合。本次复核未使用 IAC 和 UCC 的测试集，也未使用待完成的人工盲标数据。
+
+- **公式对照**。固定权重，每种公式都在搜索集上重新选取两个阈值。仅使用 `S` 时验证集宏平均 F1 为 0.4431，使用 `16*S // (1+w)` 时为 0.4614，加入大小写信息后为 0.4633。最后这点差距仍需独立验证。
+- **短句表现**。在反复使用的 77 条项目自编样例上，宏平均 F1 从 0.8219 降到 0.3951。在 36 组[对照句](research/contrasts.tsv)中，两句都判对的组数从 8 组降到 3 组。新版在 6 组反讽对照中没有一组全部判对。
+
+在 macOS 或 Linux 上准备好训练环境后，运行下面的[复核测试](tests/test_trainer.py)，可重新拟合选定的权重，并核对预测结果、分数和对照实验。无需本地检查点，也不会重跑完整搜索。
+
+```sh
+.tone/env/bin/python -m unittest discover -s tests -p test_trainer.py
+```
+
+## 历史基准
+
+以下各表记录[归档对照程序](benchmarks/legacy)的成绩。“Tone” 指加入训练入口前的 997 字节规则版。表中不含当前 883 字节模型的成绩。
+
+### 论坛回复三分类评估
 
 留出集包含 FourForums 的 328 场讨论、1,677 条回复。三类标签由人工态度分数分段得到。标注者能看到上下文，程序只看回复。宏平均 F1 给三个类别相同权重。最后一列列出 199 条敌意回复中判对的数量。
 
@@ -90,7 +113,7 @@ Base85 字符串中包含 88 条压缩线索。程序先屏蔽成对双引号内
 
 [直接三分类盲标](research/BLIND-zh_CN.md)已固定 150 条新评论，尚未取得独立人工答卷。
 
-## 三分类回归检查
+### 三分类回归检查
 
 以下将 18、30、29 条自编样例的混淆矩阵相加后计算指标。共 77 条，曾多次用于迭代。相同字节上限下，预设词表由 AI 协助编写，没有根据这次评估结果搜索。它们不代表独立人类专家的表现。
 
@@ -107,7 +130,7 @@ Base85 字符串中包含 88 条压缩线索。程序先屏蔽成对双引号内
 
 用 `python3 -m benchmarks.threeway` 查看各子集的结果。原始词表在 [benchmarks/fixed](benchmarks/fixed)。这些回归分数不能证明跨领域泛化。
 
-## 辅助指标 · 攻击与礼貌二分类
+### 辅助指标 · 攻击与礼貌二分类
 
 表内均为二分类 F1。[旧版](EXPERIMENTS-zh_CN.md)的专用列分别使用攻击模式与礼貌模式。其余各列用三分类结果中的敌意或友善作为正类。
 
@@ -129,7 +152,7 @@ python3 -m benchmarks.threeway
 
 ## 数据与许可
 
-模型保存了从语料中提取的短语分组。代码采用 [Apache 2.0](LICENSE) 许可证。文档保持中英文双语，代码、命令行和提交信息使用英文。
+模型保存了从 IAC 回复中学到的数值权重。代码采用 [Apache 2.0](LICENSE) 许可证。文档保持中英文双语，代码、命令行和提交信息使用英文。
 
 - Ellery Wulczyn, Nithum Thain & Lucas Dixon (2016), [Wikipedia Talk Labels · Personal Attacks](https://doi.org/10.6084/m9.figshare.4054689.v6) · [CC0](https://meta.wikimedia.org/wiki/Research:Detox/Data_Release#License)
 - Danescu-Niculescu-Mizil et al. (ACL 2013), Stanford Politeness Corpus · [Wikipedia](https://convokit.cornell.edu/documentation/wiki_politeness.html) · [Stack Exchange](https://convokit.cornell.edu/documentation/stack_politeness.html) · © 2017–2020 The ConvoKit Developers · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
