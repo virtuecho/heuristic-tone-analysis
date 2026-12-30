@@ -6,13 +6,88 @@
 
 在用于选型的 2,064 条英文论坛回复上，宏平均 F1 从上一版的 **0.4633 提高到 0.4728**，敌意误报从 **179 条增加到 250 条**。模型把 “Thank you!” 判为敌意，把 “I hate you.” 判为中性。请勿据此处罚用户。
 
-## 预测
+## 快速开始
 
-下面的命令都在仓库根目录运行。只做离线预测时，复制 `tone.py` 一个文件即可，使用 Python 3.9+ 标准库。
+在仓库根目录打开终端，只需按对应系统的步骤操作。
+
+- **只做预测**需要 Python 3.9+ 和标准库。离线使用时可单独复制 `src/tone.py`。
+- **本地训练**需要 venv 和 curl。下文以 Python 3.13 为例。Git 忽略 `.tone/`，首次克隆后请先运行 `--setup`。它会创建 `.tone/env`、安装[训练依赖](research/requirements.txt)，并下载三份 IAC 数据到 `.tone/data`，校验后退出。只有准备阶段需要联网。
+
+### Windows（PowerShell）
+
+以下两种方式任选一种。找不到 `py`，或 `python`、`python3` 指向 Microsoft Store 占位程序时，可以直接使用 Codex 自带的解释器，无需修改 `PATH`。
+
+#### 使用 Codex 自带的 Python
+
+不同版本的 Codex 可能使用不同的解释器路径。已用 Python 3.12.16 验证预测和进度查询，尚未验证完整训练流程。
+
+**预测**（预期输出 `friendly`）
+
+```powershell
+& "$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe" src\tone.py "Thanks!"
+```
+
+**首次配置训练环境**
+
+```powershell
+& "$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe" src\tone.py --train --setup
+```
+
+#### 使用 Windows Python 启动器（`py`）
+
+**预测**（预期输出 `friendly`）
+
+```powershell
+py -3 src\tone.py "Thanks!"
+```
+
+**首次配置训练环境**
+
+```powershell
+py -3.13 src\tone.py --train --setup
+```
+
+#### 初始化成功后（两种方式通用）
+
+**启动或继续训练**
+
+```powershell
+.\.tone\env\Scripts\python.exe src\tone.py --train
+```
+
+**查看进度**（另开终端，在仓库根目录运行）
+
+```powershell
+.\.tone\env\Scripts\python.exe src\tone.py --train --status
+```
+
+### macOS / Linux
+
+**预测**（预期输出 `friendly`）
 
 ```sh
 python3 src/tone.py "Thanks!"
 ```
+
+**首次配置训练环境**
+
+```sh
+python3.13 src/tone.py --train --setup
+```
+
+**启动或继续训练**
+
+```sh
+python3 src/tone.py --train
+```
+
+**查看进度**（另开终端，在仓库根目录运行）
+
+```sh
+python3 src/tone.py --train --status
+```
+
+## 在 Python 中调用（所有系统）
 
 ```python
 from src.tone import predict
@@ -22,38 +97,19 @@ predict("Can we meet tomorrow?")  # neutral
 predict("I hope you fail.")       # hostile
 ```
 
-## 启动或继续本地训练
+## 训练选项（所有系统）
 
-**已准备好环境时，只需这一条命令。** 默认会一直搜索，直到你主动停止。请保持终端开启，电脑不要进入睡眠。
-
-```sh
-python3 src/tone.py --train
-```
+默认持续训练，直到按 Ctrl+C 停止。请保持终端开启并避免电脑休眠。若提示 `Setup required`，重新运行对应系统的配置命令。训练无需 API 密钥或 AI Agent。
 
 **CPU 使用方式**。训练器自动检测本机 Python 进程可用的全部逻辑 CPU，每个逻辑 CPU 启动一个搜索进程。指定轮数少于可用核心数时，进程数最多等于本次要求的轮数。只有主进程写入检查点。训练不需要也不调用 GPU。
 
 如果想降低风扇噪声或内存占用，可以限制进程数。使用 `--workers 1` 可切回单进程。按 Ctrl+C 停止后，可在续训时更改进程数，不会重置进度。省略该参数即可重新使用全部可用 CPU。
 
-```sh
-python3 src/tone.py --train --workers 4
-```
-
-**新克隆的仓库首次使用**时，需要 Python 3.13、venv、curl 和网络。先执行下面的命令一次，将[训练依赖](research/requirements.txt)装入 `.tone/env`，并将三份 IAC 公开数据下载至 `.tone/data` 后校验。准备完成即退出，之后执行上面的训练命令。训练期间不需要 API 密钥、AI Agent 或网络连接。
-
-```sh
-python3.13 src/tone.py --train --setup
-```
+在对应系统的启动命令末尾追加选项，例如 `--workers 4` 限制为 4 个进程。用 `--rounds 50` 追加 50 轮，或用 `--minutes 60` 运行约 60 分钟，在一轮结束时停止。
 
 - **保存与停止**。主进程按轮次顺序，以原子替换方式自动保存 `.tone/run/checkpoint.json`。按 Ctrl+C 停止，工作进程可能需要一点时间退出。续训从最后保存的下一轮开始，未保存的工作会重新计算。
-- **查看进度**。另开终端执行下面第一条命令。后两条是可选的限时运行方式，分别用于追加 50 轮或运行约 60 分钟，在一轮结束时停止。
 - **保留最优结果**。检查点保存最佳数值权重、公式、阈值、验证指标和近期搜索状态。验证集宏平均 F1 更高时更新，同分时优先保留更小的程序。分数可能长期不变，反复按同一验证集选型也可能过拟合。
 - **后续接手**。训练器不会改写 `tone.py`、生成第二份预测程序、提交 Git 或联系 AI。准备好后，可以直接告诉我“请研究 `.tone/run/checkpoint.json`，根据训练结果更新 `src/tone.py`”。Git 忽略该存档，删除 `.tone` 或更换电脑前请先备份。
-
-```sh
-python3 src/tone.py --train --status
-python3 src/tone.py --train --rounds 50
-python3 src/tone.py --train --minutes 60
-```
 
 同一目录只允许一个训练进程写入。需要单独实验时，启动和查询进度都加 `--run-dir .tone/another-run`。如果数据、随机种子、预算或模型编码发生不兼容的变化，请换用新目录。自备数据时使用 `--data DIR`，目录内放置无表头的 UTF-8 文件 `train.tsv`、`search.tsv`、`dev.tsv`。每行依次是小写标签、制表符和正文。每个文件均须包含三类，规范化后不允许文件内或跨文件重复。
 
@@ -157,6 +213,15 @@ Base85 字符串保存了一张经 zlib 压缩的权重表。[岭回归](discove
 在 2,721 条被判为人身攻击的评论中，997 字节版漏掉了 1,236 条（45.4%），误报 322 条。旧版攻击模式漏掉 739 条，误报 577 条。这些反复使用的二分类数据无法衡量三分类准确率。[查看所有方法的计数和指标](research/results/proxies.json)。
 
 ## 离线验证
+
+**Windows（PowerShell）**
+
+```powershell
+py -3.13 -m unittest discover -s tests
+py -3.13 -m benchmarks.threeway
+```
+
+**macOS / Linux**
 
 ```sh
 python3 -m unittest discover -s tests

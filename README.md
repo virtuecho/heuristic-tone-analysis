@@ -6,13 +6,88 @@ English | [简体中文](./README-zh_CN.md)
 
 On the 2,064 English forum replies used for model selection, macro-F1 rose from **0.4633 to 0.4728** and hostility false alarms rose from **179 to 250**. The model labels “Thank you!” hostile and “I hate you.” neutral. Do not use it to moderate people.
 
-## Predict
+## Quick start
 
-Run these commands from the repository root. For offline prediction you can copy `tone.py` alone and use Python 3.9+ with its standard library.
+Open a terminal in the repository root and follow the steps for your operating system.
+
+- **Prediction** requires Python 3.9+ and its standard library. You can copy `src/tone.py` alone for offline use.
+- **Training** requires venv and curl. The examples use Python 3.13. Git ignores `.tone/`, so run `--setup` before training on a fresh clone. It creates `.tone/env`, installs the [training dependencies](research/requirements.txt), downloads three IAC files to `.tone/data`, verifies them and exits. Only setup needs internet access.
+
+### Windows (PowerShell)
+
+Choose one option below. If `py` is missing or `python` and `python3` point to Microsoft Store aliases, you can use the Python interpreter bundled with Codex without changing `PATH`.
+
+#### Use Python bundled with Codex
+
+These commands apply when Codex stores Python at the path shown below. Prediction and progress checks worked with Python 3.12.16. Full training on that version remains unverified.
+
+**Predict** (expected output `friendly`)
+
+```powershell
+& "$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe" src\tone.py "Thanks!"
+```
+
+**Set up training once**
+
+```powershell
+& "$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe" src\tone.py --train --setup
+```
+
+#### Use the Windows Python launcher (`py`)
+
+**Predict** (expected output `friendly`)
+
+```powershell
+py -3 src\tone.py "Thanks!"
+```
+
+**Set up training once**
+
+```powershell
+py -3.13 src\tone.py --train --setup
+```
+
+#### After successful setup (both options)
+
+**Start or resume training**
+
+```powershell
+.\.tone\env\Scripts\python.exe src\tone.py --train
+```
+
+**Check progress** in another terminal at the repository root
+
+```powershell
+.\.tone\env\Scripts\python.exe src\tone.py --train --status
+```
+
+### macOS / Linux
+
+**Predict** (expected output `friendly`)
 
 ```sh
 python3 src/tone.py "Thanks!"
 ```
+
+**Set up training once**
+
+```sh
+python3.13 src/tone.py --train --setup
+```
+
+**Start or resume training**
+
+```sh
+python3 src/tone.py --train
+```
+
+**Check progress** in another terminal at the repository root
+
+```sh
+python3 src/tone.py --train --status
+```
+
+## Python API (all platforms)
 
 ```python
 from src.tone import predict
@@ -22,38 +97,19 @@ predict("Can we meet tomorrow?")  # neutral
 predict("I hope you fail.")       # hostile
 ```
 
-## Start or resume local training
+## Training options (all platforms)
 
-**On a prepared machine, run just this command.** It keeps searching until you stop it. Keep the terminal open and the machine awake.
-
-```sh
-python3 src/tone.py --train
-```
+Training runs until you press Ctrl+C. Keep the terminal open and the machine awake. If you see `Setup required`, rerun the setup command for your platform. Training requires no API key or AI agent.
 
 **CPU use.** The trainer automatically uses one search process per logical CPU available to Python on this machine. A run with fewer rounds uses at most one worker per requested round. Only the coordinator writes the checkpoint. No GPU is required or used.
 
 For a quieter run or lower memory use, set a limit. Use `--workers 1` for serial training. You can stop with Ctrl+C and change the worker count on resume without resetting progress. Omit the option to use all available CPUs again.
 
-```sh
-python3 src/tone.py --train --workers 4
-```
-
-**First use on a new clone** requires Python 3.13 with venv, curl and internet access. Run the following once to install the [training dependencies](research/requirements.txt) under `.tone/env` and verify three public IAC files under `.tone/data`. Setup exits without starting training. Then use the command above. No API key, AI agent or network connection is needed during training.
-
-```sh
-python3.13 src/tone.py --train --setup
-```
+Append options to your platform’s training command. Use `--workers 4` to limit training to four processes. Use `--rounds 50` for 50 additional rounds or `--minutes 60` for about an hour. Training stops at a round boundary.
 
 - **Save and stop.** The coordinator saves rounds in order by atomically replacing `.tone/run/checkpoint.json`. Press Ctrl+C to stop. Workers may take a moment to exit. Resume starts after the last saved round and repeats any unsaved work.
-- **Check progress.** In another terminal run the first command below. The other two commands are optional alternatives to an unlimited run. They add 50 rounds or run for about 60 minutes, stopping at a round boundary.
 - **Keep the best.** The checkpoint stores the best numeric weights, expression, thresholds, validation metrics and recent search state. A higher validation macro-F1 wins. Equal scores favor fewer bytes. The score can plateau. Repeated selection on validation data can overfit.
 - **Review later.** Training never overwrites `tone.py`, writes another predictor file, commits changes or contacts an agent. When ready, ask for a review of `.tone/run/checkpoint.json` and an update to the same `src/tone.py`. The checkpoint is ignored by Git. Back it up before deleting `.tone` or moving machines.
-
-```sh
-python3 src/tone.py --train --status
-python3 src/tone.py --train --rounds 50
-python3 src/tone.py --train --minutes 60
-```
 
 Only one process may write a run directory. For a separate experiment, add `--run-dir .tone/another-run` consistently, including when checking status. If the data, seed, budget or model encoding changes incompatibly, use a new directory. For custom data use `--data DIR` with headerless UTF-8 `train.tsv`, `search.tsv` and `dev.tsv` files. Each row contains a lowercase label, a tab and a message. Each file must cover all three labels, without duplicate normalized text within or across files.
 
@@ -157,6 +213,15 @@ Each cell is a binary F1 score. The [reference](EXPERIMENTS.md) specialist colum
 Of 2,721 comments labeled as attacks, the 997-byte predictor missed 1,236 (45.4%) and raised 322 false alarms. The dedicated attack mode missed 739 and raised 577 false alarms. These reused binary datasets cannot measure three-class accuracy. See [counts and metrics for all methods](research/results/proxies.json).
 
 ## Offline verification
+
+**Windows (PowerShell)**
+
+```powershell
+py -3.13 -m unittest discover -s tests
+py -3.13 -m benchmarks.threeway
+```
+
+**macOS / Linux**
 
 ```sh
 python3 -m unittest discover -s tests
