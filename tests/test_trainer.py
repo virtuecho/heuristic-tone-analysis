@@ -192,6 +192,28 @@ class CheckpointTests(unittest.TestCase):
             self.assertEqual(resumed["best"], state["best"])
             self.assertEqual(resumed["improvements"], 4)
 
+    def test_method_summary_tracks_only_feasible_round_scores(self):
+        state = checkpoint.fresh({})
+        state["rounds"] = 25
+        for i, value in enumerate((None, 0.5, 0.25, 0.5)):
+            report = dict(mode="dense", evaluated=7, ceilings={})
+            candidate = None if value is None else dict(
+                recipe=dict(mapping={"kind": "trigram", "width": 321}, tree="score", alpha=1),
+                round=26+i, search_macro_f1=0.4, bytes=600-i, sha256="different",
+                validation=dict(macro_f1=value, matrix=[[1, 2, 3], [4, 5, 6], [1, 1, 8]]))
+            checkpoint.advance(state, report, candidate, 0.1)
+        self.assertEqual(state["methods_from_round"], 26)
+        self.assertEqual(state["methods"]["dense"], dict(rounds=4, feasible=3, total_f1=1.25,
+                                                          best=0.5, bytes=597, best_round=29))
+        self.assertEqual(state["parents"][0]["score"], 0.4)
+        with tempfile.TemporaryDirectory() as d:
+            checkpoint.save(d, state)
+            msg = subprocess.check_output([sys.executable, "-S", tone.__file__, "--train", "--status",
+                                           "--run-dir", d], text=True, cwd=d)
+            self.assertIn("matches_src_tone_py=false", msg)
+            self.assertIn("validation_hostile_found=8/10 false_alarms=9", msg)
+            self.assertIn("dense feasible=3/4 mean_macro_f1=0.41667", msg)
+
 
 @unittest.skipUnless(find_spec("sklearn"), "Install optional research packages")
 class TrainingTests(unittest.TestCase):

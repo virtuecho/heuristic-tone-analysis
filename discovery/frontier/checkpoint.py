@@ -97,6 +97,20 @@ def quality(candidate):
     return (-candidate["validation"]["macro_f1"], candidate["bytes"])
 
 
+def track_method(state, mode, candidate):
+    """Bounded, descriptive counters only. Search never consumes validation statistics."""
+    state.setdefault("methods_from_round", state["rounds"])
+    stats = state.setdefault("methods", {}).setdefault(mode, dict(rounds=0, feasible=0, total_f1=0.0))
+    stats["rounds"] += 1
+    if candidate is None:
+        return
+    stats["feasible"] += 1
+    score = candidate["validation"]["macro_f1"]
+    stats["total_f1"] += score
+    if "best" not in stats or (-score, candidate["bytes"]) < (-stats["best"], stats["bytes"]):
+        stats.update(best=score, bytes=candidate["bytes"], best_round=state["rounds"])
+
+
 def select_parents(parents, parent, *, diverse=False):
     unique = {checksum(p): p for p in [*parents, parent]}
     ranked = sorted(unique.values(), key=lambda p: (-p["score"], p["bytes"]))
@@ -134,6 +148,8 @@ def advance(state, report, candidate, seconds):
     state["rounds"] += 1
     state["seconds"] += seconds
     state["evaluated"] += report["evaluated"]
+    if "mode" in report:
+        track_method(state, report["mode"], candidate)
     for cap, score in report["ceilings"].items():
         state["frontier"][cap] = max(score, state["frontier"].get(cap, 0))
     entry = dict(round=state["rounds"], **report)

@@ -120,7 +120,7 @@ def signature(groups, seed):
     return dict(seed=seed, budget=BUDGET, data=inputs_hash, sizes=list(map(len, groups)))
 
 
-def status(state, directory):
+def status(state, directory, *, details=False):
     if state is None:
         print(f"No completed rounds in {directory}")
         return
@@ -130,6 +130,31 @@ def status(state, directory):
         message += (f" best_round={best['round']} validation_macro_f1={best['validation']['macro_f1']:.5f}"
                     f" bytes={best['bytes']} rounds_since_best={state['rounds'] - best['round']}")
     print(message, flush=True)
+    if not details:
+        return
+    if best:
+        release = ROOT / "src" / "tone.py"
+        matches = sha256(release.read_bytes()).hexdigest() == best["sha256"]
+        recipe = best["recipe"]
+        mapping = recipe["mapping"]
+        mode = mapping["kind"]
+        if extra := recipe.get("correction"):
+            mode += "+residual" if extra["residual"] else "+independent"
+        elif recipe.get("codec") == "indexed":
+            mode += "+indexed"
+        print(f"best_map={mode} width={mapping['width']} matches_src_tone_py={str(matches).lower()}")
+        matrix = best["validation"]["matrix"]
+        print(f"validation_hostile_found={matrix[2][2]}/{sum(matrix[2])} "
+              f"false_alarms={matrix[0][2] + matrix[1][2]}")
+    if state.get("methods"):
+        print(f"Validation by method since round {state['methods_from_round']}:")
+        for name, stats in sorted(state["methods"].items()):
+            count = stats["feasible"]
+            line = f"  {name} feasible={count}/{stats['rounds']}"
+            if count:
+                line += (f" mean_macro_f1={stats['total_f1'] / count:.5f} best_macro_f1={stats['best']:.5f}"
+                         f" best_round={stats['best_round']} bytes={stats['bytes']}")
+            print(line)
 
 
 def start_worker(groups):
@@ -239,7 +264,7 @@ def run(argv=None):
     args = arguments(argv)
     try:
         if args.status:
-            status(checkpoint.read(args.run_dir), args.run_dir)
+            status(checkpoint.read(args.run_dir), args.run_dir, details=True)
             return
         if args.setup:
             setup(args.data)
