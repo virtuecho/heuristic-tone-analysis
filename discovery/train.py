@@ -138,7 +138,11 @@ def status(state, directory, *, details=False):
         recipe = best["recipe"]
         mapping = recipe["mapping"]
         mode = mapping["kind"]
-        if extra := recipe.get("correction"):
+        if "axes" in recipe:
+            mode += "+" + recipe["axes"]
+            print(f"output_axes={len(recipe['book'])} codes={len(recipe['codes'])} "
+                  f"shift={recipe['cuts'][0]} neutral_cut={recipe['cuts'][1]}")
+        elif extra := recipe.get("correction"):
             mode += "+residual" if extra["residual"] else "+independent"
             if "rate" in extra:
                 mode += "+length"
@@ -244,6 +248,11 @@ def train(args):
     with checkpoint.exclusive(directory):
         groups = inputs(args.data)
         identity = signature(groups, args.seed)
+        if not (args.data / "train.tsv").exists():
+            # The pinned IAC file is verified by digest. Keep the same run
+            # signature and never attach extra labels to search or validation.
+            from discovery.frontier.axes import annotate
+            groups[0] = annotate(groups[0], args.data)
         state = checkpoint.read(directory)
         if state is None:
             state = checkpoint.fresh(identity)

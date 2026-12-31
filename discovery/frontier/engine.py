@@ -346,16 +346,59 @@ def verify_winner(candidate, validation):
         raise RuntimeError("Compiled predictor disagrees with validation. Previous checkpoint preserved.")
 
 
+def vector_round(step, rng, parents, train, search):
+    """Explore two outputs using the same search-only parent scores as scalar rounds."""
+    rated = isinstance(train[0], axes.RatedReply)
+    modes = ("pair", "grid", "pair", "multi" if rated else "pair")
+    mode = modes[step % len(modes)]
+    pool = [p for p in parents if "axes" in p]
+    if step < len(modes):
+        kind = ("prefix3", "prefix4", "trigram", "word-pair")[step]
+        width, alpha = (375, 2048.) if kind == "trigram" else (4096, 256.)
+        balance, power, gain = 1., .35, .5
+    elif pool and rng.random() < .55:
+        p = rng.choice(pool)
+        kind = p["mapping"]["kind"]
+        width = p["mapping"]["width"]
+        if kind == "trigram":
+            width = min(660, max(96, width + rng.randint(-61, 61)))
+        elif rng.random() < .35:
+            width = rng.randint(2048, 4096)
+        alpha = round(min(8192., max(4., p["alpha"] * 2**rng.uniform(-1, 1))), 5)
+        balance = round(min(1.5, max(0., p["balance"] + rng.uniform(-.2, .2))), 4)
+        power = round(min(1., max(0., p["power"] + rng.uniform(-.15, .15))), 4)
+        gain = round(min(2., max(.0625, p["gain"] * 2**rng.uniform(-1, 1))), 4)
+    else:
+        kind = rng.choice(vector_codec.KINDS)
+        dense = kind == "trigram"
+        width = rng.randint(96, 660) if dense else rng.choice((4096, 65536, rng.randint(2048, 4096)))
+        alpha = round(2**rng.uniform(8 if dense else 3, 13 if dense else 11), 5)
+        balance = rng.choice((.5, .75, 1., 1.25))
+        power = rng.choice((0., .2, .35, .5, .75))
+        gain = rng.choice((.125, .25, .5, .75, 1.))
+    corpus = _corpus(tuple(r.text for r in (*train, *search)), kind)
+    sizes = (32, 48, 64, 80, 96, 112, 144) if width <= 4096 else (24, 40, 64, 80, 96)
+    frontier = axes.search(corpus, train, search, kind=kind, width=width, alpha=alpha, modes=(mode,),
+                           sizes=sizes, gains=(gain,), lengths=(0, 1, 24), balance=balance,
+                           power=power, limit=BUDGET - RELEASE_COST)[mode]
+    return dict(kind=kind, width=width, presence=False), alpha, "vq-" + mode, frontier
+
+
 def generation(index, seed, parents, train, search, validation, trials=96, evolve=True):
     rng = random.Random(f"tone-v1:{seed}:{index}")
+    scalar = [p for p in parents if "axes" not in p]
+    block, slot = divmod(index - len(INITIAL), 6)
     # Reserve separate rounds so a higher-scoring expression cannot hide a
     # simpler table or a two-feature margin from the validation step.
-    if evolve and index >= len(INITIAL) and (index - len(INITIAL)) % 6 == 3:
-        width, alpha, strength, mode = correction_proposal(parents, rng)
-        mapping = Map("trigram", width, False)
+    if evolve and block >= 0 and slot in (1, 4):
+        mapping, alpha, mode, frontier = vector_round(2 * block + (slot == 4), rng, parents, train, search)
+        formulas_tested = 0
+    elif evolve and block >= 0 and slot == 3:
+        width, alpha, strength, mode = correction_proposal(scalar, rng)
+        mapping = asdict(Map("trigram", width, False))
         # Every third combined round measures a separate calibration. Only its
         # final program may enter validation, even if its inner score falls.
-        adjust = (index - len(INITIAL)) // 6 % 3 == 2
+        adjust = block % 3 == 2
         if adjust:
             mode = "residual"
         frontier = combined(train, search, width, alpha, (strength,), (mode,),
@@ -365,12 +408,13 @@ def generation(index, seed, parents, train, search, validation, trials=96, evolv
             frontier = fit_length_budget(frontier, search, 32)
         formulas_tested = 0
     else:
-        mapping, alpha = proposal(index, parents if evolve else [], rng, indexed=evolve)
-        mode = "indexed" if mapping.indexed else "dense"
-        frontier, formulas_tested = explore(mapping, alpha, train, search, rng, parents, evolve,
-                                            0 if mapping.indexed else trials)
+        spec, alpha = proposal(index, scalar if evolve else [], rng, indexed=evolve)
+        mapping = asdict(spec)
+        mode = "indexed" if spec.indexed else "dense"
+        frontier, formulas_tested = explore(spec, alpha, train, search, rng, scalar, evolve,
+                                            0 if spec.indexed else trials)
     winner = frontier.at(BUDGET - RELEASE_COST)
-    report = dict(mapping=asdict(mapping), alpha=alpha, mode=mode, formulas=formulas_tested,
+    report = dict(mapping=mapping, alpha=alpha, mode=mode, formulas=formulas_tested,
                   evaluated=frontier.tried, ceilings={str(cap): round(p.score, 8)
                   for cap in CAPS if (p := frontier.at(cap - RELEASE_COST)) is not None})
     if winner is None:

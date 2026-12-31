@@ -439,7 +439,9 @@ class TrainingTests(unittest.TestCase):
             self.assertEqual(states[0]["rounds"], 15)
             recent = states[0]["recent"]
             self.assertEqual(recent[8]["mode"], "indexed")
+            self.assertEqual(recent[9]["mode"], "vq-pair")
             self.assertIn(recent[11]["mode"], ("independent", "residual"))
+            self.assertEqual(recent[12]["mode"], "vq-grid")
             self.assertTrue(all(r.get("bytes", 0) <= 1024 for r in recent))
             for key in states[0].keys() - {"saved_utc", "seconds"}:
                 self.assertEqual(states[0][key], states[1][key], key)

@@ -1,6 +1,9 @@
 """Check two-axis calibration, codebook packing and the single public interface."""
 from importlib.util import find_spec
+from contextlib import redirect_stdout
+import io
 import json
+import tempfile
 import unittest
 
 from benchmarks import threeway
@@ -93,3 +96,35 @@ class VectorTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 engine.rebuild(dict(axes="multi", book=[[0]*16]*2, codes=codes, length=1,
                                     mapping=dict(kind="word-trim", width=4096, presence=False), cuts=[0, 1]))
+
+    def test_vector_winner_survives_restart_without_saving_text_or_executable_code(self):
+        from discovery import train
+        from discovery.frontier import axes, checkpoint, engine
+        words = ("apples", "pears", "berries")
+        fit = [axes.RatedReply("fit", str(i), f"{word} {i}", 1-k, False, (1-k, i % 2))
+               for i in range(9) for k, word in enumerate(words)]
+        search = [Response("search", str(k), w, 1-k, False) for k, w in enumerate(words)]
+        dev = [Response("dev", str(k), w + "!", 1-k, False) for k, w in enumerate(words)]
+        state = checkpoint.fresh(train.signature((fit, search, dev), 7))
+        state["rounds"] = 18
+        report, candidate = engine.generation(18, 7, [], fit, search, dev)
+        self.assertEqual(report["mode"], "vq-multi")
+        self.assertTrue(checkpoint.advance(state, report, candidate, 0))
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint.save(directory, state)
+            loaded = checkpoint.read(directory)
+            engine.verify_winner(loaded["best"], dev)
+            with redirect_stdout(io.StringIO()) as msg:
+                train.status(loaded, directory, details=True)
+            self.assertIn("output_axes=2", msg.getvalue())
+            self.assertIn("vq-multi feasible=1/1", msg.getvalue())
+        self.assertNotIn("apples", json.dumps(loaded))
+        self.assertNotIn("def predict", json.dumps(loaded))
+        self.assertNotIn("book", loaded["parents"][0])
+        # Scalar mutation must ignore vector parent metadata, even on resume.
+        for index in (19, 21):
+            report, candidate = engine.generation(index, 7, loaded["parents"], fit, search, dev, trials=1)
+            checkpoint.advance(loaded, report, candidate, 0)
+        # A private TSV has no survey labels and still gets both outputs.
+        report, _ = engine.generation(18, 7, [], search, search, dev)
+        self.assertEqual(report["mode"], "vq-pair")
