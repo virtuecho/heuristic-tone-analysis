@@ -48,7 +48,10 @@ def observations(texts, channels):
 
 def effects(state, count, y, smooth):
     """Class log-lifts over independence with additive shrinkage of small cells."""
-    obs = np.bincount(state * 3 + y, minlength=count*3).reshape(count, 3)
+    if y.ndim == 1:
+        obs = np.bincount(state * 3 + y, minlength=count*3).reshape(count, 3)
+    else:
+        obs = np.stack([np.bincount(state, w, minlength=count) for w in y.T], axis=1)
     expected = obs.sum(axis=1, keepdims=True) * obs.sum(axis=0) / len(y)
     f, n, h = np.log((obs + smooth) / (expected + smooth)).T
     return (f-h)/2, (f+h)/2 - n
@@ -89,6 +92,26 @@ def index_expression(names):
     return mask, empty
 
 
+def lookup(values, mask):
+    return str(values).replace(" ", "") + "[" + mask + "]"
+
+
+def separate_code(shift, width):
+    return f"d=2*n+{shift};e={width};"
+
+
+def finish(body, code, guarded, scores_api):
+    guard = EMPTY_GUARD if guarded else ""
+    diagnostic = ""
+    header = "def predict(t):"
+    if scores_api:
+        header = "def predict(t,scores=False):"
+        diagnostic = "(d,-e)if scores else"
+        guard = guard.replace("return'neutral'", "return(0,0)if scores else'neutral'")
+    body = body.replace("def predict(t):", header + guard, 1)
+    return body + code + "return" + diagnostic + "('neutral','friendly','hostile')[(abs(d)+e>0)*(1+(d<0))]\n"
+
+
 def render(body, spec):
     names = spec["features"]
     mask, empty = index_expression(names)
@@ -104,21 +127,10 @@ def render(body, spec):
             raise ValueError("Invalid evidence table")
         evidence = [integer(v, -2**31, 0) for v in extra["values"]]
         e = evidence[blank]
-        shift = str([a for a, _ in table]).replace(" ", "")
-        width = str(evidence).replace(" ", "")
-        code = f"d=2*n+{shift}[{mask}];e={width}[{second}];"
+        code = separate_code(lookup([a for a, _ in table], mask), lookup(evidence, second))
     else:
-        data = str(table).replace(" ", "")
-        code = f"d,e={data}[{mask}];d+=2*n;"
-    guard = EMPTY_GUARD if abs(d) + e > 0 else ""
-    diagnostic = ""
-    header = "def predict(t):"
-    if spec.get("scores_api"):
-        header = "def predict(t,scores=False):"
-        diagnostic = "(d,-e)if scores else"
-        guard = guard.replace("return'neutral'", "return(0,0)if scores else'neutral'")
-    body = body.replace("def predict(t):", header + guard, 1)
-    return body + code + "return" + diagnostic + "('neutral','friendly','hostile')[(abs(d)+e>0)*(1+(d<0))]\n"
+        code = f"d,e={lookup(table, mask)};d+=2*n;"
+    return finish(body, code, abs(d) + e > 0, spec.get("scores_api"))
 
 
 def classify(scores, table, index, evidence=None):
@@ -139,7 +151,7 @@ def labels(spec, scores, texts, channels=None):
 
 
 def search(base, scores, fit, search_rows, limit, *, modes=MODES, scales=SCALES, smooth=10,
-           fit_channels=None, search_channels=None, scores_api=False):
+           fit_channels=None, search_channels=None, scores_api=False, fit_targets=None):
     """Select small two-coordinate offsets. The base weights and cuts stay fixed."""
     separate = "separate" in modes
     initial = [mode for mode in MODES if mode in modes or (separate and mode == "direction")]
@@ -150,7 +162,8 @@ def search(base, scores, fit, search_rows, limit, *, modes=MODES, scales=SCALES,
     body = prefix(recipe)
     fit_x = observations(tuple(row.text for row in fit), fit_channels)
     search_x = observations(tuple(row.text for row in search_rows), search_channels)
-    y, truth = targets(fit), targets(search_rows)
+    y = targets(fit) if fit_targets is None else fit_targets
+    truth = targets(search_rows)
     total = np.bincount(truth, minlength=3)
 
     def add(front, spec, pred):

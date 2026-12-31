@@ -1,4 +1,5 @@
 """One resumable generation of integer program search. No deployed file is written."""
+from copy import deepcopy
 from dataclasses import asdict
 from functools import lru_cache
 from hashlib import sha256
@@ -18,6 +19,8 @@ from discovery.frontier.linear import BITS, CLIPPING, fit_ridge, indexed_tables,
 from discovery.frontier.pareto import CAPS, EMPTY_GUARD, Frontier, calibrated
 
 BUDGET = max(CAPS)
+ANCHOR_WIDTH = 375
+ANCHOR_ALPHA = 3579.93415
 # Round 685742's proposal, without its fitted weights or selected features.
 RELEASE_GRID = dict(smooth=17, scales=(123, 28, 69, 86, 116, 80))
 CLI = """if __name__=='__main__':
@@ -28,8 +31,7 @@ INITIAL = (("bigram", 383, False), ("char3", 509, True), ("letter", 97, False),
            ("word", 251, True), ("trigram", 769, False), ("byte", 53, False),
            ("char4", 383, True), ("word-sum", 149, False))
 
-# Each process sees the same texts over many rounds. Cache only input-derived
-# features, never fitted weights, validation scores or mutable count matrices.
+# These caches are keyed only by text, so keep fitted values out of them.
 _corpus = lru_cache(maxsize=len(set(KINDS + INDEXED + vector_codec.KINDS)))(Corpus)
 _columns = lru_cache(maxsize=2)(formulas.columns)
 _validation = lru_cache(maxsize=4)(Corpus)
@@ -277,19 +279,23 @@ def combined(train, search, width, alpha, word_alphas, modes, *, short_weight=1.
     return results
 
 
+def count_sums(corpus, weights):
+    """Sum repeated bucket hits directly, without rebuilding a sparse matrix."""
+    terms = weights[corpus.ids % len(weights)]
+    # The sentinel makes an empty final row a legal reduceat index.
+    sums = np.add.reduceat(np.append(terms, 0), corpus.offsets[:-1])
+    sums[np.diff(corpus.offsets) == 0] = 0
+    return sums
+
+
 def validation_sums(mapping, table, texts):
     corpus = _validation(texts, mapping.kind)
     weights = weight_vector(mapping, table)
     if mapping.presence:
         x = corpus.counts(mapping.width)
         x.data[:] = 1
-        sums = (x @ weights).astype(np.int64)
-    else:
-        terms = weights[corpus.ids % mapping.width]
-        # The sentinel makes an empty final row a legal reduceat index.
-        sums = np.add.reduceat(np.append(terms, 0), corpus.offsets[:-1])
-        sums[np.diff(corpus.offsets) == 0] = 0
-    return sums
+        return (x @ weights).astype(np.int64)
+    return count_sums(corpus, weights)
 
 
 def margin(recipe, texts):
@@ -365,14 +371,15 @@ def verify_winner(candidate, validation):
         raise RuntimeError("Compiled predictor disagrees with validation. Previous checkpoint preserved.")
 
 
-def refit_tables(fit, search, width=375, alpha=3579.93415, strength=42.56561, size=24, scale=4):
+def refit_tables(fit, search, width=ANCHOR_WIDTH, alpha=ANCHOR_ALPHA, strength=42.56561, size=24, scale=4,
+                 *, response=None):
     """Refit the two tables and the cuts. Defaults reproduce round 345618."""
     texts = tuple(r.text for r in fit + search)
     y, n = targets(fit), len(fit)
     x = _corpus(texts, "trigram").counts(width)
-    w = quantize(fit_ridge(x[:n], y, False, alpha), 4, 1.)
+    w = quantize(fit_ridge(x[:n], y, False, alpha, response=response), 4, 1.)
     z = _corpus(texts, "word-trim").counts(ID_SPACE)
-    words = next(indexed_tables(z[:n], y, False, strength, sizes=(size,)), None)
+    words = next(indexed_tables(z[:n], y, False, strength, sizes=(size,), response=response), None)
     if not words:
         return None
     extra = dict(weights=words, alpha=strength, residual=False, scale=scale)
@@ -383,15 +390,20 @@ def refit_tables(fit, search, width=375, alpha=3579.93415, strength=42.56561, si
     return min((p for p in programs if p.params["tree"] != "score"), key=rank, default=None)
 
 
+@lru_cache(maxsize=1)
+def _fixed_tables(fit, search):
+    """One entry per process, keyed by complete frozen rows including both sets of labels."""
+    return refit_tables(fit, search)
+
+
 def style_search(fit, search, base, *, signals=False, **options):
     texts = tuple(r.text for r in search)
     recipe = base.params
     if signals:
         both = tuple(r.text for r in fit) + texts
-        byte = _corpus(both, "trigram").counts(recipe["mapping"]["width"]) @ recipe["weights"]
-        word = _corpus(both, WORD_COUNTS.kind).counts(ID_SPACE)
-        b = byte.astype(np.int64) * recipe["correction"]["scale"]
-        m = (word @ weight_vector(WORD_COUNTS, recipe["correction"]["weights"])).astype(np.int64)
+        extra = recipe["correction"]
+        b = count_sums(_corpus(both, "trigram"), np.asarray(recipe["weights"], dtype=np.int64)) * extra["scale"]
+        m = count_sums(_corpus(both, WORD_COUNTS.kind), weight_vector(WORD_COUNTS, extra["weights"]))
         n = len(fit)
         options.update(fit_channels=(b[:n], m[:n]), search_channels=(b[n:], m[n:]))
         sums = b[n:] + m[n:]
@@ -403,13 +415,17 @@ def style_search(fit, search, base, *, signals=False, **options):
 
 def style_round(block, rng, fit, search):
     """Refit an anchor or explore nearby tables before conditioning its boundaries."""
-    fixed = block < 2 or rng.random() < .45
-    width = 375 if fixed else rng.randint(160, 400)
-    alpha = 3579.93415 if fixed else round(2**rng.uniform(9, 13), 5)
-    strength = 42.56561 if fixed else round(2**rng.uniform(4, 10), 5)
-    size = 24 if fixed else rng.choice((12, 16, 24, 32, 40))
-    scale = 4 if fixed else rng.choice((1, 2, 4, 8))
-    base = refit_tables(fit, search, width, alpha, strength, size, scale)
+    if block < 2 or rng.random() < .45:
+        # Keep candidate mutations and future checkpoint changes out of the cache.
+        width, alpha = ANCHOR_WIDTH, ANCHOR_ALPHA
+        base = deepcopy(_fixed_tables(tuple(fit), tuple(search)))
+    else:
+        width = rng.randint(160, 400)
+        alpha = round(2**rng.uniform(9, 13), 5)
+        strength = round(2**rng.uniform(4, 10), 5)
+        size = rng.choice((12, 16, 24, 32, 40))
+        scale = rng.choice((1, 2, 4, 8))
+        base = refit_tables(fit, search, width, alpha, strength, size, scale)
     signals = block % 2 == 1
     name = "channels" if signals else "style"
     frontier = Frontier(BUDGET - RELEASE_COST)

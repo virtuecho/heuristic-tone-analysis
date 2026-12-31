@@ -58,3 +58,16 @@ class DocumentationTests(unittest.TestCase):
                 with self.subTest(path=doc, name=name):
                     line, = [s for s in text.splitlines() if s.startswith(f"| {name} |")]
                     self.assertIn(f"| {row['macro_f1']:.3f} |", line)
+
+    def test_calibration_table(self):
+        for study in ("joint", "ratings"):
+            data = json.loads((ROOT / "research/results" / (study + ".json")).read_bytes())
+            for name, row in data["all"]["models"].items():
+                if study == "joint" and name != "joint685742-1024":
+                    continue
+                short = data["short"]["models"][name]
+                matrix = row["matrix"]
+                expected = (f"| {name} | {row['macro_f1']:.5f} | {row['accuracy']:.2%} | "
+                            f"{short['macro_f1']:.5f} | {matrix[2][2]} | {matrix[0][2] + matrix[1][2]} |")
+                for path in (ROOT / "research").glob("VECTORS*.md"):
+                    self.assertIn(expected, path.read_text(encoding="utf8").splitlines(), path)

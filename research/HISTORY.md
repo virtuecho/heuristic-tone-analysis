@@ -32,6 +32,8 @@ The table uses 2,064 validation replies from 348 discussions. At round 775,427 t
 
 **Only the width changed.** When the first non-space character is not uppercase the half-width fell from 82 to 80. D is always even, so only ±82 can change the decision. All three affected replies were labeled friendly. Two moved from neutral to friendly and one from neutral to hostile. Over 2,000 paired resamples of discussions, the macro-F1 difference was +0.00055 with a 95% interval of [−0.00024, +0.00168]. This omits uncertainty from repeated selection.
 
+In a separate boundary check, both `please` and `Please` scored −82. Lowercase `please` flipped from neutral to hostile while `Please` stayed neutral. This example is outside the validation counts above.
+
 | Validation slice | Replies | F1 at 677,954 | F1 at 685,742 | Hostile found | False alarms |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Up to 10 words | 249 | 0.4509 | 0.4509 | 17 → 17 | 53 → 53 |

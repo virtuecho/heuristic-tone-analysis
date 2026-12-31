@@ -101,6 +101,11 @@ class EntryTests(unittest.TestCase):
         self.assertEqual(tone.predict("Sounds good.", scores=True), (88, 90))
         self.assertEqual(tone.predict("sounds good."), "friendly")
         self.assertEqual(tone.predict("Sounds good."), "neutral")
+        # Only the non-uppercase band moved. Include its known failure at -82.
+        self.assertEqual(tone.predict("please", scores=True), (-82, 80))
+        self.assertEqual(tone.predict("Please", scores=True), (-82, 90))
+        self.assertEqual(tone.predict("please"), "hostile")
+        self.assertEqual(tone.predict("Please"), "neutral")
 
     def test_published_diagnostics(self):
         pairs = contrasts.read_cases()
@@ -228,12 +233,37 @@ class CheckpointTests(unittest.TestCase):
             msg = subprocess.check_output([sys.executable, "-S", tone.__file__, "--train", "--status",
                                            "--run-dir", d], text=True, cwd=d)
             self.assertIn("matches_src_tone_py=false", msg)
+            self.assertIn("validation_accuracy=0.45161 validation_correct=14/31", msg)
             self.assertIn("validation_hostile_found=8/10 false_alarms=9", msg)
             self.assertIn("dense feasible=3/4 mean_macro_f1=0.41667", msg)
 
 
 @unittest.skipUnless(find_spec("sklearn"), "Install optional research packages")
 class TrainingTests(unittest.TestCase):
+    def test_reused_fit_is_isolated_and_keyed_by_both_labeled_splits(self):
+        from dataclasses import replace
+        from discovery.frontier import engine
+
+        with tempfile.TemporaryDirectory() as d:
+            self.dataset(Path(d))
+            fit, search, _ = train.inputs(Path(d))
+        engine._fixed_tables.cache_clear()
+        self.addCleanup(engine._fixed_tables.cache_clear)
+
+        def run():
+            _, _, _, front = engine.style_round(0, random.Random(0), fit, search)
+            return front.at(front.limit)
+
+        first = run()
+        original = first.params["weights"][0]
+        first.params["weights"][0] = 999
+        self.assertEqual(run().params["weights"][0], original)
+        for rows in (fit, search):
+            rows[0] = replace(rows[0], rating=-rows[0].rating)
+            run()
+        info = engine._fixed_tables.cache_info()
+        self.assertEqual((info.hits, info.misses, info.currsize), (1, 3, 1))
+
     def test_report_measures_whole_program_at_each_ceiling(self):
         from discovery.frontier import engine, pareto
         with tempfile.TemporaryDirectory() as d:

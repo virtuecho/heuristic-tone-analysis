@@ -159,6 +159,10 @@ def status(state, directory, *, details=False):
                   f"evidence_levels={len(levels)}")
         print(f"best_map={mode} width={mapping['width']} matches_src_tone_py={str(matches).lower()}")
         matrix = best["validation"]["matrix"]
+        correct = sum(row[i] for i, row in enumerate(matrix))
+        total = sum(map(sum, matrix))
+        if total:
+            print(f"validation_accuracy={correct / total:.5f} validation_correct={correct}/{total}")
         print(f"validation_hostile_found={matrix[2][2]}/{sum(matrix[2])} "
               f"false_alarms={matrix[0][2] + matrix[1][2]}")
     if state.get("methods"):

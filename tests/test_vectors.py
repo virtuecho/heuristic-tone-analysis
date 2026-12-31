@@ -13,6 +13,34 @@ from benchmarks.iac import Response
 
 @unittest.skipUnless(find_spec("sklearn"), "Install optional research packages")
 class VectorTests(unittest.TestCase):
+    def test_joint_scores_match_label_counts_at_both_boundaries(self):
+        import numpy as np
+        from research.joint import paired_f1
+        direction = np.array([-82, -80, -1, 0, 80, 82, 100])
+        truth = np.array([2, 1, 0, 1, 0, 0, 2])
+        widths = np.array([[80]*7, [82]*7, [90, 90, 1, 0, 90, 90, 100]])
+        for w, score in zip(widths, paired_f1(direction, widths, truth)):
+            actual = [LABELS[i] for i in truth]
+            labels = [LABELS[1] if abs(d) <= v else LABELS[2] if d < 0 else LABELS[0]
+                      for d, v in zip(direction, w)]
+            self.assertAlmostEqual(score, threeway.summary(threeway.confusion(actual, labels))["macro_f1"])
+
+    def test_fractional_fit_uses_ratings_without_relabeling_evaluation(self):
+        import numpy as np
+        from discovery.frontier import style
+        from research.vectors import rating_targets
+        rows = [Response("fit", str(i), "example", r, False)
+                for i, r in enumerate([-1.25, -1, -.75, 0, .75, 1, 1.25])]
+        y = rating_targets(rows)
+        np.testing.assert_array_equal(y.sum(axis=1), np.ones(len(rows)))
+        np.testing.assert_array_equal(y[:, 0]-y[:, 2], [-1, -.5, 0, 0, 0, .5, 1])
+        self.assertEqual([r.label() for r in rows], [LABELS[i] for i in (2, 2, 1, 1, 1, 0, 0)])
+        states = np.array([0, 0, 1, 1, 0, 1, 1])
+        # Doubling each row realizes the exact same fractional counts.
+        hard = np.repeat([0, 1, 2]*len(y), (y*2).astype(int).ravel())
+        np.testing.assert_allclose(style.effects(states, 2, y, 10),
+                                   style.effects(states.repeat(2), 2, hard, 20))
+
     def test_moving_neutral_boundary_and_scalar_special_case(self):
         import numpy as np
         from discovery.frontier import axes

@@ -26,7 +26,7 @@ def balanced(y):
     return len(y) / (3 * totals[y])
 
 
-def fit_ridge(x, y, presence, alpha=32, *, offset=None, factors=None):
+def fit_ridge(x, y, presence, alpha=32, *, offset=None, factors=None, response=None):
     sample_weight = balanced(y)
     if factors is not None:
         sample_weight = sample_weight * factors / factors.mean()
@@ -35,7 +35,7 @@ def fit_ridge(x, y, presence, alpha=32, *, offset=None, factors=None):
         counts = np.asarray(x.sum(axis=1)).ravel()
         sample_weight *= np.minimum(1.0, 100 / np.maximum(counts, 1))
     estimator = Ridge(alpha=alpha, solver="lsqr", tol=1e-5, max_iter=200)
-    target = 1 - y
+    target = 1 - y if response is None else response
     if offset is not None:
         target = target - offset
     estimator.fit(x, target, sample_weight=sample_weight)
@@ -44,13 +44,13 @@ def fit_ridge(x, y, presence, alpha=32, *, offset=None, factors=None):
 
 
 def indexed_tables(x, y, presence, alpha, sizes=(16, 32, 56, 80, 96, 112, 136, 152), *,
-                   offset=None, factors=None):
+                   offset=None, factors=None, response=None):
     """Screen, fit and rank active IDs using only the fitting rows."""
     frequency = np.bincount(x.indices, minlength=x.shape[1])
     keep = np.flatnonzero((frequency >= (len(y) + 999) // 1000) & (frequency < len(y)))
     if not len(keep):
         return
-    weights = fit_ridge(x[:, keep], y, presence, alpha, offset=offset, factors=factors)
+    weights = fit_ridge(x[:, keep], y, presence, alpha, offset=offset, factors=factors, response=response)
     order = np.argsort(-np.abs(weights), kind="stable")
     for size in sizes:
         top = order[:size]

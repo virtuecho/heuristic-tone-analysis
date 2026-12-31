@@ -84,6 +84,26 @@ The [paired replay](results/releases.json) keeps the discussion groups fixed. Ro
 
 The new grid scored 0.4406 macro-F1 against 0.4412 for the old grid. The paired 95% interval for the difference of −0.00061 was [−0.00649, +0.00496]. Short-reply macro-F1 fell from 0.3787 to 0.3715. One fold selected the direction-only fallback on the new grid. Four retained both stages. Both published files support the scores interface.
 
+## Do joint selection or intermediate ratings help?
+
+[Joint selection](results/joint.json) tries one or two distinct style tests per coordinate with no shared tests. Both adjustments must vary, all half-widths must be nonnegative, and the file must fit with the scores interface and any necessary blank-input guard. Sequential selection can fall back to a single adjustment with a label-only interface. Both procedures start with the same weights and cuts.
+
+[Intermediate ratings](results/ratings.json) change only the fitting targets. Of 4,837 local fitting replies, 1,044 have a mean rating within 0.25 of either cutoff, excluding the endpoints. Assign friendly mass `clip((r-0.75)/0.5, 0, 1)`, hostile mass by the same rule for −r and the rest to neutral. These weights approximate uncertainty near a cutoff without estimating individual votes. Ridge fits use friendly minus hostile mass. Style tables use weighted counts. Class balancing and evaluation labels stay fixed.
+
+The five folds use round 685,742 settings and pool 6,157 out-of-fold predictions, including 797 short replies. The rows show the original procedure, joint selection, fractional targets for ridge alone, fractional counts for style alone and both changes together.
+
+| Method | Macro-F1 | Accuracy | Short macro-F1 | Hostile found / 745 | False alarms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| r685742-1024 | 0.44063 | 50.59% | 0.37148 | 213 | 595 |
+| joint685742-1024 | 0.43995 | 50.84% | 0.36582 | 211 | 603 |
+| ridge-1024 | 0.43985 | 49.59% | 0.36643 | 250 | 703 |
+| style-1024 | 0.43763 | 50.28% | 0.37092 | 217 | 610 |
+| bothsoft-1024 | 0.44086 | 49.75% | 0.35895 | 256 | 720 |
+
+Joint selection changed macro-F1 by −0.00068 [−0.00966, +0.00860]. Repeating it with round 677,954 settings gave a difference of −0.00033. Using fractional targets in both fits changed macro-F1 by +0.00024 [−0.01129, +0.01215], with 43 more hostile replies detected and 125 extra false alarms. Both experiments remain outside default training.
+
+## Reproduction
+
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
 
 ```sh
@@ -92,6 +112,8 @@ Each command below prints an aggregate report to standard output and leaves trai
 .tone/env/bin/python -m research.vectors --separate
 .tone/env/bin/python -m research.vectors --scores
 .tone/env/bin/python -m research.vectors --releases
+.tone/env/bin/python -m research.vectors --joint
+.tone/env/bin/python -m research.vectors --ratings
 ```
 
 ```powershell
@@ -100,16 +122,6 @@ Each command below prints an aggregate report to standard output and leaves trai
 .\.tone\env\Scripts\python.exe -m research.vectors --separate
 .\.tone\env\Scripts\python.exe -m research.vectors --scores
 .\.tone\env\Scripts\python.exe -m research.vectors --releases
+.\.tone\env\Scripts\python.exe -m research.vectors --joint
+.\.tone\env\Scripts\python.exe -m research.vectors --ratings
 ```
-
-## Planned check of joint selection
-
-The direction-first procedure can discard a direction before trying any width. One fold above reverted to a single adjustment. To test this, keep both published grids fixed. For each grid, compare its existing two-stage search with all disjoint pairs of one or two style tests per coordinate. Keep only nonconstant direction corrections and nonconstant, nonnegative half-widths. Count the scores interface and the empty-input guard if needed. Preserve the original weight fit, thresholds before adjustment, discussion splits, ranking and 1,024-byte cap.
-
-The primary comparison is the paired change in pooled macro-F1 for the round 685,742 grid. Repeat with round 677,954 as a sensitivity check. Report short replies, hostile detections and false alarms separately. These are exploratory comparisons on reused discussions. Evaluate the two grids as defined, without choosing a scale or model on the outer folds.
-
-## Follow-up plan for intermediate ratings
-
-Of 4,837 local fitting ratings, 1,044 lie within 0.25 of either cutoff, excluding the endpoints. Keep evaluation labels and class-balancing weights fixed. For fitting only, assign friendly mass `clip((r-0.75)/0.5, 0, 1)`, hostile mass by the same rule for −r and the remainder to neutral. This averages the hard decision over a uniform cutoff between 0.75 and 1.25. These are constructed targets, not individual reader votes.
-
-Compare four fits on the same five folds with the round 685,742 grid. Use the original hard targets, use the fractional friendly minus hostile target for both ridge tables, use fractional counts only in the style fit, or use both changes together. The primary comparison is both changes against the hard fit. Selection still uses the same inner macro-F1 and the same full file budget. Do not use the original test partition or independent reader labels.

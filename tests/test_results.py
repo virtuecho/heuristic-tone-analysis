@@ -16,22 +16,27 @@ TEST = json.loads((RESULTS / "held-out.json").read_bytes())
 class ResultTests(unittest.TestCase):
     def test_vector_studies_share_refits_and_count_complete_programs(self):
         reference = None
-        for study in ("vectors", "style", "channels", "separate", "scores", "releases"):
+        for study in ("vectors", "style", "channels", "separate", "scores", "releases", "joint", "ratings"):
             report = json.loads((RESULTS / (study + ".json")).read_bytes())
             self.assertEqual(len(report["folds"]), 5)
-            refits = [fold["release-refit"]["sha256"] for fold in report["folds"]]
-            reference = reference or refits
-            self.assertEqual(refits, reference)
+            if study != "ratings":
+                refits = [fold["release-refit"]["sha256"] for fold in report["folds"]]
+                reference = reference or refits
+                self.assertEqual(refits, reference)
             if study == "releases":
                 old = json.loads((RESULTS / "scores.json").read_bytes())
                 self.assertEqual([f["r677954-1024"] for f in report["folds"]],
                                  [f["separate-1024"] for f in old["folds"]])
+            if study in ("joint", "ratings"):
+                replay = json.loads((RESULTS / "releases.json").read_bytes())
+                for a, b in zip(replay["folds"], report["folds"]):
+                    self.assertEqual(a["r685742-1024"], b["r685742-1024"])
             for fold in report["folds"]:
-                if study == "scores":
-                    spec = fold["separate-1024"]["style"]
-                    self.assertIs(spec["scores_api"], True)
-                    self.assertTrue(set(spec["features"]).isdisjoint(spec["evidence"]["features"]))
                 for name, r in fold.items():
+                    if (study == "scores" and name == "separate-1024") or name.startswith("joint"):
+                        spec = r["style"]
+                        self.assertIs(spec["scores_api"], True)
+                        self.assertTrue(set(spec["features"]).isdisjoint(spec["evidence"]["features"]))
                     if not name.startswith("float-"):
                         self.assertLessEqual(r["bytes"], 4096 if name.endswith("-4096") else 1024)
             for group, n in (("all", 6157), ("short", 797)):

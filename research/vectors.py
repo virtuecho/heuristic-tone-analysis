@@ -14,7 +14,7 @@ from benchmarks import iac, threeway
 from benchmarks.evaluate import LABELS
 from discovery import train
 from discovery.frontier import axes, engine, features, linear, pareto, style, vector_codec
-from research import estimates
+from research import estimates, joint
 from research.frontier import partition
 
 CAPS = (1024, 4096)
@@ -24,8 +24,11 @@ MODES = vector_codec.MODES
 BASELINE = "release-refit"
 # Freeze the original comparison when the live training proposal changes.
 GRID_677954 = dict(smooth=18, scales=(61, 70, 107, 16, 109, 84))
+GRID_685742 = dict(smooth=17, scales=(123, 28, 69, 86, 116, 80))
 PREVIOUS = "r677954-1024"
 CURRENT = "r685742-1024"
+JOINT = {PREVIOUS: "joint677954-1024", CURRENT: "joint685742-1024"}
+SMOOTHED = ("ridge-1024", "style-1024", "bothsoft-1024")
 
 
 def configurations():
@@ -115,14 +118,36 @@ def evaluate(selected, search, score):
     return outputs, records
 
 
+def rating_targets(fit):
+    """Fractional class membership for fitting only. Keep the original evaluation bands."""
+    r = np.array([row.rating for row in fit])
+    friendly = np.clip((r-.75)*2, 0, 1)
+    hostile = np.clip((-r-.75)*2, 0, 1)
+    return np.column_stack((friendly, 1-friendly-hostile, hostile))
+
+
 def select_style(fit, search, study="style"):
     base = engine.refit_tables(fit, search)
-    if study == "releases":
+    if study == "ratings":
+        y = rating_targets(fit)
+        soft = engine.refit_tables(fit, search, response=y[:, 0] - y[:, 2])
+        winners = {}
+        fits = ((CURRENT, base, None), (SMOOTHED[0], soft, None),
+                (SMOOTHED[1], base, y), (SMOOTHED[2], soft, y))
+        for name, tables, labels in fits:
+            front = engine.style_search(fit, search, tables, modes=("separate",), scores_api=True,
+                                        fit_targets=labels, **GRID_685742)["separate"]
+            winners[name] = front.at(front.limit)
+        return winners, {}
+    if study in ("releases", "joint"):
         winners = {BASELINE: base}
-        for name, grid in ((PREVIOUS, GRID_677954), (CURRENT, engine.RELEASE_GRID)):
+        for name, grid in ((PREVIOUS, GRID_677954), (CURRENT, GRID_685742)):
             front = engine.style_search(fit, search, base, modes=("separate",), scores_api=True,
                                         **grid)["separate"]
             winners[name] = front.at(front.limit)
+            if study == "joint":
+                front = joint.search(base, fit, search, **grid)
+                winners[JOINT[name]] = front.at(front.limit)
         return winners, {}
     if study in ("separate", "scores"):
         # Replay the proposal grid at round 677954. Each fold must relearn
@@ -154,16 +179,21 @@ def summarize(rows, outputs):
     for name, predictions in outputs.items():
         result = threeway.summary(threeway.confusion(truth, predictions))
         models[name] = dict(matrix=result["matrix"], macro_f1=result["macro_f1"], accuracy=result["accuracy"])
-    pairs = [("pair-1024", "line-1024"), ("pair-1024", "grid-1024"), ("multi-1024", "pair-1024"),
-             ("pair-1024", BASELINE), ("multi-1024", BASELINE), ("float-pair", "float-line")]
-    pairs.extend((f"{m}-4096", f"{m}-1024") for m in MODES)
     if "both-1024" in outputs:
         pairs = [(f"{name}-1024", BASELINE) for name in style.MODES]
         pairs.extend([("both-1024", "direction-1024"), ("both-1024", "evidence-1024")])
         if "separate-1024" in outputs:
             pairs.extend(("separate-1024", name) for name in outputs if name != "separate-1024")
-    if CURRENT in outputs:
+    elif PREVIOUS in outputs:
         pairs = [(CURRENT, PREVIOUS), (CURRENT, BASELINE), (PREVIOUS, BASELINE)]
+        if JOINT[CURRENT] in outputs:
+            pairs.extend((candidate, sequential) for sequential, candidate in JOINT.items())
+    elif CURRENT in outputs:
+        pairs = [(name, CURRENT) for name in SMOOTHED]
+    else:
+        pairs = [("pair-1024", "line-1024"), ("pair-1024", "grid-1024"), ("multi-1024", "pair-1024"),
+                 ("pair-1024", BASELINE), ("multi-1024", BASELINE), ("float-pair", "float-line")]
+        pairs.extend((f"{m}-4096", f"{m}-1024") for m in MODES)
     diffs = {}
     for a, b in pairs:
         diffs[f"{a} - {b}"] = dict(delta=models[a]["macro_f1"] - models[b]["macro_f1"],
@@ -205,5 +235,9 @@ if __name__ == "__main__":
                        help="Charge two-stage candidates for the optional scores interface before selection.")
     study.add_argument("--releases", dest="adjust", action="store_const", const="releases",
                        help="Refit the last two released search grids on the same discussions.")
+    study.add_argument("--joint", dest="adjust", action="store_const", const="joint",
+                       help="Compare simultaneous and sequential calibration for both release grids.")
+    study.add_argument("--ratings", dest="adjust", action="store_const", const="ratings",
+                       help="Compare hard and fractional fitting targets at fixed evaluation thresholds.")
     args = parser.parse_args()
     print(json.dumps(run(args.data, args.workers, args.adjust), indent=2, sort_keys=True, allow_nan=False))
