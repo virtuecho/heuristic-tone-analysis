@@ -39,7 +39,7 @@ def scaled_rows(x, sample_weight, factors):
     return x.multiply(factors[:, None]).tocsr()
 
 
-def fit_ridge(x, y, presence, alpha=32, *, offset=None, factors=None, response=None, row_scale=None):
+def row_weights(x, y, presence, factors=None):
     sample_weight = balanced(y)
     if factors is not None:
         sample_weight = sample_weight * factors / factors.mean()
@@ -47,6 +47,45 @@ def fit_ridge(x, y, presence, alpha=32, *, offset=None, factors=None, response=N
         # A few very long messages otherwise dominate the squared residuals.
         counts = np.asarray(x.sum(axis=1)).ravel()
         sample_weight *= np.minimum(1.0, 100 / np.maximum(counts, 1))
+    return sample_weight
+
+
+def refine_rounding(x, coefficients, sample_weight, penalty):
+    """Greedy bounded integer updates under the centered score error on fitting data."""
+    if not 0 < x.shape[1] <= 512 or penalty < 0:
+        raise ValueError("Rounding requires a small dense table and nonnegative penalty")
+    q = quantize(coefficients, 4, 1.).astype(np.int64)
+    original = q.copy()
+    target = coefficients * 7 / max(float(np.abs(coefficients).max()), 1e-12)
+    sums = x.T @ sample_weight
+    gram = (x.T @ x.multiply(sample_weight[:, None])).toarray()
+    gram -= np.outer(sums, sums) / sample_weight.sum()
+    gram.flat[::len(q)+1] += penalty
+    diagonal = gram.diagonal()
+
+    def error():
+        r = q - target
+        return float(r @ gram @ r)
+
+    before = error()
+    gradient = gram @ (q - target)
+    updates = 0
+    for _ in range(len(q)):
+        change = np.divide(-gradient, diagonal, out=np.zeros_like(gradient), where=diagonal > 1e-10)
+        step = np.rint(change).clip(-7-q, 7-q).astype(np.int64)
+        gain = -step * (2 * gradient + diagonal * step)
+        i = int(np.argmax(gain))
+        if gain[i] <= 1e-10:
+            break
+        q[i] += step[i]
+        gradient += gram[:, i] * step[i]
+        updates += 1
+    stats = dict(changed=int(np.count_nonzero(q != original)), steps=updates, before=before, after=error())
+    return q.astype(np.int8), stats
+
+
+def fit_ridge(x, y, presence, alpha=32, *, offset=None, factors=None, response=None, row_scale=None):
+    sample_weight = row_weights(x, y, presence, factors)
     if row_scale is not None:
         x = scaled_rows(x, sample_weight, row_scale)
     estimator = Ridge(alpha=alpha, solver="lsqr", tol=1e-5, max_iter=200)

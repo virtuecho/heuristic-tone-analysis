@@ -198,6 +198,35 @@ class VectorTests(unittest.TestCase):
                 self.assertEqual(engine.release(entry.source), engine.rebuild(recipe))
                 self.assertLessEqual(entry.size + engine.RELEASE_COST, engine.BUDGET)
 
+    def test_quadratic_rounding_tracks_centered_error_and_integer_bound(self):
+        import numpy as np
+        from scipy.sparse import csr_matrix
+        from discovery.frontier.encoding import quantize
+        from discovery.frontier.linear import refine_rounding
+
+        x = np.array([[0, 0, 1], [1, 1, 1], [2, 2, 1], [3, 3, 1]], dtype=float)
+        weights = np.array([.49, .49, 7.])
+        mass = np.array([2., 3., 3., 1.])
+        initial = quantize(weights, 4, 1.)
+
+        def loss(q):
+            delta = q - weights
+            scores = x @ delta
+            centered = scores - np.average(scores, weights=mass)
+            return mass @ (centered**2) + delta @ delta
+
+        q, stats = refine_rounding(csr_matrix(x), weights, mass, 1.)
+        self.assertEqual(q.dtype, np.int8)
+        self.assertTrue(np.all(np.abs(q) <= 7))
+        self.assertAlmostEqual(stats["before"], loss(initial))
+        self.assertAlmostEqual(stats["after"], loss(q))
+        self.assertLess(loss(q), loss(initial))
+        for i in range(3):
+            for value in range(-7, 8):
+                other = q.copy()
+                other[i] = value
+                self.assertLessEqual(loss(q), loss(other) + 1e-10)
+
     def test_row_normalization_preserves_ridge_scale_and_raw_counts(self):
         import numpy as np
         from scipy.sparse import csr_matrix

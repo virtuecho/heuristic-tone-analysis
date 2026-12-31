@@ -241,6 +241,13 @@
 
 按汇总宏 F1 与严格计入接口成本的就近取整方案比较。另设一个仅在取整时令 α 为零的对照。词表、分数接口、完整字节上限、分步校准和长度网格保持一致。若没有可装入预算的双分数程序，沿用严格对照模型。分别报告拟合时的二次误差降幅与其他讨论中的预测表现。
 
+| 模型 | 宏 F1 | 准确率 | 短句宏 F1 | 敌意命中 | 敌意误报 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ridgeround-1024 | 0.43891 | 49.86% | 0.36823 | 242 | 683 |
+| scoreround-1024 | 0.44039 | 50.19% | 0.36581 | 220 | 601 |
+
+[保留岭惩罚的取整方法](results/rounding.json)每折改动 5 至 9 个权重，五折二次误差之和下降 25.0%。相较严格计入接口的就近取整，宏 F1 变化为 −0.00556 [−0.01446, +0.00353]。去掉惩罚后，分数重建误差下降 65.3%，宏 F1 变化为 −0.00408。两组均未触发回退。分数重建更精确，但没有提高其他讨论上的分类表现。正式流程仍用就近取整。
+
 ## 复现实验
 
 以下命令将汇总结果输出到终端，不改动训练检查点。可加 `--workers 1` 降低内存需求。
@@ -262,6 +269,7 @@
 .tone/env/bin/python -m research.vectors --scaling
 .tone/env/bin/python -m research.vectors --states
 .tone/env/bin/python -m research.vectors --subgroup
+.tone/env/bin/python -m research.vectors --rounding
 ```
 
 ```powershell
@@ -281,4 +289,5 @@
 .\.tone\env\Scripts\python.exe -m research.vectors --scaling
 .\.tone\env\Scripts\python.exe -m research.vectors --states
 .\.tone\env\Scripts\python.exe -m research.vectors --subgroup
+.\.tone\env\Scripts\python.exe -m research.vectors --rounding
 ```

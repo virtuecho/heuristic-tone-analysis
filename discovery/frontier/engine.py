@@ -15,7 +15,7 @@ from benchmarks.threeway import confusion, summary
 from discovery.frontier import axes, formulas, style, vector_codec
 from discovery.frontier.encoding import complete, portable_recipe, quantize, restore_prefix, shortest
 from discovery.frontier.features import Corpus, ID_SPACE, INDEXED, KINDS, Map, TAGGED_PAIRS, WORD_COUNTS
-from discovery.frontier.linear import BITS, CLIPPING, fit_ridge, indexed_tables, targets
+from discovery.frontier.linear import BITS, CLIPPING, fit_ridge, indexed_tables, refine_rounding, row_weights, targets
 from discovery.frontier.pareto import CAPS, EMPTY_GUARD, Frontier, Program, calibrated
 
 BUDGET = max(CAPS)
@@ -382,12 +382,19 @@ def verify_winner(candidate, validation):
 
 
 def refit_tables(fit, search, width=ANCHOR_WIDTH, alpha=ANCHOR_ALPHA, strength=42.56561, size=24, scale=4,
-                 *, response=None, frequency_power=0., factors=None, byte_scale=None, word_scale=None):
+                 *, response=None, frequency_power=0., factors=None, byte_scale=None, word_scale=None, rounding=None):
     """Refit the two tables and the cuts. Defaults reproduce round 345618."""
     texts = tuple(r.text for r in fit + search)
     y, n = targets(fit), len(fit)
     x = _corpus(texts, "trigram").counts(width)
-    w = quantize(fit_ridge(x[:n], y, False, alpha, response=response, factors=factors, row_scale=byte_scale), 4, 1.)
+    coef = fit_ridge(x[:n], y, False, alpha, response=response, factors=factors, row_scale=byte_scale)
+    if rounding is None:
+        w = quantize(coef, 4, 1.)
+    else:
+        if byte_scale is not None or rounding not in ("ridge", "score"):
+            raise ValueError("Expected raw counts and a known rounding objective")
+        penalty = alpha if rounding == "ridge" else 0.
+        w, stats = refine_rounding(x[:n], coef, row_weights(x[:n], y, False, factors), penalty)
     z = _corpus(texts, "word-trim").counts(ID_SPACE)
     words = next(indexed_tables(z[:n], y, False, strength, sizes=(size,), response=response,
                                 frequency_power=frequency_power, factors=factors, row_scale=word_scale), None)
@@ -398,7 +405,11 @@ def refit_tables(fit, search, width=ANCHOR_WIDTH, alpha=ANCHOR_ALPHA, strength=4
     lengths = np.array([len(r.text.split()) for r in search])
     programs = additive_programs(Map("trigram", width, False), w.tolist(), 4, alpha,
                                  signal.astype(np.int64), targets(search), lengths, extra)
-    return min((p for p in programs if p.params["tree"] != "score"), key=rank, default=None)
+    base = min((p for p in programs if p.params["tree"] != "score"), key=rank, default=None)
+    if rounding and base:
+        details = dict(objective=rounding, **stats)
+        return Program(base.source, base.score, dict(base.params, rounding=details))
+    return base
 
 
 @lru_cache(maxsize=1)

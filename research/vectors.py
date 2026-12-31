@@ -108,6 +108,8 @@ def evaluate(selected, search, score):
                              cuts=params.get("cuts", [params.get("lo"), params.get("hi")]))
         if params.get("scores_api"):
             records[name].update(scores_api=True, joint_rank=params.get("joint_rank", False))
+        if "rounding" in params:
+            records[name]["rounding"] = params["rounding"]
         if "short_weight" in params:
             records[name]["short_weight"] = params["short_weight"]
         if "state" in params:
@@ -169,12 +171,29 @@ def select_teachers(fit, search, directory):
             "uncertainty-1024": refit(factors=teachers.uncertainty(fit, directory))}, {}
 
 
+def strict_refit(fit, search, base):
+    if base is None:
+        return None
+    front = engine.style_search(fit, search, base, modes=("separate",), require_scores=True,
+                                **GRID_685742)["separate"]
+    selected = front.at(front.limit)
+    return with_floor(selected, search) if selected else None
+
+
+def select_rounding(fit, search):
+    base = engine.refit_tables(fit, search)
+    control = strict_refit(fit, search, base)
+    models = {FLOOR: with_floor(sequential(fit, search, base), search), "strictfit-1024": control}
+    for objective in ("ridge", "score"):
+        adjusted = engine.refit_tables(fit, search, rounding=objective)
+        models[objective + "round-1024"] = strict_refit(fit, search, adjusted) or control
+    return models, {}
+
+
 def select_scaling(fit, search):
     def refit(byte=None, word=None):
         base = engine.refit_tables(fit, search, byte_scale=byte, word_scale=word)
-        front = engine.style_search(fit, search, base, modes=("separate",), require_scores=True,
-                                    **GRID_685742)["separate"]
-        return with_floor(front.at(front.limit), search)
+        return strict_refit(fit, search, base)
 
     rate = 1 / np.maximum(5, [1 + len(r.text.split()) for r in fit])
     root = np.sqrt(rate)
@@ -327,6 +346,8 @@ def fold_job(task):
             selected = select_teachers(fit, search, directory)
         elif adjust in ("states", "subgroup"):
             selected = select_states(fit, search, adjust == "subgroup")
+        elif adjust == "rounding":
+            selected = select_rounding(fit, search)
         elif adjust == "scaling":
             selected = select_scaling(fit, search)
         elif adjust == "short":
@@ -378,7 +399,7 @@ def summarize(rows, outputs):
         if "bigram-1024" in outputs:
             pairs.append(("bigram-1024", "unigram-1024"))
         if "strictfit-1024" in outputs:
-            pairs.extend((name, "strictfit-1024") for name in outputs if name.startswith("norm"))
+            pairs.extend((name, "strictfit-1024") for name in outputs if name.startswith("norm") or name.endswith("round-1024"))
         if "marksquarter-1024" in outputs:
             pairs.extend((base + suffix + "-1024", base + "-1024")
                          for base in ("marks", "tagged") for suffix in ("quarter", "equal"))
@@ -458,5 +479,7 @@ if __name__ == "__main__":
                        help="Share the word and phrase codebook with a writing-style observation.")
     study.add_argument("--subgroup", dest="adjust", action="store_const", const="subgroup",
                        help="Give short replies a separate vote in choosing the two cuts.")
+    study.add_argument("--rounding", dest="adjust", action="store_const", const="rounding",
+                       help="Compare nearest and quadratic integer rounding under the same source budget.")
     args = parser.parse_args()
     print(json.dumps(run(args.data, args.workers, args.adjust), indent=2, sort_keys=True, allow_nan=False))

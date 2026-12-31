@@ -241,6 +241,13 @@ The [25% short vote](results/subgroup.json) changed short macro F1 by +0.00613 [
 
 Compare to strict nearest rounding on pooled macro F1. A second arm sets α to zero for rounding only. Keep the word table, score API, complete byte cap, two-stage calibration and length grid. Fall back to the strict control if no scored program fits. Measure the quadratic loss reduction on fitting rows separately from prediction changes on other discussions.
 
+| Model | Macro F1 | Accuracy | Short F1 | Hostile TP | Hostile FP |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ridgeround-1024 | 0.43891 | 49.86% | 0.36823 | 242 | 683 |
+| scoreround-1024 | 0.44039 | 50.19% | 0.36581 | 220 | 601 |
+
+The [ridge-aware rule](results/rounding.json) changed 5–9 entries per fold. Its summed quadratic error fell by 25.0%, while macro F1 changed by −0.00556 [−0.01446, +0.00353] against strict nearest rounding. With no penalty, score reconstruction error fell by 65.3% and macro F1 changed by −0.00408. Neither needed a fallback. Better reconstruction of a fitted score did not carry over to classification on other discussions. Keep nearest rounding.
+
 ## Reproduction
 
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
@@ -262,6 +269,7 @@ Each command below prints an aggregate report to standard output and leaves trai
 .tone/env/bin/python -m research.vectors --scaling
 .tone/env/bin/python -m research.vectors --states
 .tone/env/bin/python -m research.vectors --subgroup
+.tone/env/bin/python -m research.vectors --rounding
 ```
 
 ```powershell
@@ -281,4 +289,5 @@ Each command below prints an aggregate report to standard output and leaves trai
 .\.tone\env\Scripts\python.exe -m research.vectors --scaling
 .\.tone\env\Scripts\python.exe -m research.vectors --states
 .\.tone\env\Scripts\python.exe -m research.vectors --subgroup
+.\.tone\env\Scripts\python.exe -m research.vectors --rounding
 ```
