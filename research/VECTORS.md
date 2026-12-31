@@ -116,6 +116,10 @@ The [five-fold replay](results/coverage.json) counts document frequency only in 
 
 The primary contrast of exponent 0.5 against the original ranking changed macro-F1 by −0.00480 [−0.01687, +0.00696]. Among short replies it detected one more hostile reply at the cost of 24 extra false alarms. The 0.25 sensitivity check also showed no clear improvement. Default training keeps the original ranking.
 
+## Planned test of a word-dependent band
+
+Freeze the first-stage direction and its original half-width W0 from each round 685,742 refit. Replace the style-based second stage with `max(0, W0 + gain * x // (1 + words))`, where x is the signed word sum or its absolute value. Try zero and both signs of powers of two from 1 through 64. Select on inner macro-F1 with the scores interface and full 1,024-byte cap. The primary contrast is against the existing sequential procedure. Report the fixed W0 control and short replies too. Use the same discussion folds without consulting the local validation split.
+
 ## Reproduction
 
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
