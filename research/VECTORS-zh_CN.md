@@ -214,6 +214,14 @@
 
 给区分词与词对的模型增加一项分类观察。把每种状态作为一列，与词汇计数共同拟合，随后共用 16 组数值量化。每个可能的状态保留一个编码，包括未观察到的状态。词汇仍按原方法筛选 40、64 或 80 项，多出的代码和数据都计入 1,024 字节。各组均与原带标记模型比较。主实验使用正式版中感叹号、数字和首字母大写的八种组合。两个对照分别用问号和感叹号、问号和不超过十个词这两组条件。特征参考了同一批讨论的既往实验，因此本次比较只评价表示方法。
 
+| 模型 | 宏 F1 | 准确率 | 短句宏 F1 | 敌意命中 | 敌意误报 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| surface-1024 | 0.45107 | 50.38% | 0.37495 | 249 | 665 |
+| marks-1024 | 0.45835 | 51.88% | 0.34683 | 215 | 518 |
+| brief-1024 | 0.45715 | 52.40% | 0.31019 | 197 | 460 |
+
+预先指定的八状态方案相较原带标记模型，宏 F1 变化为 −0.00053 [−0.00986, +0.00812]。[问号与感叹号组合](results/states.json)的整体宏 F1 最高，但 90 条敌意短回复只检出 3 条。相较设有分母下限的流程，短句宏 F1 变化为 −0.05020 [−0.09294, −0.00662]。各长度组的效果有明显差别。
+
 ## 复现实验
 
 以下命令将汇总结果输出到终端，不改动训练检查点。可加 `--workers 1` 降低内存需求。
@@ -233,6 +241,7 @@
 .tone/env/bin/python -m research.vectors --order
 .tone/env/bin/python -m research.vectors --short
 .tone/env/bin/python -m research.vectors --scaling
+.tone/env/bin/python -m research.vectors --states
 ```
 
 ```powershell
@@ -250,4 +259,5 @@
 .\.tone\env\Scripts\python.exe -m research.vectors --order
 .\.tone\env\Scripts\python.exe -m research.vectors --short
 .\.tone\env\Scripts\python.exe -m research.vectors --scaling
+.\.tone\env\Scripts\python.exe -m research.vectors --states
 ```

@@ -108,6 +108,8 @@ def evaluate(selected, search, score):
                              cuts=params.get("cuts", [params.get("lo"), params.get("hi")]))
         if params.get("scores_api"):
             records[name].update(scores_api=True, joint_rank=params.get("joint_rank", False))
+        if "state" in params:
+            records[name].update(state=params["state"], state_codes=params["state_codes"])
         if "short_cuts" in params:
             records[name]["short_cuts"] = params["short_cuts"]
         if "style" in params:
@@ -218,6 +220,17 @@ def pair_usage(fit, search, winners, records):
                                        both=int(sum(pair & word)))
 
 
+def select_states(fit, search):
+    winners, _ = select_order(fit, search, {"tagged": "tagged-pair"}, (False,))
+    corpus = engine._corpus(tuple(r.text for r in fit + search), "tagged-pair")
+    for state in features.STATES:
+        grid = axes.search(corpus, fit, search, kind="tagged-pair", width=2*features.ID_SPACE,
+                           alpha=256., modes=("pair",), sizes=(40, 64, 80), gains=(.5,), lengths=LENGTHS,
+                           limit=engine.BUDGET-engine.RELEASE_COST, scores_api=True, state=state)["pair"]
+        winners[state + "-1024"] = grid.at(grid.limit)
+    return winners, {}
+
+
 def select_short(fit, search):
     """Freeze the selected tagged table, then shrink each short-reply bias."""
     winners, _ = select_order(fit, search, {"tagged": "tagged-pair"}, (False,))
@@ -304,6 +317,8 @@ def fold_job(task):
     with threadpool_limits(limits=1):
         if adjust == "teachers":
             selected = select_teachers(fit, search, directory)
+        elif adjust == "states":
+            selected = select_states(fit, search)
         elif adjust == "scaling":
             selected = select_scaling(fit, search)
         elif adjust == "short":
@@ -356,7 +371,7 @@ def summarize(rows, outputs):
             pairs.append(("bigram-1024", "unigram-1024"))
         if "strictfit-1024" in outputs:
             pairs.extend((name, "strictfit-1024") for name in outputs if name.startswith("norm"))
-        if "halfboth-1024" in outputs:
+        if "halfboth-1024" in outputs or "surface-1024" in outputs:
             pairs.extend((name, "tagged-1024") for name in outputs if name not in (FLOOR, "tagged-1024"))
         if "ordered-1024" in outputs:
             for suffix in ("-1024", "both-1024"):
@@ -428,5 +443,7 @@ if __name__ == "__main__":
                        help="Adjust the two biases for short replies on a fixed tagged table.")
     study.add_argument("--scaling", dest="adjust", action="store_const", const="scaling",
                        help="Compare length normalization during fitting at fixed weighted feature energy.")
+    study.add_argument("--states", dest="adjust", action="store_const", const="states",
+                       help="Share the word and phrase codebook with a writing-style observation.")
     args = parser.parse_args()
     print(json.dumps(run(args.data, args.workers, args.adjust), indent=2, sort_keys=True, allow_nan=False))

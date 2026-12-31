@@ -214,6 +214,14 @@ In the first run, some first-stage winners lacked space for scores. We reran eve
 
 Add one categorical observation per message to the tagged word and pair model. Fit its one-hot columns jointly with the lexical counts and quantize them with the same 16 pairs of numbers. Reserve one code per possible state, even for an unseen state. Keep the existing lexical ranking grid (40, 64, 80) and count the extra Python and data inside 1,024 bytes. Compare all against the same tagged model. The main comparison uses the eight combinations of exclamation mark, digit and initial uppercase from the released model. Controls use question and exclamation marks, or question mark and at most ten words. The features were chosen after previous experiments on these discussions. We test a representation change, without claiming an independent test of the features.
 
+| Model | Macro F1 | Accuracy | Short F1 | Hostile TP | Hostile FP |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| surface-1024 | 0.45107 | 50.38% | 0.37495 | 249 | 665 |
+| marks-1024 | 0.45835 | 51.88% | 0.34683 | 215 | 518 |
+| brief-1024 | 0.45715 | 52.40% | 0.31019 | 197 | 460 |
+
+The planned eight-state comparison changed macro F1 by −0.00053 [−0.00986, +0.00812] against the tagged control. The [marks variant](results/states.json) produced the highest pooled macro F1, but only detected 3 of 90 hostile short replies. It lost 0.05020 short macro F1 [−0.09294, −0.00662] against the floor procedure. Overall gains do not establish better performance across lengths.
+
 ## Reproduction
 
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
@@ -233,6 +241,7 @@ Each command below prints an aggregate report to standard output and leaves trai
 .tone/env/bin/python -m research.vectors --order
 .tone/env/bin/python -m research.vectors --short
 .tone/env/bin/python -m research.vectors --scaling
+.tone/env/bin/python -m research.vectors --states
 ```
 
 ```powershell
@@ -250,4 +259,5 @@ Each command below prints an aggregate report to standard output and leaves trai
 .\.tone\env\Scripts\python.exe -m research.vectors --order
 .\.tone\env\Scripts\python.exe -m research.vectors --short
 .\.tone\env\Scripts\python.exe -m research.vectors --scaling
+.\.tone\env\Scripts\python.exe -m research.vectors --states
 ```

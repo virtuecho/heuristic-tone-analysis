@@ -2,12 +2,14 @@
 from base64 import b85encode
 import struct
 
-from discovery.frontier.features import ID_SPACE, PUNCTUATION, TAGGED_PAIRS
+from discovery.frontier.features import ID_SPACE, PUNCTUATION, STATES, TAGGED_PAIRS
 from discovery.frontier.pareto import EMPTY_GUARD
 
 WORDS = ("word-trim", "prefix3", "prefix4", "word-pair")
 KINDS = ("trigram", *WORDS)
 MODES = ("line", "grid", "pair", "multi")
+OBSERVATIONS = dict(bang="('!'in t)", digits="any(map(str.isdigit,t))", upper="t.strip()[:1].isupper()",
+                    question="('?'in t)", short="(len(s)<=10)")
 
 
 def integer(value, low, high):
@@ -37,6 +39,17 @@ def render(recipe):
     if len(book) != dimensions or any(len(row) != 16 or row[0] != 0 for row in book):
         raise ValueError("Expected 16 codes with a zero origin")
     payload = bytearray(integer(v, -127, 127) + 128 for row in book for v in row)
+    state_input = ""
+    if "state" in recipe:
+        fields = STATES.get(recipe["state"])
+        if not fields or not tagged or not recipe.get("scores_api"):
+            raise ValueError("Unknown vector state")
+        indices = recipe["state_codes"]
+        if len(indices) != 2**len(fields):
+            raise ValueError("Incomplete state table")
+        mask = "+".join((f"{1 << i}*" if i else "") + OBSERVATIONS[k] for i, k in enumerate(fields))
+        state_input = f"+[W[{len(payload)}+{mask}]if s else 0]"
+        payload.extend(integer(v, 0, 15) for v in indices)
     offset = len(payload)
     codes = recipe["codes"]
     if kind == "trigram":
@@ -84,7 +97,7 @@ def render(recipe):
     data = b85encode(payload).decode("ascii")
     start = f"import base64{imports}\nW=base64.b85decode('{data}')\n" + declaration
     guard = EMPTY_GUARD if abs(shift) > cut else ""
-    body = (lengths + prefix if kind == "trigram" else prefix + lengths) + "p=" + inputs + ";"
+    body = (lengths + prefix if kind == "trigram" else prefix + lengths) + "p=" + inputs + state_input + ";"
     scale = f"*16//(l+{length})" if length else ""
     if recipe.get("scores_api"):
         if mode == "line":

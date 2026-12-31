@@ -1,0 +1,1034 @@
+{
+  "all": {
+    "discussions": 1127,
+    "models": {
+      "brief-1024": {
+        "accuracy": 0.5239564723079422,
+        "macro_f1": 0.4571489020488742,
+        "matrix": [
+          [
+            1918,
+            1000,
+            172
+          ],
+          [
+            923,
+            1111,
+            288
+          ],
+          [
+            202,
+            346,
+            197
+          ]
+        ]
+      },
+      "floor-1024": {
+        "accuracy": 0.5103134643495209,
+        "macro_f1": 0.4444709315315394,
+        "matrix": [
+          [
+            1938,
+            933,
+            219
+          ],
+          [
+            990,
+            996,
+            336
+          ],
+          [
+            196,
+            341,
+            208
+          ]
+        ]
+      },
+      "marks-1024": {
+        "accuracy": 0.5187591359428293,
+        "macro_f1": 0.458351927522938,
+        "matrix": [
+          [
+            1845,
+            1046,
+            199
+          ],
+          [
+            869,
+            1134,
+            319
+          ],
+          [
+            174,
+            356,
+            215
+          ]
+        ]
+      },
+      "surface-1024": {
+        "accuracy": 0.5038167938931297,
+        "macro_f1": 0.4510741821085745,
+        "matrix": [
+          [
+            1798,
+            1020,
+            272
+          ],
+          [
+            874,
+            1055,
+            393
+          ],
+          [
+            159,
+            337,
+            249
+          ]
+        ]
+      },
+      "tagged-1024": {
+        "accuracy": 0.5184343024200098,
+        "macro_f1": 0.45160015608597925,
+        "matrix": [
+          [
+            1924,
+            976,
+            190
+          ],
+          [
+            957,
+            1070,
+            295
+          ],
+          [
+            189,
+            358,
+            198
+          ]
+        ]
+      }
+    },
+    "n": 6157,
+    "paired": {
+      "brief-1024 - floor-1024": {
+        "ci95": [
+          -0.004516173169755085,
+          0.02894308952941273
+        ],
+        "delta": 0.012677970517334824
+      },
+      "brief-1024 - tagged-1024": {
+        "ci95": [
+          -0.006304039280718462,
+          0.017001210598772628
+        ],
+        "delta": 0.005548745962894952
+      },
+      "marks-1024 - floor-1024": {
+        "ci95": [
+          -0.003970812826010872,
+          0.030121142147195117
+        ],
+        "delta": 0.013880995991398637
+      },
+      "marks-1024 - tagged-1024": {
+        "ci95": [
+          -0.005931896330398802,
+          0.01895578424772264
+        ],
+        "delta": 0.0067517714369587645
+      },
+      "surface-1024 - floor-1024": {
+        "ci95": [
+          -0.0099983049281953,
+          0.022028930852608094
+        ],
+        "delta": 0.006603250577035091
+      },
+      "surface-1024 - tagged-1024": {
+        "ci95": [
+          -0.009856225987698971,
+          0.00812091299375679
+        ],
+        "delta": -0.0005259739774047811
+      },
+      "tagged-1024 - floor-1024": {
+        "ci95": [
+          -0.010948845482449735,
+          0.023381785085437826
+        ],
+        "delta": 0.0071292245544398725
+      }
+    }
+  },
+  "bootstrap": {
+    "draws": 2000,
+    "seed": 20261229,
+    "unit": "discussion"
+  },
+  "folds": [
+    {
+      "brief-1024": {
+        "bytes": 893,
+        "cuts": [
+          -35,
+          37
+        ],
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 24,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4712491700766262,
+        "sha256": "9bf40d5909f69aeecaf0e1526f237f42c2ef3df508b7e1a74b3cb815658155a1",
+        "size": 40,
+        "state": "brief",
+        "state_codes": [
+          1,
+          2,
+          15,
+          12
+        ],
+        "width": 131072
+      },
+      "floor-1024": {
+        "bytes": 1016,
+        "cuts": [
+          -85,
+          8
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.46606067270559076,
+        "sha256": "9996bfc454873aea034813df940ca2c004813d71c61b5e8146fb5487b6e56c53",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "medium"
+            ],
+            "scale": 123,
+            "values": [
+              -68,
+              -120
+            ]
+          },
+          "features": [
+            "bang",
+            "colon"
+          ],
+          "minimum": 3,
+          "mode": "direction",
+          "points": [
+            [
+              80,
+              -92
+            ],
+            [
+              12,
+              -92
+            ],
+            [
+              120,
+              -92
+            ],
+            [
+              42,
+              -92
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "marks-1024": {
+        "bytes": 871,
+        "cuts": [
+          -50,
+          127
+        ],
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.48513955806878695,
+        "sha256": "fc0f91869724ba9e37a5e6d227f052437a733d697a6168df8a5bff198c60031c",
+        "size": 40,
+        "state": "marks",
+        "state_codes": [
+          1,
+          15,
+          12,
+          2
+        ],
+        "width": 131072
+      },
+      "surface-1024": {
+        "bytes": 934,
+        "cuts": [
+          -49,
+          49
+        ],
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 1,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.472053190557413,
+        "sha256": "b66e518352d9f1b23b10196173453b1f7cf199d463888b2696cfb37e5394972b",
+        "size": 40,
+        "state": "surface",
+        "state_codes": [
+          8,
+          12,
+          13,
+          0,
+          10,
+          7,
+          2,
+          10
+        ],
+        "width": 131072
+      },
+      "tagged-1024": {
+        "bytes": 843,
+        "cuts": [
+          -38,
+          56
+        ],
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 1,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.476576435499659,
+        "sha256": "368fa4d2ddec365ad3e86efde24b8a848f04f2c164ed370851da2025cb3dfc41",
+        "size": 40,
+        "width": 131072
+      }
+    },
+    {
+      "brief-1024": {
+        "bytes": 964,
+        "cuts": [
+          -58,
+          182
+        ],
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4654987446782946,
+        "sha256": "f37692ea33864702a31a30abb691c381db830edc274d00c0fcb97c1a214ca658",
+        "size": 64,
+        "state": "brief",
+        "state_codes": [
+          2,
+          3,
+          0,
+          0
+        ],
+        "width": 131072
+      },
+      "floor-1024": {
+        "bytes": 1017,
+        "cuts": [
+          -88,
+          13
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4412634300565335,
+        "sha256": "4f20d143929f78a18798d4766aab75319a04647552c9cc40b98fc1e687662b88",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "quote"
+            ],
+            "scale": 123,
+            "values": [
+              -96,
+              -116
+            ]
+          },
+          "features": [
+            "question",
+            "digits"
+          ],
+          "minimum": 10,
+          "mode": "direction",
+          "points": [
+            [
+              90,
+              -100
+            ],
+            [
+              14,
+              -100
+            ],
+            [
+              156,
+              -100
+            ],
+            [
+              78,
+              -100
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "marks-1024": {
+        "bytes": 1019,
+        "cuts": [
+          0,
+          155
+        ],
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.46519220950165674,
+        "sha256": "40e096716b111b7278f71ac9b5f707fe2aebc29463d81580ac596ab87135a328",
+        "size": 80,
+        "state": "marks",
+        "state_codes": [
+          1,
+          9,
+          3,
+          13
+        ],
+        "width": 131072
+      },
+      "surface-1024": {
+        "bytes": 1005,
+        "cuts": [
+          -48,
+          70
+        ],
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4387878264618666,
+        "sha256": "a7d5d6b886032b9c39c94f994aa487f50ccf060e089aa5f001475243416eb458",
+        "size": 64,
+        "state": "surface",
+        "state_codes": [
+          0,
+          11,
+          13,
+          0,
+          12,
+          9,
+          2,
+          9
+        ],
+        "width": 131072
+      },
+      "tagged-1024": {
+        "bytes": 916,
+        "cuts": [
+          -100,
+          131
+        ],
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.43584101770134887,
+        "sha256": "caf20a1e4599355f94236e4adb1c3cf991c17de2d8f07cfde6d91bf300400833",
+        "size": 64,
+        "width": 131072
+      }
+    },
+    {
+      "brief-1024": {
+        "bytes": 874,
+        "cuts": [
+          -26,
+          160
+        ],
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.46985455005375326,
+        "sha256": "efe52865a0616c66ad021f5ec03a730726131ca95fd973a443e5820658856770",
+        "size": 40,
+        "state": "brief",
+        "state_codes": [
+          2,
+          3,
+          9,
+          7
+        ],
+        "width": 131072
+      },
+      "floor-1024": {
+        "bytes": 970,
+        "cuts": [
+          -55,
+          3
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4545312113402204,
+        "sha256": "d84c2fb01ba082f936d4549acbb12c86f98aba9ad59ba3fb43e0d0665d3cd03b",
+        "size": null,
+        "style": {
+          "features": [
+            "short"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              51,
+              -57
+            ],
+            [
+              53,
+              -57
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "marks-1024": {
+        "bytes": 871,
+        "cuts": [
+          -30,
+          216
+        ],
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4794687437797347,
+        "sha256": "ef85db0fddffdae09abb69f8f4a4e9b0f33cb64a66b2fe9a1c330171b826ec3c",
+        "size": 40,
+        "state": "marks",
+        "state_codes": [
+          1,
+          9,
+          3,
+          6
+        ],
+        "width": 131072
+      },
+      "surface-1024": {
+        "bytes": 916,
+        "cuts": [
+          -71,
+          141
+        ],
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4715895412043729,
+        "sha256": "60ad5053d5d630b35588aaca9621b34d782b00b87a99ddf5143f144fe673a4ae",
+        "size": 40,
+        "state": "surface",
+        "state_codes": [
+          0,
+          14,
+          7,
+          0,
+          12,
+          14,
+          2,
+          14
+        ],
+        "width": 131072
+      },
+      "tagged-1024": {
+        "bytes": 972,
+        "cuts": [
+          -88,
+          112
+        ],
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4683317351824434,
+        "sha256": "e5afbbff8a19711664cab5c30d67c4f68528ece7cb55e8d50aeb3529b4b4387b",
+        "size": 80,
+        "width": 131072
+      }
+    },
+    {
+      "brief-1024": {
+        "bytes": 1024,
+        "cuts": [
+          -93,
+          203
+        ],
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4627151110205078,
+        "sha256": "0f7db1c60cd860b119a975d5d7421ff84fa40f8fe6e812562664bd78972b1764",
+        "size": 80,
+        "state": "brief",
+        "state_codes": [
+          2,
+          3,
+          10,
+          0
+        ],
+        "width": 131072
+      },
+      "floor-1024": {
+        "bytes": 1004,
+        "cuts": [
+          -79,
+          -5
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4516509467077247,
+        "sha256": "fe2ec3067ca7bc27fdf9f69372150721b65692bf5cb5c90b230af34304046147",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "period"
+            ],
+            "scale": 69,
+            "values": [
+              -105,
+              -55
+            ]
+          },
+          "features": [
+            "question",
+            "medium"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              149,
+              -73
+            ],
+            [
+              55,
+              -73
+            ],
+            [
+              73,
+              -73
+            ],
+            [
+              9,
+              -73
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "marks-1024": {
+        "bytes": 1020,
+        "cuts": [
+          -9,
+          202
+        ],
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4491177326975131,
+        "sha256": "6fe19a2baffb1f6b73cf5546304133ed4b1c991387b8eb9c1c148334aa79920c",
+        "size": 80,
+        "state": "marks",
+        "state_codes": [
+          1,
+          13,
+          3,
+          15
+        ],
+        "width": 131072
+      },
+      "surface-1024": {
+        "bytes": 917,
+        "cuts": [
+          -114,
+          154
+        ],
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.449287092307057,
+        "sha256": "0f3b2b0ca7a55d2d68497d1898288ce7b96dec8c553e30c12cf4ac6873492f44",
+        "size": 40,
+        "state": "surface",
+        "state_codes": [
+          10,
+          13,
+          11,
+          0,
+          7,
+          12,
+          3,
+          0
+        ],
+        "width": 131072
+      },
+      "tagged-1024": {
+        "bytes": 976,
+        "cuts": [
+          -168,
+          193
+        ],
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4510100975293575,
+        "sha256": "e20b02f005909b25c8d999e00988b67ca00add9ad6942b53660babd87b38c38a",
+        "size": 80,
+        "width": 131072
+      }
+    },
+    {
+      "brief-1024": {
+        "bytes": 1024,
+        "cuts": [
+          -64,
+          180
+        ],
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.47641905165124987,
+        "sha256": "e7840d2c174f2601ee6a1e24710ead0982116e3ceee671d7d1ae7fd333a51155",
+        "size": 80,
+        "state": "brief",
+        "state_codes": [
+          1,
+          11,
+          15,
+          7
+        ],
+        "width": 131072
+      },
+      "floor-1024": {
+        "bytes": 1012,
+        "cuts": [
+          -71,
+          19
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.47601897088491,
+        "sha256": "a909df42fbba1e8e8b0905ea00380307acab44e12b599c5185ba7a48154d1ef2",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "question",
+              "bang"
+            ],
+            "scale": 123,
+            "values": [
+              -63,
+              -149,
+              -93,
+              -79
+            ]
+          },
+          "features": [
+            "short"
+          ],
+          "minimum": 10,
+          "mode": "direction",
+          "points": [
+            [
+              51,
+              -89
+            ],
+            [
+              49,
+              -89
+            ]
+          ],
+          "scale": 28,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "marks-1024": {
+        "bytes": 1019,
+        "cuts": [
+          0,
+          145
+        ],
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4811755067242219,
+        "sha256": "6033238482c52205344a90fa0b4fd680a8388c4bc6cd2986e019a7c313d9028e",
+        "size": 80,
+        "state": "marks",
+        "state_codes": [
+          1,
+          0,
+          3,
+          10
+        ],
+        "width": 131072
+      },
+      "surface-1024": {
+        "bytes": 935,
+        "cuts": [
+          -31,
+          35
+        ],
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 24,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4794540343084493,
+        "sha256": "33e28a48065b5e0de91bfaab8839093e7e2f03d19a50f42bd20d4ee41c5f07ad",
+        "size": 40,
+        "state": "surface",
+        "state_codes": [
+          7,
+          10,
+          15,
+          0,
+          9,
+          13,
+          2,
+          0
+        ],
+        "width": 131072
+      },
+      "tagged-1024": {
+        "bytes": 972,
+        "cuts": [
+          -98,
+          140
+        ],
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.49441104405176595,
+        "sha256": "2311dea064200a7346ad545cc794b95a848245fadb52003ff7f4d2d21200ea30",
+        "size": 80,
+        "width": 131072
+      }
+    }
+  ],
+  "labels": [
+    "friendly",
+    "neutral",
+    "hostile"
+  ],
+  "predictions_sha256": "23f175465918b54634bfe5c70997486880c244b1f0039ba1f69558f2d0b99a3a",
+  "short": {
+    "discussions": 409,
+    "models": {
+      "brief-1024": {
+        "accuracy": 0.4629861982434128,
+        "macro_f1": 0.31018948111769146,
+        "matrix": [
+          [
+            76,
+            292,
+            6
+          ],
+          [
+            35,
+            291,
+            7
+          ],
+          [
+            15,
+            73,
+            2
+          ]
+        ]
+      },
+      "floor-1024": {
+        "accuracy": 0.4454203262233375,
+        "macro_f1": 0.3970310958658416,
+        "matrix": [
+          [
+            188,
+            127,
+            59
+          ],
+          [
+            115,
+            139,
+            79
+          ],
+          [
+            31,
+            31,
+            28
+          ]
+        ]
+      },
+      "marks-1024": {
+        "accuracy": 0.46925972396486826,
+        "macro_f1": 0.34683109288372443,
+        "matrix": [
+          [
+            140,
+            228,
+            6
+          ],
+          [
+            89,
+            231,
+            13
+          ],
+          [
+            24,
+            63,
+            3
+          ]
+        ]
+      },
+      "surface-1024": {
+        "accuracy": 0.45796737766624845,
+        "macro_f1": 0.3749510931003835,
+        "matrix": [
+          [
+            112,
+            225,
+            37
+          ],
+          [
+            60,
+            238,
+            35
+          ],
+          [
+            15,
+            60,
+            15
+          ]
+        ]
+      },
+      "tagged-1024": {
+        "accuracy": 0.45796737766624845,
+        "macro_f1": 0.3595994739520702,
+        "matrix": [
+          [
+            117,
+            236,
+            21
+          ],
+          [
+            74,
+            239,
+            20
+          ],
+          [
+            17,
+            64,
+            9
+          ]
+        ]
+      }
+    },
+    "n": 797,
+    "paired": {
+      "brief-1024 - floor-1024": {
+        "ci95": [
+          -0.12867683376077077,
+          -0.04394674589229315
+        ],
+        "delta": -0.08684161474815016
+      },
+      "brief-1024 - tagged-1024": {
+        "ci95": [
+          -0.08679159777797767,
+          -0.011372024808004033
+        ],
+        "delta": -0.049409992834378746
+      },
+      "marks-1024 - floor-1024": {
+        "ci95": [
+          -0.09293796717790999,
+          -0.006619064179216987
+        ],
+        "delta": -0.05020000298211719
+      },
+      "marks-1024 - tagged-1024": {
+        "ci95": [
+          -0.04756772502438872,
+          0.023244683426400584
+        ],
+        "delta": -0.012768381068345769
+      },
+      "surface-1024 - floor-1024": {
+        "ci95": [
+          -0.06412223999325697,
+          0.02051054642529255
+        ],
+        "delta": -0.02208000276545813
+      },
+      "surface-1024 - tagged-1024": {
+        "ci95": [
+          -0.018045038281611327,
+          0.04952762386067358
+        ],
+        "delta": 0.015351619148313289
+      },
+      "tagged-1024 - floor-1024": {
+        "ci95": [
+          -0.07904500638409459,
+          0.00469310293045368
+        ],
+        "delta": -0.03743162191377142
+      }
+    }
+  }
+}

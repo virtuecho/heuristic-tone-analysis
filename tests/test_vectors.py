@@ -186,6 +186,24 @@ class VectorTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 scaled_rows(x, weight, bad)
 
+    def test_one_style_code_per_reply_uses_the_same_two_axis_table(self):
+        from discovery.frontier import engine, features
+        texts = ("", "  ", "ok", "ok?!", " OK42?", "42!", "Ok!", "x " * 11 + "?")
+        for state, expected in [("surface", [0, 0, 0, 1, 6, 3, 5, 0]),
+                                ("marks", [0, 0, 0, 3, 2, 1, 1, 2]),
+                                ("brief", [2, 2, 2, 3, 3, 2, 2, 1])]:
+            self.assertEqual(features.state_ids(texts, state).tolist(), expected)
+            count = 2 ** len(features.STATES[state])
+            recipe = dict(axes="pair", mapping=dict(kind="tagged-pair", width=131072, presence=False),
+                          scores_api=True, length=0, cuts=[0, 5], state=state, state_codes=list(range(1, count+1)),
+                          book=[list(range(16)), list(range(0, -16, -1))], codes=[])
+            labels, scores = engine.predict_source(engine.rebuild(recipe), texts, with_scores=True)
+            self.assertEqual(scores, [[i+1, 6+i] if t.strip() else [0, 5] for t, i in zip(texts, expected)])
+            self.assertEqual(engine.validation_labels(recipe, texts), labels)
+            for values in ([0], [16] * count, [True] * count):
+                with self.assertRaises(ValueError):
+                    engine.rebuild(dict(recipe, state_codes=values))
+
     def test_short_bias_preserves_blank_inputs_and_full_length_scores(self):
         from discovery.frontier import engine
         recipe = dict(axes="pair", mapping=dict(kind="tagged-pair", width=131072, presence=False),

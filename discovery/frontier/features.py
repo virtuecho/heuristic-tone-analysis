@@ -14,6 +14,20 @@ TAGGED_PAIRS = ("tagged-pair", "tagged-unordered")
 PUNCTUATION = """.,;:'?!()[]"-"""
 
 
+# The renderer uses these same field names with fixed Python expressions.
+STATES = {"surface": ("bang", "digits", "upper"), "marks": ("bang", "question"),
+          "brief": ("question", "short")}
+
+
+def state_ids(texts, state):
+    def index(t):
+        values = dict(bang="!" in t, digits=any(map(str.isdigit, t)), upper=t.strip()[:1].isupper(),
+                      question="?" in t, short=len(t.split()) <= 10)
+        return sum(values[k] << i for i, k in enumerate(STATES[state]))
+
+    return np.fromiter(map(index, texts), dtype=np.int64)
+
+
 def hashes(text, kind):
     """Yield pre-modulus IDs. No sentiment vocabulary or platform-specific hash()."""
     text = text.strip()

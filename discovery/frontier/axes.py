@@ -2,10 +2,12 @@
 from dataclasses import dataclass
 
 import numpy as np
+from scipy.sparse import csr_matrix, hstack
 from sklearn.linear_model import Ridge
 
 from benchmarks import iac
 from benchmarks.evaluate import LABELS
+from discovery.frontier.features import STATES, TAGGED_PAIRS, state_ids
 from discovery.frontier.linear import balanced, targets
 from discovery.frontier.pareto import Frontier, Program
 from discovery.frontier.vector_codec import render
@@ -145,9 +147,12 @@ def coordinates(recipe, corpus, texts):
         codes = np.zeros(width, dtype=int)
         for key, code in recipe["codes"]:
             codes[key] = code
-    weights = np.asarray(recipe["book"]).T[codes]
-    values = (corpus.counts(width) @ weights).astype(np.int64)
+    book = np.asarray(recipe["book"]).T
+    values = (corpus.counts(width) @ book[codes]).astype(np.int64)
     lengths = np.array([len(t.split()) for t in texts])
+    if "state" in recipe:
+        ids = state_ids(texts, recipe["state"])
+        values[lengths > 0] += book[recipe["state_codes"]][ids[lengths > 0]]
     return normalize(values, lengths, recipe["length"]), (lengths > 0) & (lengths <= 10)
 
 
@@ -160,21 +165,33 @@ def labels(recipe, corpus, texts):
     return [LABELS[i] if t.strip() else "neutral" for t, i in zip(texts, idx)]
 
 
-def projection(corpus, train, kind, width, alpha, balance, auxiliary):
+def projection(corpus, train, kind, width, alpha, balance, auxiliary, *, states=None):
     matrix = corpus.counts(width)
     n = len(train)
     a, b = matrix[:n], matrix[n:]
     freq = np.bincount(a.indices, minlength=width)
     keep = np.arange(width) if kind == "trigram" else np.flatnonzero((freq >= (n+999)//1000) & (freq < n))
+    if states is not None:
+        keep = np.r_[keep, width + np.arange(states.shape[1])]
+        freq = np.r_[freq, np.bincount(states[:n].indices, minlength=states.shape[1])]
+        a = hstack((a, states[:n]), format="csr")
+        b = hstack((b, states[n:]), format="csr")
     w = fit(a[:, keep], train, alpha, balance, auxiliary) if len(keep) else None
     return keep, freq, w, b
 
 
 def search(corpus, train, search_rows, *, kind, width, alpha, modes, sizes, gains, lengths,
-           balance=1., power=.35, limit, scores_api=False, joint_rank=False):
+           balance=1., power=.35, limit, scores_api=False, joint_rank=False, state=None):
     """Fit once, then measure complete candidates at multiple table sizes."""
     results = {mode: Frontier(limit) for mode in modes}
-    keep, freq, w, b = projection(corpus, train, kind, width, alpha, balance, "multi" in modes)
+    states = None
+    if state is not None:
+        if kind not in TAGGED_PAIRS or not scores_api:
+            raise ValueError("State features need a tagged, scored model")
+        ids = state_ids((r.text for r in (*train, *search_rows)), state)
+        states = csr_matrix((np.ones(len(ids)), (np.arange(len(ids)), ids)),
+                            shape=(len(ids), 2**len(STATES[state])))
+    keep, freq, w, b = projection(corpus, train, kind, width, alpha, balance, "multi" in modes, states=states)
     if not len(keep):
         return results
     dense = kind == "trigram"
@@ -186,10 +203,15 @@ def search(corpus, train, search_rows, *, kind, width, alpha, modes, sizes, gain
             raise ValueError("Joint ranking needs two axes and a single evidence gain")
         importance = np.hypot(w[:, 0], w[:, 1] * gains[0])
     order = np.argsort(-importance * freq[keep]**power, kind="stable")
+    reserved = np.flatnonzero(keep >= width)
+    if len(reserved):
+        order = order[keep[order] < width]
     truth = targets(search_rows)
     counts = np.array([len(r.text.split()) for r in search_rows])
     for size in ((width,) if dense else sizes):
         top = np.arange(width) if dense else np.sort(order[:size])
+        if len(reserved):
+            top = np.r_[top, reserved]
         keys = keep[top]
         valid = b[:, keys]
         for mode in modes:
@@ -197,10 +219,12 @@ def search(corpus, train, search_rows, *, kind, width, alpha, modes, sizes, gain
                 codes, book = quantized(w[top], freq[keys], mode, gain)
                 if not book.any():
                     continue
-                stored = codes.tolist() if dense else [[int(k), int(v)] for k, v in zip(keys, codes) if v]
+                stored = codes.tolist() if dense else [[int(k), int(v)] for k, v in zip(keys, codes) if v and k < width]
                 scores = (valid @ book.T[codes]).astype(np.int64)
                 recipe = dict(mapping=dict(kind=kind, width=width, presence=False), axes=mode, alpha=alpha,
                               power=power, balance=balance, gain=gain, size=size, codes=stored, book=book.tolist())
+                if state is not None:
+                    recipe.update(state=state, state_codes=codes[-len(reserved):].tolist())
                 if scores_api:
                     recipe["scores_api"] = True
                 if joint_rank:
@@ -211,6 +235,6 @@ def search(corpus, train, search_rows, *, kind, width, alpha, modes, sizes, gain
                     f1, shift, cut = calibrate(values[:, 0], e, truth, neutral_ties=scores_api)
                     params = dict(recipe, length=offset, cuts=[shift, cut])
                     results[mode].add(Program(render(params), f1, params))
-        if size >= len(keep):
+        if size >= len(order):
             break
     return results

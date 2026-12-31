@@ -17,7 +17,7 @@ class ResultTests(unittest.TestCase):
     def test_vector_studies_share_refits_and_count_complete_programs(self):
         reference = None
         for study in ("vectors", "style", "channels", "separate", "scores", "releases", "joint", "ratings",
-                      "coverage", "word-band", "floors", "teachers", "order", "short", "scaling"):
+                      "coverage", "word-band", "floors", "teachers", "order", "short", "scaling", "states"):
             report = json.loads((RESULTS / (study + ".json")).read_bytes())
             self.assertEqual(len(report["folds"]), 5)
             if study in ("vectors", "style", "channels", "separate", "scores", "releases", "joint"):
@@ -28,7 +28,7 @@ class ResultTests(unittest.TestCase):
                 old = json.loads((RESULTS / "scores.json").read_bytes())
                 self.assertEqual([f["r677954-1024"] for f in report["folds"]],
                                  [f["separate-1024"] for f in old["folds"]])
-            if study in ("teachers", "order", "short", "scaling"):
+            if study in ("teachers", "order", "short", "scaling", "states"):
                 replay = json.loads((RESULTS / "floors.json").read_bytes())
                 for a, b in zip(replay["folds"], report["folds"]):
                     self.assertEqual(a["floor-1024"], b["floor-1024"])
@@ -42,6 +42,15 @@ class ResultTests(unittest.TestCase):
                             if name.startswith("tagged"):
                                 self.assertEqual(model["ids"]["both"], 0)
                                 self.assertEqual(model["width"], 131072)
+            if study == "states":
+                control = json.loads((RESULTS / "order.json").read_bytes())
+                for orig, trial in zip(control["folds"], report["folds"]):
+                    self.assertEqual(orig["tagged-1024"]["sha256"], trial["tagged-1024"]["sha256"])
+                    for arm, n in (("surface", 8), ("marks", 4), ("brief", 4)):
+                        spec = trial[arm + "-1024"]
+                        self.assertEqual(spec["state"], arm)
+                        self.assertEqual(len(spec["state_codes"]), n)
+                        self.assertTrue(all(0 <= k < 16 for k in spec["state_codes"]))
             if study == "scaling":
                 for group in ("all", "short"):
                     rows = report[group]["models"]
