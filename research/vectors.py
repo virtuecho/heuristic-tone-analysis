@@ -14,7 +14,7 @@ from benchmarks import iac, threeway
 from benchmarks.evaluate import LABELS
 from discovery import train
 from discovery.frontier import axes, engine, features, linear, pareto, style, vector_codec
-from research import estimates, joint
+from research import estimates, joint, word_band
 from research.frontier import partition
 
 CAPS = (1024, 4096)
@@ -86,14 +86,16 @@ def evaluate(selected, search, score):
     outputs, records = {}, {}
     cache = {}
     for name, p in winners.items():
-        source = engine.rebuild(p.params)
+        is_band = "band" in p.params
+        source = engine.release(word_band.render(p.params)) if is_band else engine.rebuild(p.params)
         size = len(source.encode())
         cap = 1024 if name == BASELINE else int(name.split("-")[1])
         if size > cap or source != engine.release(p.source):
             raise ValueError("Unreproducible candidate or unexpected size")
         if source not in cache:
             labels = engine.predict_source(source, (*texts, "", "  "))
-            if labels[-2:] != ["neutral", "neutral"] or labels[:-2] != engine.validation_labels(p.params, texts):
+            predict = word_band.labels if is_band else engine.validation_labels
+            if labels[-2:] != ["neutral", "neutral"] or labels[:-2] != predict(p.params, texts):
                 raise ValueError("Standalone and batch predictions differ")
             cache[source] = labels[:-2]
         labels = cache[source]
@@ -103,6 +105,8 @@ def evaluate(selected, search, score):
                              cuts=params.get("cuts", [params.get("lo"), params.get("hi")]))
         if "style" in params:
             records[name]["style"] = params["style"]
+        if is_band:
+            records[name]["band"] = params["band"]
         outputs[name] = labels
     for name, (record, keep, w) in floating.items():
         x = features.Corpus(texts, record["kind"]).counts(record["width"])
@@ -129,13 +133,13 @@ def rating_targets(fit):
 
 def select_style(fit, search, study="style"):
     base = engine.refit_tables(fit, search)
-    if study in ("ratings", "coverage"):
+    if study in ("ratings", "coverage", "word-band"):
         fits = [(CURRENT, base, None)]
         if study == "ratings":
             y = rating_targets(fit)
             soft = engine.refit_tables(fit, search, response=y[:, 0] - y[:, 2])
             fits.extend([(SMOOTHED[0], soft, None), (SMOOTHED[1], base, y), (SMOOTHED[2], soft, y)])
-        else:
+        elif study == "coverage":
             for name, power in COVERAGE.items():
                 fits.append((name, engine.refit_tables(fit, search, frequency_power=power), None))
         winners = {}
@@ -143,6 +147,8 @@ def select_style(fit, search, study="style"):
             front = engine.style_search(fit, search, tables, modes=("separate",), scores_api=True,
                                         fit_targets=labels, **GRID_685742)["separate"]
             winners[name] = front.at(front.limit)
+        if study == "word-band":
+            winners.update(word_band.select(winners[CURRENT], search))
         return winners, {}
     if study in ("releases", "joint"):
         winners = {BASELINE: base}
@@ -254,5 +260,7 @@ if __name__ == "__main__":
                        help="Compare hard and fractional fitting targets at fixed evaluation thresholds.")
     study.add_argument("--coverage", dest="adjust", action="store_const", const="coverage",
                        help="Weight word ID selection by fitting document frequency.")
+    study.add_argument("--word-band", dest="adjust", action="store_const", const="word-band",
+                       help="Use the word sum to control neutral width on a frozen direction.")
     args = parser.parse_args()
     print(json.dumps(run(args.data, args.workers, args.adjust), indent=2, sort_keys=True, allow_nan=False))

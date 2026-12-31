@@ -116,9 +116,11 @@ The [five-fold replay](results/coverage.json) counts document frequency only in 
 
 The primary contrast of exponent 0.5 against the original ranking changed macro-F1 by −0.00480 [−0.01687, +0.00696]. Among short replies it detected one more hostile reply at the cost of 24 extra false alarms. The 0.25 sensitivity check also showed no clear improvement. Default training keeps the original ranking.
 
-## Planned test of a word-dependent band
+## Can word evidence control the band directly?
 
 Freeze the first-stage direction and its original half-width W0 from each round 685,742 refit. Replace the style-based second stage with `max(0, W0 + gain * x // (1 + words))`, where x is the signed word sum or its absolute value. Try zero and both signs of powers of two from 1 through 64. Select on inner macro-F1 with the scores interface and full 1,024-byte cap. The primary contrast is against the existing sequential procedure. Report the fixed W0 control and short replies too. Use the same discussion folds without consulting the local validation split.
+
+In the [five folds](results/word-band.json), pooled macro-F1 was **0.44063 for sequential selection, 0.43401 for fixed W0 and 0.43101 for the word-dependent band**. Short-reply scores were 0.37148, 0.37023 and 0.37023 respectively. Against sequential selection, the word-dependent band changed macro-F1 by −0.00962 [−0.01718, −0.00197]. Hostile hits fell from 213 to 208 and false alarms rose from 595 to 616. Four folds selected a nonzero gain, one chose zero. We retained the existing procedure.
 
 ## Reproduction
 
@@ -133,6 +135,7 @@ Each command below prints an aggregate report to standard output and leaves trai
 .tone/env/bin/python -m research.vectors --joint
 .tone/env/bin/python -m research.vectors --ratings
 .tone/env/bin/python -m research.vectors --coverage
+.tone/env/bin/python -m research.vectors --word-band
 ```
 
 ```powershell
@@ -144,4 +147,5 @@ Each command below prints an aggregate report to standard output and leaves trai
 .\.tone\env\Scripts\python.exe -m research.vectors --joint
 .\.tone\env\Scripts\python.exe -m research.vectors --ratings
 .\.tone\env\Scripts\python.exe -m research.vectors --coverage
+.\.tone\env\Scripts\python.exe -m research.vectors --word-band
 ```

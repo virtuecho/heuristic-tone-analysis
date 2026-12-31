@@ -13,6 +13,22 @@ from benchmarks.iac import Response
 
 @unittest.skipUnless(find_spec("sklearn"), "Install optional research packages")
 class VectorTests(unittest.TestCase):
+    def test_word_band_floors_the_signed_product_before_clamping(self):
+        import numpy as np
+        from unittest.mock import patch
+        from discovery.frontier import engine, style
+        from research import word_band
+
+        prefix = "def predict(t):s=t.strip();m=int(s or 0);n=0;n=n*16//(len(s.split())+1);"
+        recipe = dict(style=dict(features=["upper"], points=[[0, -3], [0, -3]]),
+                      band=dict(gain=-1, absolute=False))
+        with patch.object(style, "prefix", return_value=prefix):
+            source = engine.release(word_band.render(recipe))
+        _, pairs = engine.predict_source(source, ["1", "-1", "9", ""], with_scores=True)
+        self.assertEqual(pairs, [[0, 2], [0, 3], [0, 0], [0, 3]])
+        widths = word_band.widths(recipe, np.array([1, -1, 9, 0]), np.array([2, 2, 2, 1]))
+        self.assertEqual(widths.tolist(), [w for _, w in pairs])
+
     def test_joint_scores_match_label_counts_at_both_boundaries(self):
         import numpy as np
         from research.joint import paired_f1

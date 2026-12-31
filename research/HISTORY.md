@@ -53,7 +53,7 @@ Round 685,742 made 965 errors on these 2,064 replies. The [read-only comparison]
 
 There were only **420 distinct (D, W) pairs** on validation. Of these, 232 occurred with several different labels. Any deterministic rule reading only the pair must give the same answer to every reply in a group. Even picking each group's most frequent true label in hindsight gives at most 1,318 correct replies, leaving **at least 746 errors**. This bound overlaps the breakdown above.
 
-The 63.86% ceiling applies only to these replies with both scores fixed. It uses the true labels, so it cannot serve as a measured predictor score or a limit on other 1,024-byte models. A useful next experiment is to preserve more information before rounding and addition, for example by feeding the word and byte contributions separately into the direction and width decisions.
+The 63.86% ceiling applies only to these replies with both scores fixed. It uses the true labels, so it cannot serve as a measured predictor score or a limit on other 1,024-byte models. In a [grouped follow-up](VECTORS.md), directly feeding the word sum into the width calculation lowered macro-F1 from 0.4406 to 0.4310.
 
 ## Earlier work and what it measured
 
