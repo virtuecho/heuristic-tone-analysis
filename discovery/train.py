@@ -15,7 +15,7 @@ import subprocess
 import sys
 import time
 
-from discovery.frontier import checkpoint
+from discovery.frontier import checkpoint, schedule
 
 ROOT = Path(__file__).resolve().parents[1]
 HOME = ROOT / ".tone"
@@ -133,6 +133,9 @@ def status(state, directory, *, details=False):
     print(message, flush=True)
     if not details:
         return
+    refit = schedule.refit_index(state)
+    if refit is not None:
+        print(f"floor_refit_round={refit + 1} rounds_until_refit={refit + 1 - state['rounds']}")
     if best:
         release = ROOT / "src" / "tone.py"
         matches = sha256(release.read_bytes()).hexdigest() == best["sha256"]
@@ -328,11 +331,7 @@ def search(args, groups, state):
     window = 2 * workers if state["parents"] else workers
     # Replay once, at the first scheduled style slot after an upgrade. Only
     # the existence of a completed round matters, never its validation score.
-    refit_at = None
-    if "floor-refit" not in state.get("methods", {}):
-        first = len(engine.INITIAL) + 5
-        start = max(first, state["rounds"])
-        refit_at = start + (first - start) % 6
+    refit_at = schedule.refit_index(state)
     with ExitStack() as stack:
         slots = worker_slots(stack, workers, groups) if workers > 1 else None
         while limit is None or state["rounds"] < limit:
@@ -346,7 +345,7 @@ def search(args, groups, state):
                 count = window if limit is None else min(window, limit - index)
                 for step in range(index, index + count):
                     if step not in pending:
-                        pool = engine.round_plan(step, parents)[2]
+                        pool = schedule.round_plan(step, parents)[2]
                         future = submit_round(next(slots), step, args.seed, pool, step == refit_at)
                         pending[step] = pool, future
                 _, ready = pending.pop(index)
@@ -361,7 +360,7 @@ def search(args, groups, state):
             # that round is identical to what a serial run would now use.
             if parents != state["parents"]:
                 for step, (prior, future) in list(pending.items()):
-                    if prior != engine.round_plan(step, state["parents"])[2]:
+                    if prior != schedule.round_plan(step, state["parents"])[2]:
                         future.cancel()
                         del pending[step]
                 window = 1

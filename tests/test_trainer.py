@@ -238,6 +238,7 @@ class CheckpointTests(unittest.TestCase):
             msg = subprocess.check_output([sys.executable, "-S", tone.__file__, "--train", "--status",
                                            "--run-dir", d], text=True, cwd=d)
             self.assertIn("matches_src_tone_py=false", msg)
+            self.assertIn("floor_refit_round=32 rounds_until_refit=3", msg)
             self.assertIn("validation_accuracy=0.45161 validation_correct=14/31", msg)
             self.assertIn("validation_hostile_found=8/10 false_alarms=9", msg)
             self.assertIn("dense feasible=3/4 mean_macro_f1=0.41667", msg)
@@ -381,6 +382,7 @@ class TrainingTests(unittest.TestCase):
                 state = checkpoint.read(d)
             self.assertEqual([c.args[0] for c in generate.call_args_list if c.kwargs["refit"]], [775429])
             self.assertEqual(state["methods"]["floor-refit"]["rounds"], 1)
+            self.assertIsNone(train.schedule.refit_index(state))
             self.assertEqual(state["rounds"], 775437)
             self.assertEqual(state["evaluated"], 10)
 

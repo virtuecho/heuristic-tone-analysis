@@ -16,6 +16,7 @@ from discovery.frontier import axes, formulas, style, vector_codec
 from discovery.frontier.encoding import complete, portable_recipe, quantize, restore_prefix, shortest
 from discovery.frontier.features import Corpus, ID_SPACE, INDEXED, KINDS, Map, TAGGED_PAIRS, WORD_COUNTS
 from discovery.frontier.linear import BITS, CLIPPING, fit_ridge, indexed_tables, refine_rounding, row_weights, targets
+from discovery.frontier.schedule import INITIAL, round_plan
 from discovery.frontier.pareto import CAPS, EMPTY_GUARD, Frontier, Program, calibrated
 
 BUDGET = max(CAPS)
@@ -27,9 +28,6 @@ CLI = """if __name__=='__main__':
  if'--train'in sys.argv[1:2]:sys.path[0]+='/..';import discovery.train as m;m.run()
  else:print(predict(' '.join(sys.argv[1:])))
 """
-INITIAL = (("bigram", 383, False), ("char3", 509, True), ("letter", 97, False),
-           ("word", 251, True), ("trigram", 769, False), ("byte", 53, False),
-           ("char4", 383, True), ("word-sum", 149, False))
 
 # These caches are keyed only by text, so keep fitted values out of them.
 _corpus = lru_cache(maxsize=len(set(KINDS + INDEXED + vector_codec.KINDS)))(Corpus)
@@ -564,21 +562,6 @@ def vector_round(step, rng, parents, train, search):
                            power=power, limit=BUDGET - RELEASE_COST, scores_api=True,
                            joint_rank=joint_rank, state=state)[mode]
     return dict(kind=kind, width=width, presence=False), alpha, name, frontier
-
-
-def round_plan(index, parents):
-    """Select the family and the ordered subset of parents this round may read."""
-    block, slot = divmod(index - len(INITIAL), 6)
-    if block >= 0:
-        if slot == 5:
-            return "style", block, []
-        if slot in (1, 4):
-            step = 2 * block + (slot == 4)
-            if step < 4 or step % 8 in (4, 6):
-                return "vector", step, []
-            return "vector", step, [p for p in parents if "axes" in p]
-    family = "combined" if block >= 0 and slot == 3 else "scalar"
-    return family, block, [p for p in parents if "axes" not in p]
 
 
 def generation(index, seed, parents, train, search, validation, trials=96, evolve=True, *,
