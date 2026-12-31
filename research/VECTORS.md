@@ -122,6 +122,12 @@ Freeze the first-stage direction and its original half-width W0 from each round 
 
 In the [five folds](results/word-band.json), pooled macro-F1 was **0.44063 for sequential selection, 0.43401 for fixed W0 and 0.43101 for the word-dependent band**. Short-reply scores were 0.37148, 0.37023 and 0.37023 respectively. Against sequential selection, the word-dependent band changed macro-F1 by −0.00962 [−0.01718, −0.00197]. Hostile hits fell from 213 to 208 and false alarms rose from 595 to 616. Four folds selected a nonzero gain, one chose zero. We retained the existing procedure.
 
+## Limiting amplification on short replies
+
+[Length normalization research](https://ecommons.cornell.edu/entities/publication/a5ea04f7-4f3a-4945-a74c-349f813d6b3e) examines systematic length effects in retrieval. We tested a separate formula for replies. Refit the round 685,742 settings, freeze weights and style adjustments, then select K from 2 through 11 on the inner search split. The denominator is `max(K, 1 + word count)`. K = 2 reproduces the original formula on nonempty text. Each new candidate includes the scores API and must fit in 1,024 bytes.
+
+The [five folds](results/floors.json) chose 3, 10, 11, 11 and 10. Files ranged from 970 to 1,017 bytes. Pooled macro-F1 rose from 0.44063 to 0.44447, a change of +0.00384 [paired 95% interval +0.00086, +0.00663]. Accuracy rose from 50.59% to 51.03%. For 797 short replies, macro-F1 rose from 0.37148 to 0.39703. False alarms fell from 178 to 138, but hostile hits fell from 33 to 28 of 90. The folds informed earlier exploration. Intervals omit multiple comparisons.
+
 ## Reproduction
 
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
@@ -136,6 +142,7 @@ Each command below prints an aggregate report to standard output and leaves trai
 .tone/env/bin/python -m research.vectors --ratings
 .tone/env/bin/python -m research.vectors --coverage
 .tone/env/bin/python -m research.vectors --word-band
+.tone/env/bin/python -m research.vectors --floors
 ```
 
 ```powershell
@@ -148,4 +155,5 @@ Each command below prints an aggregate report to standard output and leaves trai
 .\.tone\env\Scripts\python.exe -m research.vectors --ratings
 .\.tone\env\Scripts\python.exe -m research.vectors --coverage
 .\.tone\env\Scripts\python.exe -m research.vectors --word-band
+.\.tone\env\Scripts\python.exe -m research.vectors --floors
 ```

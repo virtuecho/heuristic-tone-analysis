@@ -16,7 +16,7 @@ from discovery.frontier import axes, formulas, style, vector_codec
 from discovery.frontier.encoding import complete, portable_recipe, quantize, restore_prefix, shortest
 from discovery.frontier.features import Corpus, ID_SPACE, INDEXED, KINDS, Map, WORD_COUNTS
 from discovery.frontier.linear import BITS, CLIPPING, fit_ridge, indexed_tables, targets
-from discovery.frontier.pareto import CAPS, EMPTY_GUARD, Frontier, calibrated
+from discovery.frontier.pareto import CAPS, EMPTY_GUARD, Frontier, Program, calibrated
 
 BUDGET = max(CAPS)
 ANCHOR_WIDTH = 375
@@ -350,8 +350,12 @@ def validation_labels(recipe, texts):
     if "axes" in recipe:
         return axes.labels(recipe, _validation(texts, recipe["mapping"]["kind"]), texts)
     sums = margin(recipe, texts)
+    features = dict(_columns(texts), score=sums)
+    if "minimum" in recipe.get("style", {}):
+        # The ratio adds one. Keep the original text for all style observations.
+        features["words"] = np.maximum(features["words"], recipe["style"]["minimum"] - 1)
     try:
-        values = formulas.values(recipe["tree"], dict(_columns(texts), score=sums))
+        values = formulas.values(recipe["tree"], features)
     except OverflowError:
         return None  # Use arbitrary-precision Python for unusually long replies.
     if "style" in recipe:
@@ -420,7 +424,34 @@ def style_search(fit, search, base, *, signals=False, **options):
     return style.search(base, scores, fit, search, BUDGET - RELEASE_COST, **options)
 
 
-def style_round(block, rng, fit, search):
+def length_floors(program, search, *, frontier=None):
+    """Keep the two axes fixed and select a denominator floor on search alone."""
+    front = frontier if frontier is not None else Frontier(BUDGET - RELEASE_COST)
+    recipe = program.params
+    spec = dict(recipe["style"], scores_api=True)
+    spec.pop("minimum", None)
+    texts = tuple(r.text for r in search)
+    truth = [row.label() for row in search]
+    raw = margin(recipe, texts)
+    lengths = _columns(texts)["words"] + 1
+    channels = None
+    if any(k in style.SIGNALS for k in style.inputs(spec)):
+        word = validation_sums(WORD_COUNTS, recipe["correction"]["weights"], texts)
+        channels = raw - word, word
+    for minimum in style.MINIMUMS:
+        if minimum == 2 and frontier is not None and recipe["style"] == spec:
+            continue  # The existing frontier already contains this exact program.
+        choice = spec if minimum == 2 else dict(spec, minimum=minimum)
+        params = dict(recipe, style=choice)
+        source = style.render(style.prefix(params), choice)
+        scores = raw * 16 // np.maximum(lengths, minimum)
+        predicted = style.labels(choice, scores, texts, channels)
+        score = summary(confusion(truth, predicted))["macro_f1"]
+        front.add(Program(source, score, params))
+    return front
+
+
+def style_round(block, rng, fit, search, *, adapt_lengths=True):
     """Refit an anchor or explore nearby tables before conditioning its boundaries."""
     if block < 2 or rng.random() < .45:
         # Keep candidate mutations and future checkpoint changes out of the cache.
@@ -449,6 +480,14 @@ def style_round(block, rng, fit, search):
         scales = style.SCALES if block < 2 else tuple(rng.sample(range(1, 129), 6))
         frontier = style_search(fit, search, base, modes=(mode,), smooth=smooth, scales=scales,
                                 signals=signals, scores_api=True)[mode]
+    if adapt_lengths and name.endswith("-separate"):
+        best = frontier.at(frontier.limit)
+        if best and "style" in best.params:
+            # Keep the original frontier, including any smaller fallback programs.
+            length_floors(best, search, frontier=frontier)
+            name += "-floor"
+    if adapt_lengths and block == 0:
+        name = "floor-refit"
     return asdict(Map("trigram", width, False)), alpha, name, frontier
 
 
@@ -490,7 +529,8 @@ def vector_round(step, rng, parents, train, search):
     return dict(kind=kind, width=width, presence=False), alpha, "vq-" + mode, frontier
 
 
-def generation(index, seed, parents, train, search, validation, trials=96, evolve=True):
+def generation(index, seed, parents, train, search, validation, trials=96, evolve=True, *,
+               refit=False, adapt_lengths=True):
     rng = random.Random(f"tone-v1:{seed}:{index}")
     scalar = [p for p in parents if "axes" not in p]
     block, slot = divmod(index - len(INITIAL), 6)
@@ -500,7 +540,8 @@ def generation(index, seed, parents, train, search, validation, trials=96, evolv
         mapping, alpha, mode, frontier = vector_round(2 * block + (slot == 4), rng, parents, train, search)
         formulas_tested = 0
     elif evolve and block >= 0 and slot == 5:
-        mapping, alpha, mode, frontier = style_round(block, rng, train, search)
+        mapping, alpha, mode, frontier = style_round(0 if refit else block, rng, train, search,
+                                                    adapt_lengths=adapt_lengths)
         formulas_tested = 0
     elif evolve and block >= 0 and slot == 3:
         width, alpha, strength, mode = correction_proposal(scalar, rng)

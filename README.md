@@ -2,7 +2,7 @@
 
 English | [简体中文](README-zh_CN.md) · [Training and migration](TRAINING.md) · [Research summary](research/HISTORY.md) · [Two-axis experiments](research/VECTORS.md)
 
-Classify the tone of one English reply in **1,024 bytes** of Python. The single release [src/tone.py](src/tone.py) includes the learned numeric weights. It runs offline with the standard library and uses no neural network.
+Classify the tone of one English reply in **1,021 bytes** of Python. The single release [src/tone.py](src/tone.py) includes the learned numeric weights. It runs offline with the standard library and uses no neural network.
 
 ## Quick start
 
@@ -27,8 +27,8 @@ predict("Great job.")              # friendly
 predict("Can we meet tomorrow?")  # neutral
 predict("You are an idiot!")      # hostile
 
-predict("sounds good.", scores=True)  # (88, 80)
-predict("Sounds good.", scores=True)  # (88, 90)
+predict("that seems good to me.", scores=True)  # (88, 80)
+predict("That seems good to me.", scores=True)  # (88, 90)
 ```
 
 ## How two coordinates work together
@@ -37,13 +37,15 @@ predict("Sounds good.", scores=True)  # (88, 90)
 
 **Direction** combines overlapping byte trigrams, hashed words and a learned adjustment for exclamation marks and digits. **Neutral width** depends on whether the first character is uppercase. Inside the band the answer is `neutral`. Outside it the sign determines `friendly` or `hostile`. Training selects both adjustments. The second has a small effect.
 
-For example, `sounds good.` and `Sounds good.` both score 88. The upper limits of their neutral bands are 80 and 90 respectively. This makes the first reply friendly and the second neutral, illustrating how sensitive the model is to writing style.
+For example, `that seems good to me.` and `That seems good to me.` both score 88. The upper limits of their neutral bands are 80 and 90 respectively. This makes the first reply friendly and the second neutral, illustrating how sensitive the model is to writing style.
+
+To limit amplification on short replies, divide by the larger of the word count plus one and the learned minimum of five. Lowercase `please` moved from hostile to neutral, but `sounds good.` also moved from friendly to neutral.
 
 ## Results and limits
 
-The round 685,742 model scored **53.25% accuracy** and **0.4939 macro-F1** on 2,064 validation replies reused for selection. It got two more replies right than its predecessor. Hostile detections stayed at 108 of 276 and false alarms rose from 183 to 184. Short-reply predictions were unchanged.
+The current model scored **53.34% accuracy** and **0.4951 macro-F1** on 2,064 validation replies reused for selection. The learned denominator floor affects only replies under four words. It corrected two more replies than round 685,742. Hostile detections stayed at 108 of 276 and false alarms fell from 184 to 181.
 
-Refitting on discussion groups gave macro-F1 of 0.4406 for the new procedure and 0.4412 for the previous one. The 95% interval for the difference includes zero. The classifier sees only one reply and still labels `Thank you!` hostile. Do not use it to moderate people automatically.
+Refitting on discussion groups raised macro-F1 from 0.4406 to 0.4445. Among short replies, the model made 40 fewer false alarms but detected five fewer hostile replies. It still labels `Thank you!` hostile. Do not use it to moderate people automatically.
 
 The [research summary](research/HISTORY.md) covers the byte limit, data, errors and historical results. The [reproducible comparison](research/VECTORS.md) tests one and two coordinates at different sizes.
 

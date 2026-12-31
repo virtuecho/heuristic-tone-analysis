@@ -150,6 +150,8 @@ def status(state, directory, *, details=False):
         elif recipe.get("codec") == "indexed":
             mode += "+indexed"
         if spec := recipe.get("style"):
+            if "minimum" in spec:
+                print(f"minimum_denominator={spec['minimum']}")
             extra = spec.get("evidence", {})
             mode += "+separate" if extra else "+" + spec["mode"]
             if extra:
@@ -281,20 +283,20 @@ def start_worker(groups):
     _groups = groups
 
 
-def worker_round(index, seed, parents):
+def worker_round(index, seed, parents, refit):
     from discovery.frontier.engine import generation
-    return generation(index, seed, parents, *_groups)
+    return generation(index, seed, parents, *_groups, refit=refit)
 
 
-def submit_round(pool, index, seed, parents):
+def submit_round(pool, index, seed, parents, refit):
     # Spawned workers must not receive Ctrl+C while still unpickling their inputs.
     # On POSIX the child inherits this mask. The coordinator restores its own
     # mask immediately after submit, so an interrupt during launch is delivered.
     if not hasattr(signal, "pthread_sigmask"):
-        return pool.submit(worker_round, index, seed, parents)
+        return pool.submit(worker_round, index, seed, parents, refit)
     mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
     try:
-        return pool.submit(worker_round, index, seed, parents)
+        return pool.submit(worker_round, index, seed, parents, refit)
     finally:
         signal.pthread_sigmask(signal.SIG_SETMASK, mask)
 
@@ -321,6 +323,13 @@ def search(args, groups, state):
     print(f"Search workers: {workers}. Ctrl+C stops without changing tone.py.", flush=True)
     pending = deque()
     window = 2 * workers if state["parents"] else workers
+    # Replay once, at the first scheduled style slot after an upgrade. Only
+    # the existence of a completed round matters, never its validation score.
+    refit_at = None
+    if "floor-refit" not in state.get("methods", {}):
+        first = len(engine.INITIAL) + 5
+        start = max(first, state["rounds"])
+        refit_at = start + (first - start) % 6
     with ExitStack() as stack:
         slots = worker_slots(stack, workers, groups) if workers > 1 else None
         while limit is None or state["rounds"] < limit:
@@ -329,11 +338,12 @@ def search(args, groups, state):
                 break
             index, parents = state["rounds"], state["parents"]
             if slots is None:
-                report, candidate = engine.generation(index, args.seed, parents, *groups)
+                report, candidate = engine.generation(index, args.seed, parents, *groups, refit=index == refit_at)
             else:
                 count = window if limit is None else min(window, limit - index)
                 for offset in range(len(pending), count):
-                    pending.append(submit_round(next(slots), index + offset, args.seed, parents))
+                    step = index + offset
+                    pending.append(submit_round(next(slots), step, args.seed, parents, step == refit_at))
                 report, candidate = pending.popleft().result()
             improved = checkpoint.advance(state, report, candidate, time.monotonic() - tick)
             if improved:

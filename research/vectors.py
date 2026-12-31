@@ -133,7 +133,7 @@ def rating_targets(fit):
 
 def select_style(fit, search, study="style"):
     base = engine.refit_tables(fit, search)
-    if study in ("ratings", "coverage", "word-band"):
+    if study in ("ratings", "coverage", "word-band", "floors"):
         fits = [(CURRENT, base, None)]
         if study == "ratings":
             y = rating_targets(fit)
@@ -149,6 +149,9 @@ def select_style(fit, search, study="style"):
             winners[name] = front.at(front.limit)
         if study == "word-band":
             winners.update(word_band.select(winners[CURRENT], search))
+        if study == "floors":
+            front = engine.length_floors(winners[CURRENT], search)
+            winners["floor-1024"] = front.at(front.limit)
         return winners, {}
     if study in ("releases", "joint"):
         winners = {BASELINE: base}
@@ -262,5 +265,7 @@ if __name__ == "__main__":
                        help="Weight word ID selection by fitting document frequency.")
     study.add_argument("--word-band", dest="adjust", action="store_const", const="word-band",
                        help="Use the word sum to control neutral width on a frozen direction.")
+    study.add_argument("--floors", dest="adjust", action="store_const", const="floors",
+                       help="Learn a minimum length denominator after both style adjustments.")
     args = parser.parse_args()
     print(json.dumps(run(args.data, args.workers, args.adjust), indent=2, sort_keys=True, allow_nan=False))

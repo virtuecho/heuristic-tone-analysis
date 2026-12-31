@@ -21,6 +21,8 @@ SIGNALS = {"positive": "m>0", "negative": "m<0", "active": "m!=0",
 EXPRESSIONS = TESTS | SIGNALS
 MODES = ("direction", "evidence", "both")
 SCALES = (4, 8, 16, 32, 64, 128)
+# A nonempty reply already has at least two in its denominator.
+MINIMUMS = range(2, 12)
 
 
 @lru_cache(maxsize=4)
@@ -75,7 +77,14 @@ def prefix(recipe):
     if tuple(recipe["tree"]) != ("ratio", "score", "words"):
         raise ValueError("Expected the length-normalized base")
     body = restore_prefix(recipe)
-    return body.replace("def predict(t):", "def predict(t):s=t.strip();", 1) + ";n=n*16//(len(s.split())+1);"
+    body = body.replace("def predict(t):", "def predict(t):s=t.strip();", 1)
+    spec = recipe.get("style", {})
+    if "minimum" not in spec:
+        # Keep older checkpoints byte-for-byte reproducible.
+        return body + ";n=n*16//(len(s.split())+1);"
+    minimum = integer(spec["minimum"], MINIMUMS.start + 1, MINIMUMS.stop - 1)
+    body = body.replace("t=t.strip().lower()", "t=s.lower()", 1)
+    return body + f";n=n*16//max({minimum},len(s.split())+1);"
 
 
 def inputs(spec):

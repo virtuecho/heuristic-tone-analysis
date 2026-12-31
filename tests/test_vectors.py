@@ -170,10 +170,14 @@ class VectorTests(unittest.TestCase):
         for signal in style.SIGNALS:
             spec = dict(mode="direction", features=[signal, "short"], points=[[4, -2], [14, -2],
                         [-400, -2], [300, -2]], evidence=dict(features=["lines"], values=[-6, -300]))
-            params = dict(recipe, style=spec)
-            labels = engine.predict_source(engine.rebuild(params), texts)
-            self.assertEqual(labels[:2], ["neutral", "neutral"])
-            self.assertEqual(engine.validation_labels(params, texts), labels)
+            for choice in (spec, dict(spec, minimum=5, scores_api=True)):
+                params = dict(recipe, style=choice)
+                labels = engine.predict_source(engine.rebuild(params), texts)
+                self.assertEqual(labels[:2], ["neutral", "neutral"])
+                self.assertEqual(engine.validation_labels(params, texts), labels)
+        for minimum in (True, 2, -1, 12, 3.5, "5"):
+            with self.assertRaises(ValueError):
+                engine.rebuild(dict(recipe, style=dict(spec, minimum=minimum)))
 
     def test_vector_winner_survives_restart_without_saving_text_or_executable_code(self):
         from discovery import train

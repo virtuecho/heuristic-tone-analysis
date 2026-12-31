@@ -61,11 +61,11 @@ class EntryTests(unittest.TestCase):
                 args = [sys.executable, "-I", "-S", str(p), *message.split()]
                 self.assertEqual(subprocess.check_output(args, cwd=d, text=True).strip(), label)
 
-    def test_round_685742_numeric_predictor(self):
+    def test_length_floor_numeric_predictor(self):
         import zlib
-        self.assertEqual(len(Path(tone.__file__).read_bytes()), 1024)
+        self.assertEqual(len(Path(tone.__file__).read_bytes()), 1021)
         self.assertEqual(sha256(Path(tone.__file__).read_bytes()).hexdigest(),
-                         "78da857514452b70ee412cfa4f24d49e2b8cafa7ee42e9981293fc9956f2c67e")
+                         "9821bcdb9b2333a13da872df0c1819306329f42ac64429981e044d24a04c190a")
         self.assertEqual((len(tone.W), len(tone.R)), (188, 24))
         weights = [(byte >> shift & 15) - 7 for byte in tone.W for shift in (0, 4)][:375]
         self.assertEqual(sum(w != 0 for w in weights), 216)
@@ -85,7 +85,7 @@ class EntryTests(unittest.TestCase):
             words = clean.split()
             ids = [zlib.crc32(w.strip(".,;:'?!()[]\"-").encode()) & 65535 for w in words]
             total = 4 * trigrams + sum(tone.R.get(i, 0) for i in ids)
-            score = 16 * total // (1 + len(words))
+            score = 16 * total // max(5, 1 + len(words))
             if text in boundaries:
                 self.assertEqual(score, boundaries[text])
             # Use the equivalent two boundaries instead of the deployed arithmetic.
@@ -97,20 +97,20 @@ class EntryTests(unittest.TestCase):
             self.assertEqual(tone.predict(text=text, scores=True), (2*(score-center), 2*half))
 
     def test_scores_show_an_independent_change_in_neutral_width(self):
-        self.assertEqual(tone.predict("sounds good.", scores=True), (88, 80))
-        self.assertEqual(tone.predict("Sounds good.", scores=True), (88, 90))
-        self.assertEqual(tone.predict("sounds good."), "friendly")
-        self.assertEqual(tone.predict("Sounds good."), "neutral")
-        # Only the non-uppercase band moved. Include its known failure at -82.
-        self.assertEqual(tone.predict("please", scores=True), (-82, 80))
-        self.assertEqual(tone.predict("Please", scores=True), (-82, 90))
-        self.assertEqual(tone.predict("please"), "hostile")
+        self.assertEqual(tone.predict("that seems good to me.", scores=True), (88, 80))
+        self.assertEqual(tone.predict("That seems good to me.", scores=True), (88, 90))
+        self.assertEqual(tone.predict("that seems good to me."), "friendly")
+        self.assertEqual(tone.predict("That seems good to me."), "neutral")
+        # The minimum denominator now moves both versions inside the band.
+        self.assertEqual(tone.predict("please", scores=True), (-6, 80))
+        self.assertEqual(tone.predict("Please", scores=True), (-6, 90))
+        self.assertEqual(tone.predict("please"), "neutral")
         self.assertEqual(tone.predict("Please"), "neutral")
 
     def test_published_diagnostics(self):
         pairs = contrasts.read_cases()
         rows = [r for split in threeway.REGRESSION for r in read_data(split)]
-        for fn, f1, passed in ((legacy.predict, 0.8219, 8), (tone.predict, 0.5307, 6)):
+        for fn, f1, passed in ((legacy.predict, 0.8219, 8), (tone.predict, 0.5193, 6)):
             matrix = threeway.confusion([y for y, _ in rows], [fn(x) for _, x in rows])
             self.assertEqual(round(threeway.summary(matrix)["macro_f1"], 4), f1)
             self.assertEqual(contrasts.score(pairs, fn)["all"]["passed"], passed)
@@ -314,7 +314,7 @@ class TrainingTests(unittest.TestCase):
         # Even finished jobs on the old population must not enter the checkpoint.
         submitted = []
 
-        def submit(worker, index, seed, parents):
+        def submit(worker, index, seed, parents, refit):
             submitted.append((index, len(parents)))
             report = dict(evaluated=1, ceilings={}, population=len(parents))
             candidate = None
@@ -338,6 +338,24 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual(max(i for i, _ in submitted), 6)
         self.assertEqual(state["evaluated"], 7)
         self.assertEqual([r["population"] for r in state["recent"]], [0, 0, 0, 1, 1, 1, 1])
+
+    def test_upgrade_refits_only_once_across_short_restarts(self):
+        def proposal(index, *args, refit=False):
+            mode = "floor-refit" if refit else "other"
+            return dict(evaluated=1, ceilings={}, mode=mode), None
+
+        with tempfile.TemporaryDirectory() as d, patch("builtins.print"), \
+                patch("discovery.frontier.engine.generation", side_effect=proposal) as generate:
+            state = checkpoint.fresh({})
+            state["rounds"] = 775427
+            for count in (2, 1, 7):
+                args = train.arguments(["--run-dir", d, "--workers", "1", "--rounds", str(count)])
+                train.search(args, ([], [], []), state)
+                state = checkpoint.read(d)
+            self.assertEqual([c.args[0] for c in generate.call_args_list if c.kwargs["refit"]], [775429])
+            self.assertEqual(state["methods"]["floor-refit"]["rounds"], 1)
+            self.assertEqual(state["rounds"], 775437)
+            self.assertEqual(state["evaluated"], 10)
 
     def test_length_adjustment_can_recover_a_smaller_table(self):
         from discovery.frontier import engine
@@ -464,48 +482,60 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual(bounds.round(4).tolist(), [-0.0151, 0.0422])
 
         from discovery.frontier import engine
-        _, prior = engine.generation(677953, train.DEFAULT_SEED, [], fit, search, dev)
+        _, prior = engine.generation(677953, train.DEFAULT_SEED, [], fit, search, dev, adapt_lengths=False)
         self.assertAlmostEqual(prior["search_macro_f1"], 0.49299337709117697)
         self.assertEqual(prior["validation"]["matrix"], [[599, 333, 67], [283, 390, 116], [47, 121, 108]])
-        # Both a fresh run and the long-run proposal refit the release from data.
-        for index in (13, 685741):
-            report, winner = engine.generation(index, train.DEFAULT_SEED, [], fit, search, dev)
-            self.assertEqual(report["mode"], "style-separate")
-            source = engine.rebuild(winner["recipe"])
-            self.assertEqual(source.split("def predict")[1], Path(tone.__file__).read_text().split("def predict")[1])
-            self.assertAlmostEqual(winner["search_macro_f1"], 0.49348224018142633)
-            self.assertEqual(winner["validation"]["matrix"], [[601, 330, 68], [283, 390, 116], [47, 121, 108]])
-            checked, scores = engine.verify_winner(winner, dev)
         old_labels, old_scores = engine.verify_winner(prior, dev)
-        self.assertEqual(checked, [tone.predict(r.text) for r in dev])
-        self.assertEqual(scores, [list(tone.predict(r.text, scores=True)) for r in dev])
+        _, original = engine.generation(685741, train.DEFAULT_SEED, [], fit, search, dev, adapt_lengths=False)
+        self.assertAlmostEqual(original["search_macro_f1"], 0.49348224018142633)
+        self.assertEqual(original["validation"]["matrix"], [[601, 330, 68], [283, 390, 116], [47, 121, 108]])
+        self.assertEqual(original["sha256"], "78da857514452b70ee412cfa4f24d49e2b8cafa7ee42e9981293fc9956f2c67e")
+        previous, prev_scores = engine.verify_winner(original, dev)
         with redirect_stdout(io.StringIO()) as output:
-            train.compare_scores(old_scores, scores)
-            train.score_errors(dev, scores)
+            train.compare_scores(old_scores, prev_scores)
+            train.score_errors(dev, prev_scores)
         self.assertIn("direction_changed=0 half_width_changed=128 both_changed=0", output.getvalue())
         self.assertIn("wrong_direction=291 nonneutral_inside=275 neutral_outside=399", output.getvalue())
         self.assertIn("distinct=420 conflicting=232 min_errors_from_pairs_alone=746/2064", output.getvalue())
+        self.assertEqual(sum(a != b for a, b in zip(old_labels, labels[n:])), 84)
+        diff = [(u, v, r.label(), tuple(pair))
+                for r, u, v, pair in zip(dev, old_labels, previous, prev_scores) if u != v]
+        self.assertCountEqual(diff, [("neutral", "friendly", "friendly", (82, 80))]*2
+                              + [("neutral", "hostile", "friendly", (-82, 80))])
+        spec = dict(original["recipe"]["style"])
+        del spec["evidence"]
+        only_direction = engine.validation_labels(dict(original["recipe"], style=spec), tuple(held[n:]))
+        self.assertEqual(sum(a != b for a, b in zip(previous, only_direction)), 6)
+        samples = bootstrap([r.discussion for r in dev], dev_labels, {"old": old_labels, "new": previous})
+        bounds = np.percentile(samples["new"] - samples["old"], [2.5, 97.5])
+        self.assertEqual(bounds.round(6).tolist(), [-0.000242, 0.001681])
+
+        # With a fresh run or a pre-upgrade snapshot, refit on the same local rows.
+        for index in (13, 775429):
+            report, winner = engine.generation(index, train.DEFAULT_SEED, [], fit, search, dev, refit=index != 13)
+            self.assertEqual(report["mode"], "floor-refit")
+            self.assertEqual(winner["recipe"]["style"], dict(original["recipe"]["style"], minimum=5))
+            self.assertAlmostEqual(winner["search_macro_f1"], 0.4944196090821867)
+            self.assertEqual(winner["validation"]["matrix"], [[601, 331, 67], [283, 392, 114], [47, 121, 108]])
+            self.assertEqual(engine.rebuild(winner["recipe"]), Path(tone.__file__).read_text())
+        checked, scores = engine.verify_winner(winner, dev)
+        self.assertEqual(checked, [tone.predict(r.text) for r in dev])
+        self.assertEqual(scores, [list(tone.predict(r.text, scores=True)) for r in dev])
+        self.assertTrue(all(a == b for r, a, b in zip(dev, prev_scores, scores) if len(r.text.split()) >= 4))
+        self.assertEqual([a[1] for a in scores], [a[1] for a in prev_scores])
+        self.assertEqual(sum(a != b for a, b in zip(previous, checked)), 3)
+        with redirect_stdout(io.StringIO()) as output:
+            train.compare_scores(prev_scores, scores)
+            train.score_errors(dev, scores)
+        self.assertIn("direction_changed=38 half_width_changed=0 both_changed=0", output.getvalue())
+        self.assertIn("wrong_direction=291 nonneutral_inside=275 neutral_outside=397", output.getvalue())
+        self.assertIn("distinct=414 conflicting=232 min_errors_from_pairs_alone=752/2064", output.getvalue())
         actual = [tone.predict(text) for text in held]
         self.assertEqual(actual, engine.validation_labels(winner["recipe"], tuple(held)))
         for t, label in zip(held, actual):
             d, width = tone.predict(t, scores=True)
             self.assertGreaterEqual(width, 0)
             self.assertEqual("neutral" if abs(d) <= width else "friendly" if d > 0 else "hostile", label)
-        old = engine.validation_labels(prior["recipe"], tuple(held[n:]))
-        self.assertEqual(old_labels, old)
-        self.assertEqual(sum(a != b for a, b in zip(old, labels[n:])), 84)
-        diff = [(u, v, r.label(), tone.predict(r.text, scores=True))
-                for r, u, v in zip(dev, old, actual[n:]) if u != v]
-        self.assertCountEqual(diff, [("neutral", "friendly", "friendly", (82, 80))]*2
-                              + [("neutral", "hostile", "friendly", (-82, 80))])
-        self.assertTrue(all(a == b for r, a, b in zip(dev, old, actual[n:]) if len(r.text.split()) <= 10))
-        spec = dict(winner["recipe"]["style"])
-        del spec["evidence"]
-        only_direction = engine.validation_labels(dict(winner["recipe"], style=spec), tuple(held[n:]))
-        self.assertEqual(sum(a != b for a, b in zip(actual[n:], only_direction)), 6)
-        samples = bootstrap([r.discussion for r in dev], dev_labels, {"old": old, "new": actual[n:]})
-        bounds = np.percentile(samples["new"] - samples["old"], [2.5, 97.5])
-        self.assertEqual(bounds.round(6).tolist(), [-0.000242, 0.001681])
 
     @staticmethod
     def dataset(path):

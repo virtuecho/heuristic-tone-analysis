@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文 · [训练与迁移](TRAINING-zh_CN.md) · [研究总结](research/HISTORY-zh_CN.md) · [双维实验](research/VECTORS-zh_CN.md)
 
-用一个 **1,024 字节**的 Python 文件判断一条英文回复是友善、中立还是有敌意。唯一的正式程序 [src/tone.py](src/tone.py) 内含训练所得的数值权重。预测完全离线，只用 Python 标准库，无需神经网络。
+用一个 **1,021 字节**的 Python 文件判断一条英文回复是友善、中立还是有敌意。唯一的正式程序 [src/tone.py](src/tone.py) 内含训练所得的数值权重。预测完全离线，只用 Python 标准库，无需神经网络。
 
 ## 快速开始
 
@@ -27,8 +27,8 @@ predict("Great job.")              # friendly
 predict("Can we meet tomorrow?")  # neutral
 predict("You are an idiot!")      # hostile
 
-predict("sounds good.", scores=True)  # (88, 80)
-predict("Sounds good.", scores=True)  # (88, 90)
+predict("that seems good to me.", scores=True)  # (88, 80)
+predict("That seems good to me.", scores=True)  # (88, 90)
 ```
 
 ## 两个维度怎样配合
@@ -37,13 +37,15 @@ predict("Sounds good.", scores=True)  # (88, 90)
 
 **方向**来自连续三个字节的片段、词的散列编号以及感叹号和数字的组合。**中立范围**随首字符是否大写而变。方向落在中立范围内时返回 `neutral`，超出后分别返回 `friendly` 或 `hostile`。两部分由训练数据选出，第二个维度对结果的影响较小。
 
-例如，`sounds good.` 和 `Sounds good.` 的方向分都是 88，中立范围的上限分别为 80 和 90。前者判为友善，后者判为中立。这也暴露了模型对书写习惯的敏感性。
+例如，`that seems good to me.` 和 `That seems good to me.` 的方向分都是 88，中立范围的上限分别为 80 和 90。前者判为友善，后者判为中立。这也暴露了模型对书写习惯的敏感性。
+
+为减轻短句分数放大的问题，归一化分母取「词数加一」和训练所得下限 5 中较大的值。小写的 `please` 从敌意改为中立，但 `sounds good.` 也从友善变成了中立。
 
 ## 表现与限制
 
-第 685,742 轮的模型在反复用于选型的 2,064 条验证回复上准确率为 **53.25%**，三类宏 F1 为 **0.4939**。与上一版相比多判对 2 条，敌意命中仍为 108/276，误报由 183 增至 184。短回复的预测没有变化。
+在反复用于选型的 2,064 条验证回复上，当前模型准确率为 **53.34%**，三类宏 F1 为 **0.4951**。与第 685,742 轮相比，训练器学到的长度下限只影响不足四个词的回复，多判对 2 条。敌意命中仍为 108/276，误报由 184 降至 181。
 
-按讨论分组重训时，新旧流程的宏 F1 分别为 0.4406 和 0.4412。差值的 95% 区间包含零，尚未显示稳定提升。模型只读一条回复，仍会把 `Thank you!` 判为敌意。请勿据此自动处罚用户。
+按讨论分组重训后，宏 F1 从 0.4406 升至 0.4445。短回复中，误报减少了 40 条，同时少识别出 5 条敌意回复。模型仍会把 `Thank you!` 判为敌意。请勿据此自动处罚用户。
 
 [研究总结](research/HISTORY-zh_CN.md)解释体积上限、训练数据、误差和历史结果。[复现实验](research/VECTORS-zh_CN.md)比较单轴、双轴及不同字节预算。
 

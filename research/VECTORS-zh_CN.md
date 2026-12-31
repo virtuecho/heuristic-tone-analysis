@@ -122,6 +122,12 @@
 
 [五折结果](results/word-band.json)中，原分步流程、固定 W0、词分数调节三者的汇总宏 F1 分别为 **0.44063、0.43401、0.43101**，短回复分别为 0.37148、0.37023、0.37023。相对原流程，词分数调节的宏 F1 变化为 −0.00962 [−0.01718, −0.00197]。敌意命中从 213 降至 208，误报从 595 升至 616。有一折选择倍率零。四折选择非零倍率，但整体结果不支持替换原流程。
 
+## 限制短回复的分数放大
+
+[长度归一化研究](https://ecommons.cornell.edu/entities/publication/a5ea04f7-4f3a-4945-a74c-349f813d6b3e)讨论了检索任务中不同长度的系统偏差。本项目的下限公式是针对回复分类的独立尝试。先按第 685,742 轮配置重训，再固定权重和条件修正，用内层搜索分区在 2 至 11 中选择 K。分母为 `max(K, 1 + 词数)`，K = 2 对非空回复等同于原公式。所有新候选计入分数接口，完整程序须符合 1,024 字节限制。
+
+[五折结果](results/floors.json)中，K 依次为 3、10、11、11、10。新程序为 970 至 1,017 字节。汇总宏 F1 从 0.44063 升至 0.44447，变化为 +0.00384 [按讨论配对重采样的 95% 区间 +0.00086, +0.00663]。准确率从 50.59% 升至 51.03%。797 条短回复的宏 F1 从 0.37148 升至 0.39703，误报由 178 降至 138，90 条敌意回复中的命中却从 33 降至 28。以往探索接触过这些分组，区间未计入多次试验。
+
 ## 复现实验
 
 以下命令将汇总结果输出到终端，不改动训练检查点。可加 `--workers 1` 降低内存需求。
@@ -136,6 +142,7 @@
 .tone/env/bin/python -m research.vectors --ratings
 .tone/env/bin/python -m research.vectors --coverage
 .tone/env/bin/python -m research.vectors --word-band
+.tone/env/bin/python -m research.vectors --floors
 ```
 
 ```powershell
@@ -148,4 +155,5 @@
 .\.tone\env\Scripts\python.exe -m research.vectors --ratings
 .\.tone\env\Scripts\python.exe -m research.vectors --coverage
 .\.tone\env\Scripts\python.exe -m research.vectors --word-band
+.\.tone\env\Scripts\python.exe -m research.vectors --floors
 ```
