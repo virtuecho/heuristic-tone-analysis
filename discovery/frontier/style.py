@@ -1,0 +1,194 @@
+"""Estimate separate direction and non-neutrality shifts from observable reply style."""
+from functools import lru_cache
+from itertools import combinations
+
+import numpy as np
+
+from benchmarks.evaluate import LABELS
+from discovery.frontier.axes import decisions
+from discovery.frontier.encoding import shortest
+from discovery.frontier.features import Map
+from discovery.frontier.linear import targets
+from discovery.frontier.pareto import EMPTY_GUARD, Frontier, Program
+from discovery.frontier.vector_codec import integer
+
+# Only fixed expressions can enter an exported program. No word vocabulary.
+MARKS = {"question": "?", "bang": "!", "quote": '"', "comma": ",", "lines": "\n", "colon": ":"}
+TESTS = {name: f"{mark!r} in s" for name, mark in MARKS.items()}
+TESTS.update(short="len(s.split())<=10", medium="len(s.split())<=32", period="s.endswith('.')",
+             upper="s[:1].isupper()", digits="any(map(str.isdigit,s))")
+SIGNALS = {"positive": "m>0", "negative": "m<0", "active": "m!=0",
+           "opposed": "b*m<0", "aligned": "b*m>0", "dominant": "abs(m)>abs(b)"}
+EXPRESSIONS = TESTS | SIGNALS
+MODES = ("direction", "evidence", "both")
+SCALES = (4, 8, 16, 32, 64, 128)
+
+
+@lru_cache(maxsize=4)
+def columns(texts):
+    clean = [s.strip() for s in texts]
+    data = {k: [m in s for s in clean] for k, m in MARKS.items()}
+    lengths = np.array([len(s.split()) for s in clean])
+    data.update(short=lengths <= 10, medium=lengths <= 32, period=[s.endswith(".") for s in clean],
+                upper=[s[:1].isupper() for s in clean], digits=[any(map(str.isdigit, s)) for s in clean])
+    return {name: np.array(v, dtype=np.int64) for name, v in data.items()}
+
+
+def states(features, names):
+    return sum(features[k].astype(np.int64, copy=False) << i for i, k in enumerate(names))
+
+
+def observations(texts, channels):
+    x = columns(tuple(texts))
+    if channels is None:
+        return x
+    b, m = channels
+    return dict(x, positive=m > 0, negative=m < 0, active=m != 0,
+                opposed=b*m < 0, aligned=b*m > 0, dominant=abs(m) > abs(b))
+
+
+def effects(state, count, y, smooth):
+    """Class log-lifts over independence with additive shrinkage of small cells."""
+    obs = np.bincount(state * 3 + y, minlength=count*3).reshape(count, 3)
+    expected = obs.sum(axis=1, keepdims=True) * obs.sum(axis=0) / len(y)
+    f, n, h = np.log((obs + smooth) / (expected + smooth)).T
+    return (f-h)/2, (f+h)/2 - n
+
+
+def points(lo, hi, d, e, mode, scale):
+    # d moves both boundaries together. e changes their separation.
+    if mode == "direction":
+        e = 0
+    elif mode == "evidence":
+        d = 0
+    low = lo + np.rint((e-d)*scale).astype(np.int64)
+    high = hi + np.rint((-e-d)*scale).astype(np.int64)
+    if np.any(low >= high):
+        return None
+    # Double the integer score so half-integer centers require no floating point.
+    return np.column_stack((-low-high-1, low-high+1))
+
+
+def prefix(recipe):
+    if tuple(recipe["tree"]) != ("ratio", "score", "words"):
+        raise ValueError("Expected the length-normalized base")
+    body, _ = shortest(Map(**recipe["mapping"]), recipe["weights"], recipe["bits"],
+                       correction=recipe.get("correction"))
+    return body.replace("def predict(t):", "def predict(t):s=t.strip();", 1) + ";n=n*16//(len(s.split())+1);"
+
+
+def inputs(spec):
+    return (*spec["features"], *spec.get("evidence", {}).get("features", ()))
+
+
+def index_expression(names):
+    if len(names) not in (1, 2) or any(k not in EXPRESSIONS for k in names):
+        raise ValueError("Unknown style state")
+    mask = EXPRESSIONS[names[0]]
+    if len(names) == 2:
+        mask = f"({mask})+2*({EXPRESSIONS[names[1]]})"
+    empty = sum(1 << i for i, k in enumerate(names) if k in ("short", "medium"))
+    return mask, empty
+
+
+def render(body, spec):
+    names = spec["features"]
+    mask, empty = index_expression(names)
+    if spec["mode"] not in MODES or len(spec["points"]) != 2**len(names):
+        raise ValueError("Invalid style table")
+    table = [(integer(d, -2**31, 2**31-1), integer(e, -2**31, 0)) for d, e in spec["points"]]
+    d, e = table[empty]
+    if any(k in ("opposed", "aligned", "dominant") for k in inputs(spec)):
+        body = body.replace(";n=n*16", ";b=n-m;n=n*16", 1)
+    if extra := spec.get("evidence"):
+        second, blank = index_expression(extra["features"])
+        if spec["mode"] != "direction" or len(extra["values"]) != 2**len(extra["features"]):
+            raise ValueError("Invalid evidence table")
+        evidence = [integer(v, -2**31, 0) for v in extra["values"]]
+        e = evidence[blank]
+        shift = str([a for a, _ in table]).replace(" ", "")
+        width = str(evidence).replace(" ", "")
+        code = f"d=2*n+{shift}[{mask}];e={width}[{second}];"
+    else:
+        data = str(table).replace(" ", "")
+        code = f"d,e={data}[{mask}];d+=2*n;"
+    if abs(d) + e > 0:
+        body = body.replace("def predict(t):", "def predict(t):" + EMPTY_GUARD, 1)
+    return body + code + "return('neutral','friendly','hostile')[(abs(d)+e>0)*(1+(d<0))]\n"
+
+
+def classify(scores, table, index, evidence=None):
+    values = table[index]
+    values[:, 0] += 2*scores
+    if evidence is not None:
+        values[:, 1] = evidence
+    return decisions(values, 0, 0)
+
+
+def labels(spec, scores, texts, channels=None):
+    x = observations(texts, channels)
+    evidence = None
+    if extra := spec.get("evidence"):
+        evidence = np.array(extra["values"])[states(x, extra["features"])]
+    pred = classify(scores, np.array(spec["points"]), states(x, spec["features"]), evidence)
+    return [LABELS[i] if text.strip() else "neutral" for text, i in zip(texts, pred)]
+
+
+def search(base, scores, fit, search_rows, limit, *, modes=MODES, scales=SCALES, smooth=10,
+           fit_channels=None, search_channels=None):
+    """Select small two-coordinate offsets. The base weights and cuts stay fixed."""
+    separate = "separate" in modes
+    initial = [mode for mode in MODES if mode in modes or (separate and mode == "direction")]
+    fronts = {mode: Frontier(limit) for mode in initial}
+    for front in fronts.values():
+        front.add(base)
+    recipe = base.params
+    body = prefix(recipe)
+    fit_x = observations(tuple(row.text for row in fit), fit_channels)
+    search_x = observations(tuple(row.text for row in search_rows), search_channels)
+    y, truth = targets(fit), targets(search_rows)
+    total = np.bincount(truth, minlength=3)
+
+    def add(front, spec, pred):
+        hits = np.bincount(truth[truth == pred], minlength=3)
+        score = float((2*hits / np.maximum(total + np.bincount(pred, minlength=3), 1)).mean())
+        front.add(Program(render(body, spec), score, dict(recipe, style=spec)))
+
+    for length in (1, 2):
+        for names in combinations(fit_x, length):
+            if fit_channels is not None and not any(k in SIGNALS for k in names):
+                continue
+            d, e = effects(states(fit_x, names), 2**length, y, smooth)
+            index = states(search_x, names)
+            for mode in initial:
+                for scale in scales:
+                    table = points(recipe["lo"], recipe["hi"], d, e, mode, scale)
+                    if table is None:
+                        continue
+                    pred = classify(scores, table, index)
+                    spec = dict(mode=mode, features=list(names), points=table.tolist(), scale=scale, smooth=smooth)
+                    add(fronts[mode], spec, pred)
+    if separate:
+        # Select the first axis on search, then learn a distinct observation
+        # for the neutral band. Keep the first stage as a fallback.
+        first = fronts["direction"].at(limit)
+        front = fronts["separate"] = Frontier(limit)
+        front.extend(fronts["direction"].points())
+        front.tried = fronts["direction"].tried
+        if first is not None and "style" in first.params:
+            spec = first.params["style"]
+            table = np.array(spec["points"])
+            index = states(search_x, spec["features"])
+            unused = [k for k in fit_x if k not in spec["features"]]
+            for length in (1, 2):
+                for names in combinations(unused, length):
+                    _, e = effects(states(fit_x, names), 2**length, y, smooth)
+                    second = states(search_x, names)
+                    for scale in scales:
+                        v = table[0, 1] + 2*np.rint(e*scale).astype(np.int64)
+                        if v.max() > 0 or v.max() == v.min():
+                            continue
+                        extra = dict(features=list(names), values=v.tolist(), scale=scale)
+                        pred = classify(scores, table, index, v[second])
+                        add(front, dict(spec, evidence=extra), pred)
+    return {mode: fronts[mode] for mode in modes}

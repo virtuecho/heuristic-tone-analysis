@@ -1,0 +1,964 @@
+{
+  "all": {
+    "discussions": 1127,
+    "models": {
+      "both-1024": {
+        "accuracy": 0.4971577066753289,
+        "macro_f1": 0.43218240223070786,
+        "matrix": [
+          [
+            1915,
+            935,
+            240
+          ],
+          [
+            1012,
+            937,
+            373
+          ],
+          [
+            193,
+            343,
+            209
+          ]
+        ]
+      },
+      "direction-1024": {
+        "accuracy": 0.49407178820854314,
+        "macro_f1": 0.4298463737369868,
+        "matrix": [
+          [
+            1909,
+            946,
+            235
+          ],
+          [
+            1020,
+            923,
+            379
+          ],
+          [
+            193,
+            342,
+            210
+          ]
+        ]
+      },
+      "evidence-1024": {
+        "accuracy": 0.49488387201559203,
+        "macro_f1": 0.432318568609825,
+        "matrix": [
+          [
+            1864,
+            1003,
+            223
+          ],
+          [
+            1003,
+            979,
+            340
+          ],
+          [
+            188,
+            353,
+            204
+          ]
+        ]
+      },
+      "release-refit": {
+        "accuracy": 0.49764495695955824,
+        "macro_f1": 0.43318446265619914,
+        "matrix": [
+          [
+            1911,
+            953,
+            226
+          ],
+          [
+            1032,
+            947,
+            343
+          ],
+          [
+            193,
+            346,
+            206
+          ]
+        ]
+      }
+    },
+    "n": 6157,
+    "paired": {
+      "both-1024 - direction-1024": {
+        "ci95": [
+          -0.004493948037647705,
+          0.009108595905975615
+        ],
+        "delta": 0.002336028493721054
+      },
+      "both-1024 - evidence-1024": {
+        "ci95": [
+          -0.006217230541351907,
+          0.00606334912138515
+        ],
+        "delta": -0.0001361663791171197
+      },
+      "both-1024 - release-refit": {
+        "ci95": [
+          -0.007871585028683136,
+          0.006286904456654365
+        ],
+        "delta": -0.0010020604254912802
+      },
+      "direction-1024 - release-refit": {
+        "ci95": [
+          -0.008164675466956439,
+          0.0013768451027251127
+        ],
+        "delta": -0.003338088919212334
+      },
+      "evidence-1024 - release-refit": {
+        "ci95": [
+          -0.005546080555015107,
+          0.0037222184496668816
+        ],
+        "delta": -0.0008658940463741605
+      }
+    }
+  },
+  "bootstrap": {
+    "draws": 2000,
+    "seed": 20261229,
+    "unit": "discussion"
+  },
+  "folds": [
+    {
+      "both-1024": {
+        "bytes": 995,
+        "cuts": [
+          -85,
+          8
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4582984130329228,
+        "sha256": "8771698338345eb775d4a8d1e06880a8fa8e512bd6adf8788d5a27dd035ee053",
+        "size": null,
+        "style": {
+          "features": [
+            "medium",
+            "aligned"
+          ],
+          "mode": "both",
+          "points": [
+            [
+              82,
+              -92
+            ],
+            [
+              77,
+              -113
+            ],
+            [
+              77,
+              -41
+            ],
+            [
+              35,
+              -77
+            ]
+          ],
+          "scale": 64,
+          "smooth": 10
+        },
+        "width": 375
+      },
+      "direction-1024": {
+        "bytes": 980,
+        "cuts": [
+          -85,
+          8
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4599877945554309,
+        "sha256": "2a39863cea447eece1173ec427dc284bbfad0731c18a2a5e02b65dd88377d75e",
+        "size": null,
+        "style": {
+          "features": [
+            "positive",
+            "aligned"
+          ],
+          "mode": "direction",
+          "points": [
+            [
+              78,
+              -92
+            ],
+            [
+              80,
+              -92
+            ],
+            [
+              22,
+              -92
+            ],
+            [
+              120,
+              -92
+            ]
+          ],
+          "scale": 32,
+          "smooth": 10
+        },
+        "width": 375
+      },
+      "evidence-1024": {
+        "bytes": 995,
+        "cuts": [
+          -85,
+          8
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4634262277587801,
+        "sha256": "3c9b0f56b425ca1a98222c8048940dca52bc1f77207c29ad118b08d9907d4714",
+        "size": null,
+        "style": {
+          "features": [
+            "medium",
+            "aligned"
+          ],
+          "mode": "evidence",
+          "points": [
+            [
+              76,
+              -92
+            ],
+            [
+              76,
+              -112
+            ],
+            [
+              76,
+              -40
+            ],
+            [
+              76,
+              -76
+            ]
+          ],
+          "scale": 64,
+          "smooth": 10
+        },
+        "width": 375
+      },
+      "release-refit": {
+        "bytes": 905,
+        "cuts": [
+          -85,
+          8
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.45225881881770635,
+        "sha256": "15125e62081c964f453661ae56483e3f94d040b1f16739031988cb8683810b53",
+        "size": null,
+        "width": 375
+      }
+    },
+    {
+      "both-1024": {
+        "bytes": 1020,
+        "cuts": [
+          -88,
+          13
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.43396503708278616,
+        "sha256": "973763556a4bd3c938181ce165b490e5c38b346319c3563cefff38645d93b48f",
+        "size": null,
+        "style": {
+          "features": [
+            "question",
+            "aligned"
+          ],
+          "mode": "both",
+          "points": [
+            [
+              134,
+              -104
+            ],
+            [
+              67,
+              -157
+            ],
+            [
+              -4,
+              -28
+            ],
+            [
+              -70,
+              -104
+            ]
+          ],
+          "scale": 128,
+          "smooth": 10
+        },
+        "width": 375
+      },
+      "direction-1024": {
+        "bytes": 977,
+        "cuts": [
+          -88,
+          13
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.434536942831563,
+        "sha256": "e42585b2ca1118416efb897c32fd20c78c2e9c98795591016a6f3b785fa8a9fc",
+        "size": null,
+        "style": {
+          "features": [
+            "question",
+            "positive"
+          ],
+          "mode": "direction",
+          "points": [
+            [
+              94,
+              -100
+            ],
+            [
+              16,
+              -100
+            ],
+            [
+              218,
+              -100
+            ],
+            [
+              160,
+              -100
+            ]
+          ],
+          "scale": 128,
+          "smooth": 10
+        },
+        "width": 375
+      },
+      "evidence-1024": {
+        "bytes": 981,
+        "cuts": [
+          -88,
+          13
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4186983278323586,
+        "sha256": "532dc6960a2159c5cb529f4f546703d861688f5cbd442085197f2b2821ca23c4",
+        "size": null,
+        "style": {
+          "features": [
+            "period",
+            "negative"
+          ],
+          "mode": "evidence",
+          "points": [
+            [
+              74,
+              -162
+            ],
+            [
+              74,
+              -100
+            ],
+            [
+              74,
+              -128
+            ],
+            [
+              74,
+              -70
+            ]
+          ],
+          "scale": 128,
+          "smooth": 10
+        },
+        "width": 375
+      },
+      "release-refit": {
+        "bytes": 901,
+        "cuts": [
+          -88,
+          13
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4149397145788279,
+        "sha256": "a5a02d32c3ff5d83f4de789bc11c96289d5443d1c0d4ae4c35c44ebc27df3087",
+        "size": null,
+        "width": 375
+      }
+    },
+    {
+      "both-1024": {
+        "bytes": 975,
+        "cuts": [
+          -55,
+          3
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4499132468401687,
+        "sha256": "02c8e36445ea8cdb168407bb095bbdc70ec5e25f4276072439b249c12b5cc639",
+        "size": null,
+        "style": {
+          "features": [
+            "short",
+            "opposed"
+          ],
+          "mode": "both",
+          "points": [
+            [
+              51,
+              -57
+            ],
+            [
+              52,
+              -58
+            ],
+            [
+              53,
+              -59
+            ],
+            [
+              48,
+              -56
+            ]
+          ],
+          "scale": 4,
+          "smooth": 10
+        },
+        "width": 375
+      },
+      "direction-1024": {
+        "bytes": 972,
+        "cuts": [
+          -55,
+          3
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.44962554919026215,
+        "sha256": "b2d6468b1004031c40ab441b8850c38bf25c36dbde312eba8af457e4c1ce08b1",
+        "size": null,
+        "style": {
+          "features": [
+            "digits",
+            "positive"
+          ],
+          "mode": "direction",
+          "points": [
+            [
+              51,
+              -57
+            ],
+            [
+              53,
+              -57
+            ],
+            [
+              55,
+              -57
+            ],
+            [
+              53,
+              -57
+            ]
+          ],
+          "scale": 4,
+          "smooth": 10
+        },
+        "width": 375
+      },
+      "evidence-1024": {
+        "bytes": 967,
+        "cuts": [
+          -55,
+          3
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.45073881963772733,
+        "sha256": "4c7e0ea66aca5173a484f163cd7180d7f8cfc65454bcffeb130becd7a0f6c0c5",
+        "size": null,
+        "style": {
+          "features": [
+            "short",
+            "positive"
+          ],
+          "mode": "evidence",
+          "points": [
+            [
+              51,
+              -57
+            ],
+            [
+              51,
+              -61
+            ],
+            [
+              51,
+              -57
+            ],
+            [
+              51,
+              -41
+            ]
+          ],
+          "scale": 32,
+          "smooth": 10
+        },
+        "width": 375
+      },
+      "release-refit": {
+        "bytes": 886,
+        "cuts": [
+          -55,
+          3
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4490022786416727,
+        "sha256": "d690300bd48cb39545a49a0a265affba7531f340ede8661731b8cddcfe033b66",
+        "size": null,
+        "width": 375
+      }
+    },
+    {
+      "both-1024": {
+        "bytes": 1009,
+        "cuts": [
+          -79,
+          -5
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.43757042950264796,
+        "sha256": "66cf6b6ab0ab31812a34376cdb0c3d1a59ec3c9ae4946a410d909bae1ce5986b",
+        "size": null,
+        "style": {
+          "features": [
+            "question",
+            "dominant"
+          ],
+          "mode": "both",
+          "points": [
+            [
+              94,
+              -66
+            ],
+            [
+              74,
+              -90
+            ],
+            [
+              71,
+              -61
+            ],
+            [
+              56,
+              -82
+            ]
+          ],
+          "scale": 32,
+          "smooth": 10
+        },
+        "width": 375
+      },
+      "direction-1024": {
+        "bytes": 966,
+        "cuts": [
+          -79,
+          -5
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4349620751218177,
+        "sha256": "8c51d64754ede7a047003f275fb423cbb0d82cafe1313774688f283c827e0f8b",
+        "size": null,
+        "style": {
+          "features": [
+            "period",
+            "positive"
+          ],
+          "mode": "direction",
+          "points": [
+            [
+              67,
+              -73
+            ],
+            [
+              83,
+              -73
+            ],
+            [
+              117,
+              -73
+            ],
+            [
+              135,
+              -73
+            ]
+          ],
+          "scale": 64,
+          "smooth": 10
+        },
+        "width": 375
+      },
+      "evidence-1024": {
+        "bytes": 1011,
+        "cuts": [
+          -79,
+          -5
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4352064638935034,
+        "sha256": "42f03693130f6e8eeb3867efa82a817faa4237c6a53f1b7f2a4e15fe8a0ffcb3",
+        "size": null,
+        "style": {
+          "features": [
+            "medium",
+            "aligned"
+          ],
+          "mode": "evidence",
+          "points": [
+            [
+              83,
+              -73
+            ],
+            [
+              83,
+              -79
+            ],
+            [
+              83,
+              -67
+            ],
+            [
+              83,
+              -59
+            ]
+          ],
+          "scale": 16,
+          "smooth": 10
+        },
+        "width": 375
+      },
+      "release-refit": {
+        "bytes": 923,
+        "cuts": [
+          -79,
+          -5
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4327103716239294,
+        "sha256": "a72897be06f886a7646cf970d6c13d6749b4ea53598c65d3cc992abd44493b1c",
+        "size": null,
+        "width": 375
+      }
+    },
+    {
+      "both-1024": {
+        "bytes": 970,
+        "cuts": [
+          -71,
+          19
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.473194837455542,
+        "sha256": "c9d01070143a1e99215f35e2b908b118aba56ff85e028032da7b0a7ee9519e95",
+        "size": null,
+        "style": {
+          "features": [
+            "bang",
+            "negative"
+          ],
+          "mode": "both",
+          "points": [
+            [
+              63,
+              -99
+            ],
+            [
+              39,
+              -91
+            ],
+            [
+              32,
+              -72
+            ],
+            [
+              20,
+              -78
+            ]
+          ],
+          "scale": 32,
+          "smooth": 10
+        },
+        "width": 375
+      },
+      "direction-1024": {
+        "bytes": 988,
+        "cuts": [
+          -71,
+          19
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.471179713699851,
+        "sha256": "fbf91fd8ce5c8428deea3a7b8eea927e18a60a97d71e302972797dd3b1c2da4c",
+        "size": null,
+        "style": {
+          "features": [
+            "short",
+            "opposed"
+          ],
+          "mode": "direction",
+          "points": [
+            [
+              51,
+              -89
+            ],
+            [
+              49,
+              -89
+            ],
+            [
+              51,
+              -89
+            ],
+            [
+              51,
+              -89
+            ]
+          ],
+          "scale": 32,
+          "smooth": 10
+        },
+        "width": 375
+      },
+      "evidence-1024": {
+        "bytes": 987,
+        "cuts": [
+          -71,
+          19
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.47214798934238905,
+        "sha256": "fb2f16400cb2370c0de27c5f8dc4882f2cd99182c9ab1879028dfd8e2e2e5bd7",
+        "size": null,
+        "style": {
+          "features": [
+            "comma",
+            "dominant"
+          ],
+          "mode": "evidence",
+          "points": [
+            [
+              51,
+              -113
+            ],
+            [
+              51,
+              -87
+            ],
+            [
+              51,
+              -51
+            ],
+            [
+              51,
+              -73
+            ]
+          ],
+          "scale": 64,
+          "smooth": 10
+        },
+        "width": 375
+      },
+      "release-refit": {
+        "bytes": 900,
+        "cuts": [
+          -71,
+          19
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4693771555040116,
+        "sha256": "155eb62833f1ff83e6a8b5ea79dfbe2ed068167e32d7c1b08b379bdeb0fa67c3",
+        "size": null,
+        "width": 375
+      }
+    }
+  ],
+  "labels": [
+    "friendly",
+    "neutral",
+    "hostile"
+  ],
+  "predictions_sha256": "e9e3d02cfe08acdc3b1a9758f97815a91530c07c41b67d2f47aef3bf67649df6",
+  "short": {
+    "discussions": 409,
+    "models": {
+      "both-1024": {
+        "accuracy": 0.424090338770389,
+        "macro_f1": 0.3794168689978557,
+        "matrix": [
+          [
+            196,
+            108,
+            70
+          ],
+          [
+            134,
+            111,
+            88
+          ],
+          [
+            32,
+            27,
+            31
+          ]
+        ]
+      },
+      "direction-1024": {
+        "accuracy": 0.40401505646173147,
+        "macro_f1": 0.3645496545613835,
+        "matrix": [
+          [
+            191,
+            109,
+            74
+          ],
+          [
+            132,
+            97,
+            104
+          ],
+          [
+            33,
+            23,
+            34
+          ]
+        ]
+      },
+      "evidence-1024": {
+        "accuracy": 0.410288582183187,
+        "macro_f1": 0.3702935137893822,
+        "matrix": [
+          [
+            182,
+            122,
+            70
+          ],
+          [
+            130,
+            114,
+            89
+          ],
+          [
+            33,
+            26,
+            31
+          ]
+        ]
+      },
+      "release-refit": {
+        "accuracy": 0.4002509410288582,
+        "macro_f1": 0.36223949376902936,
+        "matrix": [
+          [
+            187,
+            112,
+            75
+          ],
+          [
+            136,
+            98,
+            99
+          ],
+          [
+            34,
+            22,
+            34
+          ]
+        ]
+      }
+    },
+    "n": 797,
+    "paired": {
+      "both-1024 - direction-1024": {
+        "ci95": [
+          0.0001635701109640802,
+          0.029935482590087364
+        ],
+        "delta": 0.01486721443647221
+      },
+      "both-1024 - evidence-1024": {
+        "ci95": [
+          -0.0020579259116481202,
+          0.02060377132386161
+        ],
+        "delta": 0.009123355208473516
+      },
+      "both-1024 - release-refit": {
+        "ci95": [
+          0.0022723545221528226,
+          0.032106424881783405
+        ],
+        "delta": 0.01717737522882634
+      },
+      "direction-1024 - release-refit": {
+        "ci95": [
+          -0.008693109678956968,
+          0.013260462135999183
+        ],
+        "delta": 0.0023101607923541323
+      },
+      "evidence-1024 - release-refit": {
+        "ci95": [
+          -0.005587496043627853,
+          0.02159204504993222
+        ],
+        "delta": 0.008054020020352826
+      }
+    }
+  }
+}

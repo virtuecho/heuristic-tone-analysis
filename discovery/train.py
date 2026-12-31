@@ -148,6 +148,15 @@ def status(state, directory, *, details=False):
                 mode += "+length"
         elif recipe.get("codec") == "indexed":
             mode += "+indexed"
+        if spec := recipe.get("style"):
+            extra = spec.get("evidence", {})
+            mode += "+separate" if extra else "+" + spec["mode"]
+            if extra:
+                print(f"evidence_inputs={','.join(extra['features'])}")
+            levels = set(extra.get("values", [v for _, v in spec["points"]]))
+            print(f"state_inputs={','.join(spec['features'])} states={len(spec['points'])} "
+                  f"direction_levels={len(set(d for d, e in spec['points']))} "
+                  f"evidence_levels={len(levels)}")
         print(f"best_map={mode} width={mapping['width']} matches_src_tone_py={str(matches).lower()}")
         matrix = best["validation"]["matrix"]
         print(f"validation_hostile_found={matrix[2][2]}/{sum(matrix[2])} "

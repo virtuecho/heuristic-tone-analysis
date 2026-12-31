@@ -14,6 +14,29 @@ TEST = json.loads((RESULTS / "held-out.json").read_bytes())
 
 
 class ResultTests(unittest.TestCase):
+    def test_vector_studies_share_refits_and_count_complete_programs(self):
+        reference = None
+        for study in ("vectors", "style", "channels", "separate"):
+            report = json.loads((RESULTS / (study + ".json")).read_bytes())
+            self.assertEqual(len(report["folds"]), 5)
+            refits = [fold["release-refit"]["sha256"] for fold in report["folds"]]
+            reference = reference or refits
+            self.assertEqual(refits, reference)
+            for fold in report["folds"]:
+                for name, r in fold.items():
+                    if not name.startswith("float-"):
+                        self.assertLessEqual(r["bytes"], 4096 if name.endswith("-4096") else 1024)
+            for group, n in (("all", 6157), ("short", 797)):
+                results = report[group]["models"]
+                for row in results.values():
+                    metrics = summary(row["matrix"])
+                    self.assertEqual(metrics["n"], n)
+                    for key in ("macro_f1", "accuracy"):
+                        self.assertAlmostEqual(metrics[key], row[key])
+                for pair, stats in report[group]["paired"].items():
+                    a, b = pair.split(" - ")
+                    self.assertAlmostEqual(stats["delta"], results[a]["macro_f1"] - results[b]["macro_f1"])
+
     def test_grouped_frontier_coverage_and_scores(self):
         study = json.loads((RESULTS / "frontier.json").read_bytes())
         folds, scores = study["folds"], study["metrics"]

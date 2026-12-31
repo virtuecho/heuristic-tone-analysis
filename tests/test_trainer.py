@@ -61,11 +61,11 @@ class EntryTests(unittest.TestCase):
                 args = [sys.executable, "-I", "-S", str(p), *message.split()]
                 self.assertEqual(subprocess.check_output(args, cwd=d, text=True).strip(), label)
 
-    def test_round_345618_numeric_predictor(self):
+    def test_round_677954_numeric_predictor(self):
         import zlib
-        self.assertEqual(len(Path(tone.__file__).read_bytes()), 902)
+        self.assertEqual(len(Path(tone.__file__).read_bytes()), 991)
         self.assertEqual(sha256(Path(tone.__file__).read_bytes()).hexdigest(),
-                         "6df88c8808b9151edcf8339234223727a2fb969217b7529ff42db349b9d01f49")
+                         "e99748a1cd7ab6cc73aa011020ac99ce66ad16a75e1667091fd5c880edc3eac0")
         self.assertEqual((len(tone.W), len(tone.R)), (188, 24))
         weights = [(byte >> shift & 15) - 7 for byte in tone.W for shift in (0, 4)][:375]
         self.assertEqual(sum(w != 0 for w in weights), 216)
@@ -76,6 +76,7 @@ class EntryTests(unittest.TestCase):
         texts = ["", " \t\n", "a", "ab", " café! ", "Hi\nTHERE?!", "abc" * 200, *boundaries,
                  "(Idiot!)", "Idiot idiot", "I AGREE with you.", "Thank you!"]
         texts.extend(x for split in LOCAL for _, x in read_data(split))
+        texts.extend(f"  {first} {tail}  " for first in ("test", "Test") for tail in ("", "!", "3", "3!"))
         for text in texts:
             clean = text.strip().lower()
             data = clean.encode("utf8")
@@ -87,7 +88,11 @@ class EntryTests(unittest.TestCase):
             score = 16 * total // (1 + len(words))
             if text in boundaries:
                 self.assertEqual(score, boundaries[text])
-            expected = "hostile" if score <= -69 else "neutral" if score <= 22 else "friendly"
+            # Use the equivalent two boundaries instead of the deployed arithmetic.
+            center = { (False, False): -23, (True, False): -3,
+                       (False, True): -39, (True, True): -11 }["!" in text, any(c.isdigit() for c in text)]
+            half = 45 if text.strip()[:1].isupper() else 41
+            expected = "hostile" if score < center-half else "friendly" if score > center+half else "neutral"
             self.assertEqual(tone.predict(text=text), expected, text)
 
     def test_published_diagnostics(self):
@@ -400,7 +405,6 @@ class TrainingTests(unittest.TestCase):
         verify_formula(4 * byte_sum + word_sum, "score", 0.4682)
         result, labels = verify_formula(4 * byte_sum + word_sum, tree, 0.4861)
         self.assertEqual(result, (0.4896, -69, 22))
-        self.assertEqual(labels, [tone.predict(text) for text in held])
         self.assertEqual(threeway.confusion(dev_labels, labels[n:]),
                          [[581, 352, 66], [276, 395, 118], [44, 127, 105]])
         changes = list(zip(previous[n:], labels[n:], dev_labels))
@@ -416,6 +420,27 @@ class TrainingTests(unittest.TestCase):
                             {"old": previous[n:], "new": labels[n:]})
         bounds = np.percentile(samples["new"] - samples["old"], [2.5, 97.5])
         self.assertEqual(bounds.round(4).tolist(), [-0.0151, 0.0422])
+
+        from discovery.frontier import engine
+        # Both a fresh run and the long-run proposal refit the release from data.
+        for index in (13, 677953):
+            report, winner = engine.generation(index, train.DEFAULT_SEED, [], fit, search, dev)
+            self.assertEqual(report["mode"], "style-separate")
+            source = engine.rebuild(winner["recipe"])
+            self.assertEqual(source.split("def predict")[1], Path(tone.__file__).read_text().split("def predict")[1])
+            self.assertAlmostEqual(winner["search_macro_f1"], 0.49299337709117697)
+            self.assertEqual(winner["validation"]["matrix"], [[599, 333, 67], [283, 390, 116], [47, 121, 108]])
+            engine.verify_winner(winner, dev)
+        actual = [tone.predict(text) for text in held]
+        self.assertEqual(actual, engine.validation_labels(winner["recipe"], tuple(held)))
+        self.assertEqual(sum(a != b for a, b in zip(actual[n:], labels[n:])), 84)
+        spec = dict(winner["recipe"]["style"])
+        del spec["evidence"]
+        only_direction = engine.validation_labels(dict(winner["recipe"], style=spec), tuple(held[n:]))
+        self.assertEqual(sum(a != b for a, b in zip(actual[n:], only_direction)), 3)
+        samples = bootstrap([r.discussion for r in dev], dev_labels, {"old": labels[n:], "new": actual[n:]})
+        bounds = np.percentile(samples["new"] - samples["old"], [2.5, 97.5])
+        self.assertEqual(bounds.round(4).tolist(), [-0.0012, 0.015])
 
     @staticmethod
     def dataset(path):

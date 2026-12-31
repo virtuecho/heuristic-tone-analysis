@@ -13,7 +13,7 @@ from threadpoolctl import threadpool_limits
 from benchmarks import iac, threeway
 from benchmarks.evaluate import LABELS
 from discovery import train
-from discovery.frontier import axes, engine, features, linear, pareto, vector_codec
+from discovery.frontier import axes, engine, features, linear, pareto, style, vector_codec
 from research import estimates
 from research.frontier import partition
 
@@ -32,22 +32,6 @@ def configurations():
         else:
             for width in (4096, 65536):
                 yield kind, width, 256.
-
-
-def release_refit(fit, search):
-    """Fix round 345618's settings. Refit both sets of weights and the cuts."""
-    texts = tuple(r.text for r in fit + search)
-    y, n = linear.targets(fit), len(fit)
-    x = features.Corpus(texts, "trigram").counts(375)
-    w = engine.quantize(linear.fit_ridge(x[:n], y, False, 3579.93415), 4, 1.)
-    z = features.Corpus(texts, "word-trim").counts(features.ID_SPACE)
-    words, = linear.indexed_tables(z[:n], y, False, 42.56561, sizes=(24,))
-    extra = dict(weights=words, alpha=42.56561, residual=False, scale=4)
-    signal = x[n:] @ w * 4 + z[n:] @ engine.weight_vector(features.WORD_COUNTS, words)
-    lengths = np.array([len(r.text.split()) for r in search])
-    programs = engine.additive_programs(features.Map("trigram", 375, False), w.tolist(), 4, 3579.93415,
-                                        signal.astype(np.int64), linear.targets(search), lengths, extra)
-    return min((p for p in programs if p.params["tree"] != "score"), key=engine.rank)
 
 
 def select(fit, search):
@@ -79,7 +63,7 @@ def select(fit, search):
                     record = dict(kind=kind, width=width, alpha=alpha, length=length, search=f1,
                                   cuts=[shift, cut], coordinates=len(keep))
                     floating[mode] = record, keep, w[:, :cols]
-    winners = {BASELINE: release_refit(fit, search)}
+    winners = {BASELINE: engine.refit_tables(fit, search)}
     for cap in CAPS:
         for mode in MODES:
             winners[f"{mode}-{cap}"] = fronts[mode].at(cap-engine.RELEASE_COST)
@@ -109,6 +93,8 @@ def evaluate(selected, search, score):
         records[name] = dict(bytes=size, sha256=sha256(source.encode()).hexdigest(), search=p.score,
                              **params["mapping"], size=params.get("size"), length=params.get("length"),
                              cuts=params.get("cuts", [params.get("lo"), params.get("hi")]))
+        if "style" in params:
+            records[name]["style"] = params["style"]
         outputs[name] = labels
     for name, (record, keep, w) in floating.items():
         x = features.Corpus(texts, record["kind"]).counts(record["width"])
@@ -125,11 +111,24 @@ def evaluate(selected, search, score):
     return outputs, records
 
 
+def select_style(fit, search, study="style"):
+    base = engine.refit_tables(fit, search)
+    if study == "separate":
+        # Replay the proposal grid at round 677954. Each fold must relearn
+        # the features, both tables, offsets and evidence on its own data.
+        fronts = engine.style_search(fit, search, base, modes=(*style.MODES, "separate"), **engine.RELEASE_GRID)
+    else:
+        fronts = engine.style_search(fit, search, base, signals=study == "channels")
+    winners = {BASELINE: base, **{f"{mode}-1024": f.at(f.limit) for mode, f in fronts.items()}}
+    return winners, {}
+
+
 def fold_job(task):
-    i, directory, rows = task
+    i, directory, rows, adjust = task
     fit, search, score = partition(rows, i)
     with threadpool_limits(limits=1):
-        selected = select(axes.annotate(fit, directory), search)
+        selected = (select_style(fit, search, adjust) if adjust
+                    else select(axes.annotate(fit, directory), search))
         result = evaluate(selected, search, score)
     print(f"Completed fold {i}", file=sys.stderr, flush=True)
     return result
@@ -146,6 +145,11 @@ def summarize(rows, outputs):
     pairs = [("pair-1024", "line-1024"), ("pair-1024", "grid-1024"), ("multi-1024", "pair-1024"),
              ("pair-1024", BASELINE), ("multi-1024", BASELINE), ("float-pair", "float-line")]
     pairs.extend((f"{m}-4096", f"{m}-1024") for m in MODES)
+    if "both-1024" in outputs:
+        pairs = [(f"{name}-1024", BASELINE) for name in style.MODES]
+        pairs.extend([("both-1024", "direction-1024"), ("both-1024", "evidence-1024")])
+        if "separate-1024" in outputs:
+            pairs.extend(("separate-1024", name) for name in outputs if name != "separate-1024")
     diffs = {}
     for a, b in pairs:
         diffs[f"{a} - {b}"] = dict(delta=models[a]["macro_f1"] - models[b]["macro_f1"],
@@ -153,11 +157,11 @@ def summarize(rows, outputs):
     return dict(n=len(rows), discussions=len(set(groups)), models=models, paired=diffs)
 
 
-def run(directory, workers):
+def run(directory, workers, adjust=False):
     rows = iac.load(directory)[0]["train"]
     if len(rows) != 6157:
         raise ValueError("Expected the pinned IAC training partition")
-    tasks = [(i, directory, rows) for i in range(5)]
+    tasks = [(i, directory, rows, adjust) for i in range(5)]
     if workers == 1:
         folds = list(map(fold_job, tasks))
     else:
@@ -176,5 +180,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=train.HOME / "data")
     parser.add_argument("--workers", type=train.positive, default=min(5, train.available_cpus()))
+    study = parser.add_mutually_exclusive_group()
+    study.add_argument("--style", dest="adjust", action="store_const", const="style",
+                       help="Compare state-dependent shifts on fixed tables.")
+    study.add_argument("--channels", dest="adjust", action="store_const", const="channels",
+                       help="Require at least one observation of byte or word contributions.")
+    study.add_argument("--separate", dest="adjust", action="store_const", const="separate",
+                       help="Replay the two-stage search settings of round 677954.")
     args = parser.parse_args()
-    print(json.dumps(run(args.data, args.workers), indent=2, sort_keys=True, allow_nan=False))
+    print(json.dumps(run(args.data, args.workers, args.adjust), indent=2, sort_keys=True, allow_nan=False))

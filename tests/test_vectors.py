@@ -97,6 +97,40 @@ class VectorTests(unittest.TestCase):
                 engine.rebuild(dict(axes="multi", book=[[0]*16]*2, codes=codes, length=1,
                                     mapping=dict(kind="word-trim", width=4096, presence=False), cuts=[0, 1]))
 
+    def test_direction_and_evidence_can_move_independently(self):
+        import numpy as np
+        from discovery.frontier import style
+        d, e = np.array([2., -1.]), np.array([-1., 3.])
+        translate = style.points(-69, 22, d, e, "direction", 2)
+        widen = style.points(-69, 22, d, e, "evidence", 2)
+        self.assertEqual(translate.tolist(), [[54, -90], [42, -90]])
+        self.assertEqual(widen.tolist(), [[46, -94], [46, -78]])
+        self.assertIsNone(style.points(-1, 0, d, e, "both", 2))
+        # At the same direction score an independent feature changes the width.
+        spec = dict(features=["bang"], mode="direction", points=translate.tolist(),
+                    evidence=dict(features=["upper"], values=[-52, -56]))
+        self.assertEqual(style.labels(spec, np.zeros(3, dtype=int), ["a", "A", "a!"]),
+                         ["friendly", "neutral", "neutral"])
+        with self.assertRaises(ValueError):
+            style.render("", dict(spec, features=["untrusted()"]))
+        with self.assertRaises(ValueError):
+            style.render("", dict(spec, evidence=dict(features=["digits"], values=[0, "code"])))
+
+    def test_compiled_channel_gates_observe_the_same_sums_as_training(self):
+        import zlib
+        from discovery.frontier import engine, style
+        weights = sorted([[zlib.crc32(w.encode()) % 65536, v] for w, v in (("yes", 23), ("no", -9))])
+        recipe = dict(mapping=dict(kind="trigram", width=5, presence=False), weights=[1, 0, -2, 2, 0],
+                      bits=4, tree=["ratio", "score", "words"], correction=dict(weights=weights, scale=4))
+        texts = ("", "  ", "yes", "no", "yes!", "Yes 22", "1", "who?", "a\nno no", "xx!\u00a0yes")
+        for signal in style.SIGNALS:
+            spec = dict(mode="direction", features=[signal, "short"], points=[[4, -2], [14, -2],
+                        [-400, -2], [300, -2]], evidence=dict(features=["lines"], values=[-6, -300]))
+            params = dict(recipe, style=spec)
+            labels = engine.predict_source(engine.rebuild(params), texts)
+            self.assertEqual(labels[:2], ["neutral", "neutral"])
+            self.assertEqual(engine.validation_labels(params, texts), labels)
+
     def test_vector_winner_survives_restart_without_saving_text_or_executable_code(self):
         from discovery import train
         from discovery.frontier import axes, checkpoint, engine

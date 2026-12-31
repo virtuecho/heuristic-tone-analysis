@@ -11,13 +11,15 @@ import numpy as np
 
 from benchmarks.evaluate import LABELS
 from benchmarks.threeway import confusion, summary
-from discovery.frontier import axes, formulas, vector_codec
+from discovery.frontier import axes, formulas, style, vector_codec
 from discovery.frontier.encoding import complete, quantize, shortest
 from discovery.frontier.features import Corpus, ID_SPACE, INDEXED, KINDS, Map, WORD_COUNTS
 from discovery.frontier.linear import BITS, CLIPPING, fit_ridge, indexed_tables, targets
 from discovery.frontier.pareto import CAPS, EMPTY_GUARD, Frontier, calibrated
 
 BUDGET = max(CAPS)
+# Round 677954's proposal, without its fitted weights or selected features.
+RELEASE_GRID = dict(smooth=18, scales=(61, 70, 107, 16, 109, 84))
 CLI = """if __name__=='__main__':
  if'--train'in sys.argv[1:2]:sys.path[0]+='/..';import discovery.train as m;m.run()
  else:print(predict(' '.join(sys.argv[1:])))
@@ -61,6 +63,8 @@ def rebuild(recipe):
     """Reconstruct only from numeric data and whitelisted grammar tokens."""
     if "axes" in recipe:
         return release(vector_codec.render(recipe))
+    if "style" in recipe:
+        return release(style.render(style.prefix(recipe), recipe["style"]))
     mapping = Map(**recipe["mapping"])
     if "rate" in recipe.get("correction", {}) and recipe["tree"] != formulas.ROOT:
         raise ValueError("Rate normalization requires an additive margin")
@@ -332,6 +336,13 @@ def validation_labels(recipe, texts):
         values = formulas.values(recipe["tree"], dict(_columns(texts), score=sums))
     except OverflowError:
         return None  # Use arbitrary-precision Python for unusually long replies.
+    if "style" in recipe:
+        spec = recipe["style"]
+        channels = None
+        if any(k in style.SIGNALS for k in style.inputs(spec)):
+            word = validation_sums(WORD_COUNTS, recipe["correction"]["weights"], texts)
+            channels = sums - word, word
+        return style.labels(spec, values, texts, channels)
     indices = (values > recipe["lo"]).astype(int) + (values > recipe["hi"])
     return [LABELS[2-i] if text.strip() else "neutral" for i, text in zip(indices, texts)]
 
@@ -344,6 +355,69 @@ def verify_winner(candidate, validation):
     labels = predict_source(source, [r.text for r in validation])
     if summary(confusion([r.label() for r in validation], labels)) != candidate["validation"]:
         raise RuntimeError("Compiled predictor disagrees with validation. Previous checkpoint preserved.")
+
+
+def refit_tables(fit, search, width=375, alpha=3579.93415, strength=42.56561, size=24, scale=4):
+    """Refit the two tables and the cuts. Defaults reproduce round 345618."""
+    texts = tuple(r.text for r in fit + search)
+    y, n = targets(fit), len(fit)
+    x = _corpus(texts, "trigram").counts(width)
+    w = quantize(fit_ridge(x[:n], y, False, alpha), 4, 1.)
+    z = _corpus(texts, "word-trim").counts(ID_SPACE)
+    words = next(indexed_tables(z[:n], y, False, strength, sizes=(size,)), None)
+    if not words:
+        return None
+    extra = dict(weights=words, alpha=strength, residual=False, scale=scale)
+    signal = x[n:] @ w * scale + z[n:] @ weight_vector(WORD_COUNTS, words)
+    lengths = np.array([len(r.text.split()) for r in search])
+    programs = additive_programs(Map("trigram", width, False), w.tolist(), 4, alpha,
+                                 signal.astype(np.int64), targets(search), lengths, extra)
+    return min((p for p in programs if p.params["tree"] != "score"), key=rank, default=None)
+
+
+def style_search(fit, search, base, *, signals=False, **options):
+    texts = tuple(r.text for r in search)
+    recipe = base.params
+    if signals:
+        both = tuple(r.text for r in fit) + texts
+        byte = _corpus(both, "trigram").counts(recipe["mapping"]["width"]) @ recipe["weights"]
+        word = _corpus(both, WORD_COUNTS.kind).counts(ID_SPACE)
+        b = byte.astype(np.int64) * recipe["correction"]["scale"]
+        m = (word @ weight_vector(WORD_COUNTS, recipe["correction"]["weights"])).astype(np.int64)
+        n = len(fit)
+        options.update(fit_channels=(b[:n], m[:n]), search_channels=(b[n:], m[n:]))
+        sums = b[n:] + m[n:]
+    else:
+        sums = margin(recipe, texts)
+    scores = sums * 16 // (_columns(texts)["words"] + 1)
+    return style.search(base, scores, fit, search, BUDGET - RELEASE_COST, **options)
+
+
+def style_round(block, rng, fit, search):
+    """Refit an anchor or explore nearby tables before conditioning its boundaries."""
+    fixed = block < 2 or rng.random() < .45
+    width = 375 if fixed else rng.randint(160, 400)
+    alpha = 3579.93415 if fixed else round(2**rng.uniform(9, 13), 5)
+    strength = 42.56561 if fixed else round(2**rng.uniform(4, 10), 5)
+    size = 24 if fixed else rng.choice((12, 16, 24, 32, 40))
+    scale = 4 if fixed else rng.choice((1, 2, 4, 8))
+    base = refit_tables(fit, search, width, alpha, strength, size, scale)
+    signals = block % 2 == 1
+    name = "channels" if signals else "style"
+    frontier = Frontier(BUDGET - RELEASE_COST)
+    if base is not None and block == 0:
+        # Give a new run a chance to reproduce the release in round 14.
+        name = "style-separate"
+        frontier = style_search(fit, search, base, modes=("separate",), **RELEASE_GRID)["separate"]
+    elif base is not None:
+        mode = "both" if block == 1 else rng.choice(("both", "separate", "separate", "evidence"))
+        if mode == "separate":
+            name += "-separate"
+        smooth = 10 if block < 2 else rng.randint(1, 80)
+        scales = style.SCALES if block < 2 else tuple(rng.sample(range(1, 129), 6))
+        frontier = style_search(fit, search, base, modes=(mode,), smooth=smooth, scales=scales,
+                                signals=signals)[mode]
+    return asdict(Map("trigram", width, False)), alpha, name, frontier
 
 
 def vector_round(step, rng, parents, train, search):
@@ -392,6 +466,9 @@ def generation(index, seed, parents, train, search, validation, trials=96, evolv
     # simpler table or a two-feature margin from the validation step.
     if evolve and block >= 0 and slot in (1, 4):
         mapping, alpha, mode, frontier = vector_round(2 * block + (slot == 4), rng, parents, train, search)
+        formulas_tested = 0
+    elif evolve and block >= 0 and slot == 5:
+        mapping, alpha, mode, frontier = style_round(block, rng, train, search)
         formulas_tested = 0
     elif evolve and block >= 0 and slot == 3:
         width, alpha, strength, mode = correction_proposal(scalar, rng)
