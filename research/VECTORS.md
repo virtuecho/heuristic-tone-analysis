@@ -128,6 +128,14 @@ In the [five folds](results/word-band.json), pooled macro-F1 was **0.44063 for s
 
 The [five folds](results/floors.json) chose 3, 10, 11, 11 and 10. Files ranged from 970 to 1,017 bytes. Pooled macro-F1 rose from 0.44063 to 0.44447, a change of +0.00384 [paired 95% interval +0.00086, +0.00663]. Accuracy rose from 50.59% to 51.03%. For 797 short replies, macro-F1 rose from 0.37148 to 0.39703. False alarms fell from 178 to 138, but hostile hits fell from 33 to 28 of 90. The folds informed earlier exploration. Intervals omit multiple comparisons.
 
+## Can richer training signals help without adding inference code?
+
+We will compare the new floor procedure with three changes to the ridge fits. Keep the style counts, hard labels for scoring, discussion folds and complete byte budget fixed. The primary comparison uses adjacent words against the floor procedure. A unigram teacher controls for smoothing. A separate arm weights each fitting row by `1/(1+nicenasty_unsure)`, normalized to mean one. This field is a proxy. It does not give individual votes.
+
+For each held-out **fitting** group, fit a balanced logistic regression (C = 4) and sublinear word TF-IDF (minimum three documents, at most 50,000 features) on the other fitting groups only. Use unigrams alone or unigrams plus adjacent pairs. Average the true direction target with predicted friendly minus hostile probability. The compact predictor never reads the teacher, quote or survey fields. Report pooled macro-F1, short replies and hostile errors. Select nothing on outer scores.
+
+The design draws on [model compression](https://www.cs.cornell.edu/~caruana/compression.kdd06.pdf), [word pairs](https://aclanthology.org/P12-2018/) and [work on disagreement](https://aclanthology.org/2021.naacl-main.204/). The models here are non-neural. Results on other tasks do not establish gains on this one.
+
 ## Reproduction
 
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
