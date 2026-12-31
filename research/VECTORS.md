@@ -45,3 +45,11 @@ The [aggregate record](results/vectors.json) includes fold sizes, maps, threshol
 ```powershell
 .\.tone\env\Scripts\python.exe -m research.vectors
 ```
+
+## Follow-up plan · keeping the two original tables
+
+The 24 word IDs in the published fit gave a nonzero second word score for only 11 of the 158 short search replies in a pilot. Test an alternative using features available even when a reply hits no word ID. This follow-up reuses the same discussions after seeing the first results and a fit/search pilot.
+
+Refit the round 345,618 recipe on each fold. Preserve its direction score and global boundaries. Learn local direction and evidence adjustments from the **fit** label counts for each state of one or two binary observations. Try presence of a question mark, exclamation point, double quote, comma, line break, digit or colon, final period, uppercase initial, and length at most 10 or 32 words. For each state and class, take the log ratio of observed to independence-expected counts after adding 10 to both. Half the friendly minus hostile log ratio shifts direction. The average of those two log ratios minus the neutral log ratio adjusts evidence. With evidence alone, the center stays fixed. With direction alone, the width stays fixed.
+
+Select on inner macro-F1 at 1,024 bytes among the refit and adjustments with scale 4, 8, 16, 32, 64 or 128, rejecting reversed or collapsed boundaries. Compare direction only, evidence only and both. Use the previous verification, pooling and resampling procedure. Compare both against the unadjusted refit first. Separately report the same fixed procedure on the repeatedly used local development split for release review.
