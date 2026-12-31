@@ -172,7 +172,7 @@ At round **374,307** (seed `20261230`), the saved winner came from round **345,6
 
 Compared with round 130,196 the file grew by 209 bytes, correcting 345 errors and introducing 329. The macro-F1 difference was +0.0125. The 95% interval from [2,000 paired resamples](research/estimates.py) of whole discussions was [−0.0151, +0.0422]. It includes zero and excludes uncertainty from repeated model selection on validation data. Historical tests and reader data were left untouched.
 
-- On 249 replies with at most ten words, macro-F1 rose from 0.3495 to 0.4540. The model found 18 of 35 hostile short replies, up from 4, but false alarms rose from 16 to 53. On the other 1,815 replies macro-F1 rose from 0.4822 to 0.4911.
+- On 249 replies with at most ten words, macro-F1 rose from 0.3495 to 0.4540. The model found 18 of 35 hostile short replies, up from 4, but false alarms rose from 16 to 53. On the other 1,815 replies macro-F1 rose from 0.4822 to 0.4911. Exploratory paired 95% intervals for the differences were [+0.0291, +0.1894] across 131 discussions with short replies and [−0.0184, +0.0377] across 336 with longer replies.
 - Holding weights fixed and retuning cuts on search only, validation macro-F1 was 0.4561 for trigrams alone and 0.3277 for words alone with length normalization. The combined score reached 0.4682 without normalization and 0.4861 with it.
 - On 77 reused project examples macro-F1 rose from 0.2605 to 0.5307. Both answers were correct for 6 of 36 [contrast pairs](research/contrasts.tsv), up from 4. Only one of six sarcasm pairs passed.
 
