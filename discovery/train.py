@@ -1,6 +1,6 @@
 """Continuous, resumable local search for the single tone predictor."""
 import argparse
-from collections import deque
+from collections import Counter, defaultdict, deque
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import ExitStack
 from hashlib import sha256
@@ -217,6 +217,27 @@ def compare_scores(published, saved):
     print(f"scores n={len(saved)} direction_changed={direction} half_width_changed={width} both_changed={both}")
 
 
+def score_errors(rows, pairs):
+    """Describe saved scores on the observed rows. No fitted lookup table leaves this function."""
+    groups = defaultdict(Counter)
+    wrong_direction = inside = outside = 0
+    for row, (direction, width) in zip(rows, pairs, strict=True):
+        label = row.label()
+        groups[direction, width][label] += 1
+        if label == "neutral":
+            outside += abs(direction) > width
+        elif direction == 0 or (direction > 0) != (label == "friendly"):
+            wrong_direction += 1
+        else:
+            inside += abs(direction) <= width
+    # Within identical score pairs, any deterministic mapping must give
+    # every reply the same label. Even an in-sample majority loses the rest.
+    minimum = len(rows) - sum(max(counts.values()) for counts in groups.values())
+    print(f"checkpoint_errors wrong_direction={wrong_direction} nonneutral_inside={inside} neutral_outside={outside}")
+    print(f"checkpoint_pairs distinct={len(groups)} conflicting={sum(len(c) > 1 for c in groups.values())} "
+          f"min_errors_from_pairs_alone={minimum}/{len(rows)}")
+
+
 def review(args):
     """Read one atomic snapshot without taking the writer lock or advancing the run."""
     from discovery.frontier import engine
@@ -244,6 +265,8 @@ def review(args):
     compare_scores(published_scores, saved_scores)
     print("Reused validation data. Intervals omit model selection uncertainty.")
     compare_predictions("validation", rows, published, saved)
+    if saved_scores is not None:
+        score_errors(rows, saved_scores)
     for short, name in ((True, "short"), (False, "longer")):
         indices = [i for i, r in enumerate(rows) if (len(r.text.split()) <= 10) == short]
         if 0 < len(indices) < len(rows):

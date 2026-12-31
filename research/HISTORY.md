@@ -41,6 +41,20 @@ In a separate boundary check, both `please` and `Please` scored −82. Lowercase
 
 Only 6 of 36 [diagnostic pairs](contrasts.tsv) were both correct, unchanged. The [five-fold comparison](VECTORS.md) estimates search procedures using other splits. A larger byte limit by itself did not consistently raise performance. Independent evidence about unseen domains remains limited.
 
+## Why threshold changes have limits
+
+Round 685,742 made 965 errors on these 2,064 replies. The [read-only comparison](../TRAINING.md) partitions them into three disjoint groups.
+
+| Observation | Replies | Report field |
+| --- | ---: | --- |
+| The reply was friendly or hostile but direction had the wrong sign or was zero. No width can correct it. | 291 | `wrong_direction` |
+| Direction had the right sign but fell inside the neutral band. | 275 | `nonneutral_inside` |
+| A neutral reply fell outside the band. | 399 | `neutral_outside` |
+
+There were only **420 distinct (D, W) pairs** on validation. Of these, 232 occurred with several different labels. Any deterministic rule reading only the pair must give the same answer to every reply in a group. Even picking each group's most frequent true label in hindsight gives at most 1,318 correct replies, leaving **at least 746 errors**. This bound overlaps the breakdown above.
+
+The 63.86% ceiling applies only to these replies with both scores fixed. It uses the true labels, so it cannot serve as a measured predictor score or a limit on other 1,024-byte models. A useful next experiment is to preserve more information before rounding and addition, for example by feeding the word and byte contributions separately into the direction and width decisions.
+
 ## Earlier work and what it measured
 
 | Question | Main finding | Record |

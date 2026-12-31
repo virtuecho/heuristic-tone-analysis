@@ -481,7 +481,10 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual(scores, [list(tone.predict(r.text, scores=True)) for r in dev])
         with redirect_stdout(io.StringIO()) as output:
             train.compare_scores(old_scores, scores)
+            train.score_errors(dev, scores)
         self.assertIn("direction_changed=0 half_width_changed=128 both_changed=0", output.getvalue())
+        self.assertIn("wrong_direction=291 nonneutral_inside=275 neutral_outside=399", output.getvalue())
+        self.assertIn("distinct=420 conflicting=232 min_errors_from_pairs_alone=746/2064", output.getvalue())
         actual = [tone.predict(text) for text in held]
         self.assertEqual(actual, engine.validation_labels(winner["recipe"], tuple(held)))
         for t, label in zip(held, actual):
@@ -593,6 +596,17 @@ class TrainingTests(unittest.TestCase):
         self.assertIn("identical n=3 changed=0", text)
         self.assertIn("direction_changed=2 half_width_changed=2 both_changed=1", text)
         self.assertEqual(text.count("paired_ci95="), 1)
+        self.assertNotIn("private", text)
+
+    def test_score_diagnosis_includes_zero_ties_and_conflicting_labels(self):
+        from benchmarks.iac import Response
+        rows = [Response("group", str(i), "private", rating, False)
+                for i, rating in enumerate([1, -1, 0, 0, 1, -1])]
+        with redirect_stdout(io.StringIO()) as output:
+            train.score_errors(rows, [(0, 0), (-2, 2), (3, 2), (3, 2), (3, 2), (3, 2)])
+        text = output.getvalue()
+        self.assertIn("wrong_direction=2 nonneutral_inside=1 neutral_outside=2", text)
+        self.assertIn("distinct=3 conflicting=1 min_errors_from_pairs_alone=2/6", text)
         self.assertNotIn("private", text)
 
     def test_input_leakage_guard(self):
