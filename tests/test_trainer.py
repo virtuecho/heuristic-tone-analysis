@@ -61,34 +61,39 @@ class EntryTests(unittest.TestCase):
                 args = [sys.executable, "-I", "-S", str(p), *message.split()]
                 self.assertEqual(subprocess.check_output(args, cwd=d, text=True).strip(), label)
 
-    def test_round_130196_numeric_predictor(self):
-        self.assertEqual(len(tone.W), 161)
-        self.assertEqual(sha256(tone.W).hexdigest(),
-                         "c434683ee3e046d944bfd34ee0042b4b79225d709c66240e0cd81224f8d0d526")
-        weights = [(byte >> shift & 15) - 7 for byte in tone.W for shift in (0, 4)][:321]
-        # Synthetic strings hit each cut and the integer immediately above it.
-        boundaries = {"you we you.": -246, "you you to.": -245,
-                      "a" * 19 + "!!!!": 223, "I think we agree.": 224}
-        texts = ["", " \t\n", "a", "ab", " café! ", "Hi\nTHERE?!", "abc" * 200, *boundaries]
+    def test_round_345618_numeric_predictor(self):
+        import zlib
+        self.assertEqual(len(Path(tone.__file__).read_bytes()), 902)
+        self.assertEqual(sha256(Path(tone.__file__).read_bytes()).hexdigest(),
+                         "6df88c8808b9151edcf8339234223727a2fb969217b7529ff42db349b9d01f49")
+        self.assertEqual((len(tone.W), len(tone.R)), (188, 24))
+        weights = [(byte >> shift & 15) - 7 for byte in tone.W for shift in (0, 4)][:375]
+        self.assertEqual(sum(w != 0 for w in weights), 216)
+        boundaries = {"see this see to is me how see you we see be": -69,
+                      "to am I see you I so am an how it and now he this it so you": -68,
+                      "this an am and see we to me me I be it to": 22,
+                      "you see it and and we see an it is me I I see we am it to": 23}
+        texts = ["", " \t\n", "a", "ab", " café! ", "Hi\nTHERE?!", "abc" * 200, *boundaries,
+                 "(Idiot!)", "Idiot idiot", "I AGREE with you.", "Thank you!"]
         texts.extend(x for split in LOCAL for _, x in read_data(split))
         for text in texts:
-            clean = text.strip()
-            data = clean.lower().encode("utf8")
-            buckets = [((31 * data[i - 2] + data[i - 1]) * 31 + data[i]) % 321
-                       for i in range(2, len(data))]
-            total = sum(weights[i] for i in buckets)
-            penalty = 16 * clean.count("?") // (1 + abs(total))
-            adjusted = 16 * total // (1 + penalty)
-            score = 16 * adjusted // (1 + abs(total + clean.count("!")))
+            clean = text.strip().lower()
+            data = clean.encode("utf8")
+            trigrams = sum(weights[((31 * a + b) * 31 + c) % 375]
+                           for a, b, c in zip(data, data[1:], data[2:]))
+            words = clean.split()
+            ids = [zlib.crc32(w.strip(".,;:'?!()[]\"-").encode()) & 65535 for w in words]
+            total = 4 * trigrams + sum(tone.R.get(i, 0) for i in ids)
+            score = 16 * total // (1 + len(words))
             if text in boundaries:
                 self.assertEqual(score, boundaries[text])
-            expected = "hostile" if score <= -246 else "neutral" if score <= 223 else "friendly"
+            expected = "hostile" if score <= -69 else "neutral" if score <= 22 else "friendly"
             self.assertEqual(tone.predict(text=text), expected, text)
 
     def test_published_diagnostics(self):
         pairs = contrasts.read_cases()
         rows = [r for split in threeway.REGRESSION for r in read_data(split)]
-        for fn, f1, passed in ((legacy.predict, 0.8219, 8), (tone.predict, 0.2605, 4)):
+        for fn, f1, passed in ((legacy.predict, 0.8219, 8), (tone.predict, 0.5307, 6)):
             matrix = threeway.confusion([y for y, _ in rows], [fn(x) for _, x in rows])
             self.assertEqual(round(threeway.summary(matrix)["macro_f1"], 4), f1)
             self.assertEqual(contrasts.score(pairs, fn)["all"]["passed"], passed)
@@ -347,7 +352,8 @@ class TrainingTests(unittest.TestCase):
 
         weights, current = refit(features.Corpus(texts, "trigram"), 321, 2048, 1.0, bits=4)
         packed = np.pad(weights + 7, (0, 1)).reshape(-1, 2) @ [1, 16]
-        self.assertEqual(packed.tolist(), list(tone.W))
+        self.assertEqual(sha256(bytes(packed.astype("u1"))).hexdigest(),
+                         "c434683ee3e046d944bfd34ee0042b4b79225d709c66240e0cd81224f8d0d526")
         adjusted = ("ratio", "score", ("ratio", "question", "score"))
         denominator = ("+", "score", "bang")
         verify_formula(current, "score", 0.4676)
@@ -355,13 +361,29 @@ class TrainingTests(unittest.TestCase):
         verify_formula(current, tree, 0.4734, question=np.zeros_like(current))
         result, labels = verify_formula(current, tree, 0.4736)
         self.assertEqual(result, (0.4685, -246, 223))
+        previous = labels
+        self.assertEqual(threeway.confusion(dev_labels, previous[n:]),
+                         [[578, 330, 91], [284, 387, 118], [66, 110, 100]])
+
+        weights, byte_sum = refit(features.Corpus(texts, "trigram"), 375, 3579.93415, 1.0, bits=4)
+        self.assertEqual((np.pad(weights + 7, (0, 1)).reshape(-1, 2) @ [1, 16]).tolist(), list(tone.W))
+        words = features.Corpus(texts, "word-trim").counts(features.ID_SPACE)
+        pairs, = linear.indexed_tables(words[:len(fit)], fit_labels, False, 42.56561, (24,))
+        self.assertEqual(dict(pairs), tone.R)
+        word_sum = (words[len(fit):, [k for k, _ in pairs]] @ [v for _, v in pairs]).astype(np.int64)
+        tree = ("ratio", "score", "words")
+        verify_formula(byte_sum, tree, 0.4561)
+        verify_formula(word_sum, tree, 0.3277)
+        verify_formula(4 * byte_sum + word_sum, "score", 0.4682)
+        result, labels = verify_formula(4 * byte_sum + word_sum, tree, 0.4861)
+        self.assertEqual(result, (0.4896, -69, 22))
         self.assertEqual(labels, [tone.predict(text) for text in held])
         self.assertEqual(threeway.confusion(dev_labels, labels[n:]),
-                         [[578, 330, 91], [284, 387, 118], [66, 110, 100]])
+                         [[581, 352, 66], [276, 395, 118], [44, 127, 105]])
         changes = list(zip(previous[n:], labels[n:], dev_labels))
-        self.assertEqual(sum(old != y == new for old, new, y in changes), 306)
-        self.assertEqual(sum(old == y != new for old, new, y in changes), 302)
-        for short, count, expected in ((True, 249, [0.4468, 0.3495]), (False, 1815, [0.4760, 0.4822])):
+        self.assertEqual(sum(old != y == new for old, new, y in changes), 345)
+        self.assertEqual(sum(old == y != new for old, new, y in changes), 329)
+        for short, count, expected in ((True, 249, [0.3495, 0.4540]), (False, 1815, [0.4822, 0.4911])):
             subset = [r for row, r in zip(dev, changes) if (len(row.text.split()) <= 10) == short]
             self.assertEqual(len(subset), count)
             old, new, truth = zip(*subset)
@@ -370,7 +392,7 @@ class TrainingTests(unittest.TestCase):
         samples = bootstrap([r.discussion for r in dev], dev_labels,
                             {"old": previous[n:], "new": labels[n:]})
         bounds = np.percentile(samples["new"] - samples["old"], [2.5, 97.5])
-        self.assertEqual(bounds.round(4).tolist(), [-0.0244, 0.0235])
+        self.assertEqual(bounds.round(4).tolist(), [-0.0151, 0.0422])
 
     @staticmethod
     def dataset(path):

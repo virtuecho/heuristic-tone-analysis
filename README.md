@@ -6,7 +6,7 @@ English | [简体中文](./README-zh_CN.md)
 
 heuristic-tone-analysis is an offline tone classifier for English replies. Given a single reply, it predicts `friendly`, `neutral`, or `hostile` using only the text of that reply.
 
-The project explores how well a classifier can recognize tone when the entire program must fit in **1,024 bytes**. The current [`src/tone.py`](src/tone.py) fits 321 learned weights, their decoder, the scoring formula and the command-line interface into **693 UTF-8 bytes**. This count excludes the Python interpreter, training tools, data and checkpoints.
+The project explores how well a classifier can recognize tone when the entire program must fit in **1,024 bytes**. The current [`src/tone.py`](src/tone.py) fits 375 byte-trigram weights and 24 word weights, their decoder, the scoring formula and the command-line interface into **902 UTF-8 bytes**. This count excludes the Python interpreter, training tools, data and checkpoints.
 
 The repository includes a trained model, so you can make predictions immediately. You can also run a local search for better weights and scoring formulas. Training saves results to a checkpoint and leaves `src/tone.py` unchanged.
 
@@ -150,30 +150,31 @@ Workers reuse text features and compute future rounds in parallel. If an earlier
 
 ## How the classifier works
 
-[Ridge regression](discovery/frontier/linear.py) with α = 2048 fits 321 weights. [Quantization](discovery/frontier/encoding.py) scales the largest absolute coefficient to 7, then rounds to signed integers. Of the 321 weights, 216 are nonzero. Adding 7 lets two weights share a byte. The 161 bytes, including one unused nibble, are compressed with zlib and encoded in Base85.
+Two [ridge fits](discovery/frontier/linear.py) learn independently from the same training labels. Both tables and their decoders live in [tone.py](src/tone.py).
 
-1. Strip the reply, lowercase it and encode it as UTF-8. Each overlapping three-byte window `a, b, c` contributes the weight at `(961*a + 31*b + c) % 321`. Repeats count. Different windows can collide. Call the sum `S`.
-2. Count ASCII question marks `q` and exclamation marks `e`. The [selected expression](discovery/frontier/formulas.py) computes `P = 16*q // (1+abs(S))`, then `A = 16*S // (1+P)` and finally `16*A // (1+abs(S+e))`. Each division rounds down.
-3. Scores ≤ −246 give `hostile`, scores ≥ 224 give `friendly` and all others give `neutral`. For a reply without either punctuation mark this simplifies to `S ≤ −23` for hostile and `S ≥ 7` for friendly. Inputs shorter than three encoded bytes are neutral.
+1. Strip the reply, lowercase it and encode as UTF-8. Each overlapping three-byte window `a, b, c` contributes the weight at `(961*a + 31*b + c) % 375`. Call the sum `B`. With α = 3579.93415, 216 of the 375 four-bit weights are nonzero.
+2. Split the lowercase reply on whitespace and trim selected punctuation from each word. Look up the low 16 bits of CRC32 of its UTF-8 bytes. With α = 42.56561, keep the 24 IDs with the largest absolute coefficients and their signed eight-bit weights. Other IDs contribute zero. Call the sum `M`. Both tables count repeats and allow hash collisions.
+3. For `L` words compute `16*(4*B+M)//(1+L)`, rounding down. Scores ≤ −69 give hostile, scores ≥ 23 give friendly and the rest give neutral. Blank input scores zero.
 
-“Great job.” has `S = 8` and scores 227. “Thank you.” scores −228. Changing the period to an exclamation mark makes “Thank you!” score −256, a false alarm.
+“I agree with you.” has `B = −11` and `M = 95`, scoring 163 for friendly. “Thank you!” scores −214 and is still mislabeled hostile.
 
 ## What changed in the local run
 
-At round **166,762** (seed `20261230`), the saved winner was still round **130,196**. It scored 0.4685 macro-F1 on the search split. The table compares complete programs on the same 2,064 validation replies from 348 IAC discussions, using the [human rating thresholds](research/PROTOCOL.md).
+At round **374,307** (seed `20261230`), the saved winner came from round **345,618**. It scored 0.4896 macro-F1 on the search split. The table compares complete programs on the same 2,064 validation replies from 348 IAC discussions, using the [human rating thresholds](research/PROTOCOL.md).
 
 | Program | Bytes | Macro-F1 | Accuracy | Hostile found / 276 | False alarms |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Earlier lexical rules | 1,024 | 0.2925 | 40.0% | 16 | 47 |
 | Round 3,713 | 883 | 0.4633 | 51.3% | 88 | 179 |
 | Round 25,789 | 977 | 0.4728 | 51.4% | 113 | 250 |
-| Round 130,196 (current) | 693 | 0.4736 | 51.6% | 100 | 209 |
+| Round 130,196 | 693 | 0.4736 | 51.6% | 100 | 209 |
+| Round 345,618 (current) | 902 | 0.4861 | 52.4% | 105 | 184 |
 
-**The clear gain is size.** The current file saves 284 bytes (29.1%). It corrected 306 predictions and introduced 302 errors. Friendly, neutral and hostile F1 are 0.5999, 0.4790 and 0.3419. Compared with round 25,789, the macro-F1 difference is +0.0008. The 95% interval from [2,000 paired resamples](research/estimates.py) of whole discussions is [−0.0244, +0.0235]. It includes zero and excludes uncertainty from repeated model selection. This review left the IAC and UCC test splits and the reader study untouched.
+Compared with round 130,196 the file grew by 209 bytes, correcting 345 errors and introducing 329. The macro-F1 difference was +0.0125. The 95% interval from [2,000 paired resamples](research/estimates.py) of whole discussions was [−0.0151, +0.0422]. It includes zero and excludes uncertainty from repeated model selection on validation data. Historical tests and reader data were left untouched.
 
-- **Short replies.** On the 249 validation replies with at most ten whitespace-separated words, macro-F1 fell from 0.4468 to 0.3495. On the other 1,815 it rose from 0.4760 to 0.4822.
-- **Formula comparison.** Keeping the same weights and retuning thresholds on the search split gave validation macro-F1 of 0.4676 for `S`, 0.4734 with `P` fixed to zero and 0.4736 with both punctuation counts.
-- **Diagnostics.** On 77 reused project examples, macro-F1 fell from 0.3813 to 0.2605. On 36 [contrast pairs](research/contrasts.tsv), the number with both answers correct rose from 2 to 4. None of the six sarcasm pairs passed.
+- On 249 replies with at most ten words, macro-F1 rose from 0.3495 to 0.4540. The model found 18 of 35 hostile short replies, up from 4, but false alarms rose from 16 to 53. On the other 1,815 replies macro-F1 rose from 0.4822 to 0.4911.
+- Holding weights fixed and retuning cuts on search only, validation macro-F1 was 0.4561 for trigrams alone and 0.3277 for words alone with length normalization. The combined score reached 0.4682 without normalization and 0.4861 with it.
+- On 77 reused project examples macro-F1 rose from 0.2605 to 0.5307. Both answers were correct for 6 of 36 [contrast pairs](research/contrasts.tsv), up from 4. Only one of six sarcasm pairs passed.
 
 After setup, run the [reproduction checks](tests/test_trainer.py) to refit the selected tables and verify predictions, scores and uncertainty without a private checkpoint or a full search.
 
@@ -195,7 +196,7 @@ In [five-fold cross-validation](research/FRONTIER.md) on 6,157 training replies 
 
 ## Historical benchmarks
 
-The following tables describe [archived controls](benchmarks/legacy). “Tone” refers to the previous 997-byte rules before adding the training entry point. The current 693-byte model has no score in these tables.
+The following tables describe [archived controls](benchmarks/legacy). “Tone” refers to the previous 997-byte rules before adding the training entry point. The current 902-byte model has no score in these tables.
 
 ### Three-class evaluation on forum replies
 

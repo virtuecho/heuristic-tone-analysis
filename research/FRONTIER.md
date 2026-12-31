@@ -8,7 +8,7 @@ English | [简体中文](FRONTIER-zh_CN.md) · [Project home](../README.md) · [
 
 We used only the original IAC training partition. Five folds each used three groups for fitting, one for selection and the remaining group for scoring. All replies from one discussion stay together. Each reply received one out-of-fold prediction per feasible comparison. We pooled confusion counts, then averaged F1 across the three [attitude bands](PROTOCOL.md). Each class counts equally. The search column instead averages five inner scores without weighting.
 
-These results measure **search procedures**. The 693-byte public predictor used a different fitting and selection schedule. Its 0.4736 validation score on another split cannot be ranked against this table. The original IAC test, UCC and reader study were excluded. Prior development used this domain and a pilot used the training partition, so these comparisons remain exploratory.
+These results measure **search procedures**. The earlier 693-byte predictor used a different fitting and selection schedule. Its 0.4736 validation score on another split cannot be ranked against this table. The original IAC test, UCC and reader study were excluded. Prior development used this domain and a pilot used the training partition, so these comparisons remain exploratory.
 
 - `indexed` fits ridge on 16-bit word IDs. It stores only the largest absolute coefficients as signed bytes plus the IDs. A word can share its ID with another word. The model has no order information beyond token boundaries. A punctuation-trimmed variant competes with raw words. No tone words were supplied.
 - `word` and `char` restrict dense ridge to word or character maps. `linear` selects across both. `char8` restricts character weights to eight bits. The two hashed classifiers fit three classes with Naive Bayes or logistic regression.
@@ -134,7 +134,7 @@ In a [follow-up](combined.py) at `8fd378b`, we kept the five discussion folds an
 
 Most of the evidence comes from the 5,360 longer replies. On 797 short replies the residual difference was +0.0097 with interval [−0.0211, +0.0397]. It found only 10 of 90 hostile short replies. Both word-assisted procedures deserve a place in the search. This comparison does not establish which of the two is better.
 
-**Separate checkpoint split.** Selecting once on 1,320 search replies after fitting on 4,837 gave an 854-byte residual program. It dropped from 0.5136 on search to 0.4329 on the 2,064 validation replies. Validation scores were 0.4337 for bytes, 0.4319 for words and 0.4446 for the independent fit. The current checkpoint scored 0.4736 after repeated validation-based selection. The new procedures have different selection histories and this comparison did not replace the release.
+**Separate checkpoint split.** Selecting once on 1,320 search replies after fitting on 4,837 gave an 854-byte residual program. It dropped from 0.5136 on search to 0.4329 on the 2,064 validation replies. Validation scores were 0.4337 for bytes, 0.4319 for words and 0.4446 for the independent fit. The checkpoint at that time scored 0.4736 after repeated validation-based selection. The new procedures have different selection histories and this comparison did not replace the release.
 
 To reproduce the grouped follow-up, use the same environment as above.
 
