@@ -210,6 +210,10 @@ The floor procedure learns from raw counts but divides the inference sum by a le
 
 In the first run, some first-stage winners lacked space for scores. We reran every arm charging for the full scores interface during both stages. This unscaled control (`strictfit`) reproduced the floor procedure's confusion counts. The [two-table comparison](results/scaling.json) lost 0.00628 macro F1 [−0.01989, +0.00680]. It found 26 more hostile replies with 62 more false alarms. We keep raw fit counts. The stricter byte check now applies to new conditional rounds.
 
+### Sharing a vector table with writing style
+
+Add one categorical observation per message to the tagged word and pair model. Fit its one-hot columns jointly with the lexical counts and quantize them with the same 16 pairs of numbers. Reserve one code per possible state, even for an unseen state. Keep the existing lexical ranking grid (40, 64, 80) and count the extra Python and data inside 1,024 bytes. Compare all against the same tagged model. The main comparison uses the eight combinations of exclamation mark, digit and initial uppercase from the released model. Controls use question and exclamation marks, or question mark and at most ten words. The features were chosen after previous experiments on these discussions. We test a representation change, without claiming an independent test of the features.
+
 ## Reproduction
 
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
