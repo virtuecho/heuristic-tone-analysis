@@ -26,7 +26,20 @@ def balanced(y):
     return len(y) / (3 * totals[y])
 
 
-def fit_ridge(x, y, presence, alpha=32, *, offset=None, factors=None, response=None):
+def scaled_rows(x, sample_weight, factors):
+    """Change relative row lengths while preserving weighted squared magnitude."""
+    factors = np.asarray(factors, dtype=float)
+    if factors.shape != (x.shape[0],) or not np.isfinite(factors).all() or (factors <= 0).any():
+        raise ValueError("Expected one positive scale per fitting row")
+    mass = sample_weight * np.asarray(x.power(2).sum(axis=1)).ravel()
+    total = mass.sum()
+    if not total:
+        return x
+    factors = factors * np.sqrt(total / (mass @ (factors**2)))
+    return x.multiply(factors[:, None]).tocsr()
+
+
+def fit_ridge(x, y, presence, alpha=32, *, offset=None, factors=None, response=None, row_scale=None):
     sample_weight = balanced(y)
     if factors is not None:
         sample_weight = sample_weight * factors / factors.mean()
@@ -34,6 +47,8 @@ def fit_ridge(x, y, presence, alpha=32, *, offset=None, factors=None, response=N
         # A few very long messages otherwise dominate the squared residuals.
         counts = np.asarray(x.sum(axis=1)).ravel()
         sample_weight *= np.minimum(1.0, 100 / np.maximum(counts, 1))
+    if row_scale is not None:
+        x = scaled_rows(x, sample_weight, row_scale)
     estimator = Ridge(alpha=alpha, solver="lsqr", tol=1e-5, max_iter=200)
     target = 1 - y if response is None else response
     if offset is not None:
@@ -44,13 +59,14 @@ def fit_ridge(x, y, presence, alpha=32, *, offset=None, factors=None, response=N
 
 
 def indexed_tables(x, y, presence, alpha, sizes=(16, 32, 56, 80, 96, 112, 136, 152), *,
-                   offset=None, factors=None, response=None, frequency_power=0.):
+                   offset=None, factors=None, response=None, frequency_power=0., row_scale=None):
     """Screen, fit and rank active IDs using only the fitting rows."""
     frequency = np.bincount(x.indices, minlength=x.shape[1])
     keep = np.flatnonzero((frequency >= (len(y) + 999) // 1000) & (frequency < len(y)))
     if not len(keep):
         return
-    weights = fit_ridge(x[:, keep], y, presence, alpha, offset=offset, factors=factors, response=response)
+    weights = fit_ridge(x[:, keep], y, presence, alpha, offset=offset, factors=factors, response=response,
+                        row_scale=row_scale)
     importance = np.abs(weights)
     if frequency_power:
         # Change which IDs survive, never their signed coefficients.

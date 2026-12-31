@@ -168,13 +168,14 @@ def labels(spec, scores, texts, channels=None):
 
 
 def search(base, scores, fit, search_rows, limit, *, modes=MODES, scales=SCALES, smooth=10,
-           fit_channels=None, search_channels=None, scores_api=False, fit_targets=None):
+           fit_channels=None, search_channels=None, scores_api=False, fit_targets=None, require_scores=False):
     """Select small two-coordinate offsets. The base weights and cuts stay fixed."""
     separate = "separate" in modes
     initial = [mode for mode in MODES if mode in modes or (separate and mode == "direction")]
     fronts = {mode: Frontier(limit) for mode in initial}
-    for front in fronts.values():
-        front.add(base)
+    if not require_scores:
+        for front in fronts.values():
+            front.add(base)
     recipe = base.params
     body = prefix(recipe)
     fit_x = observations(tuple(row.text for row in fit), fit_channels)
@@ -186,7 +187,15 @@ def search(base, scores, fit, search_rows, limit, *, modes=MODES, scales=SCALES,
     def add(front, spec, pred):
         hits = np.bincount(truth[truth == pred], minlength=3)
         score = float((2*hits / np.maximum(total + np.bincount(pred, minlength=3), 1)).mean())
-        front.add(Program(render(body, spec), score, dict(recipe, style=spec)))
+        if require_scores:
+            # Historical procedures charged only the second stage for scores.
+            # Keep both stages reproducible when the first one wins.
+            spec = dict(spec, scores_api=True)
+        source = render(body, spec)
+        if require_scores and len(source.encode()) > limit:
+            spec = dict(spec, compact=True)
+            source = render(body, spec)
+        front.add(Program(source, score, dict(recipe, style=spec)))
 
     for length in (1, 2):
         for names in combinations(fit_x, length):

@@ -1,0 +1,1820 @@
+{
+  "all": {
+    "discussions": 1127,
+    "models": {
+      "floor-1024": {
+        "accuracy": 0.5103134643495209,
+        "macro_f1": 0.4444709315315394,
+        "matrix": [
+          [
+            1938,
+            933,
+            219
+          ],
+          [
+            990,
+            996,
+            336
+          ],
+          [
+            196,
+            341,
+            208
+          ]
+        ]
+      },
+      "normboth-1024": {
+        "accuracy": 0.49845704076660713,
+        "macro_f1": 0.43819101608808375,
+        "matrix": [
+          [
+            1938,
+            898,
+            254
+          ],
+          [
+            1062,
+            897,
+            363
+          ],
+          [
+            204,
+            307,
+            234
+          ]
+        ]
+      },
+      "normbyte-1024": {
+        "accuracy": 0.493422121162904,
+        "macro_f1": 0.43355619286926933,
+        "matrix": [
+          [
+            1875,
+            977,
+            238
+          ],
+          [
+            1007,
+            942,
+            373
+          ],
+          [
+            188,
+            336,
+            221
+          ]
+        ]
+      },
+      "normroot-1024": {
+        "accuracy": 0.48887445184343026,
+        "macro_f1": 0.43435672168875855,
+        "matrix": [
+          [
+            1855,
+            944,
+            291
+          ],
+          [
+            956,
+            899,
+            467
+          ],
+          [
+            178,
+            311,
+            256
+          ]
+        ]
+      },
+      "normword-1024": {
+        "accuracy": 0.4986194575280169,
+        "macro_f1": 0.43664148952394594,
+        "matrix": [
+          [
+            1936,
+            890,
+            264
+          ],
+          [
+            999,
+            900,
+            423
+          ],
+          [
+            195,
+            316,
+            234
+          ]
+        ]
+      },
+      "strictfit-1024": {
+        "accuracy": 0.5103134643495209,
+        "macro_f1": 0.4444709315315394,
+        "matrix": [
+          [
+            1938,
+            933,
+            219
+          ],
+          [
+            990,
+            996,
+            336
+          ],
+          [
+            196,
+            341,
+            208
+          ]
+        ]
+      }
+    },
+    "n": 6157,
+    "paired": {
+      "normboth-1024 - floor-1024": {
+        "ci95": [
+          -0.019890626683536708,
+          0.006797512318094243
+        ],
+        "delta": -0.00627991544345563
+      },
+      "normboth-1024 - strictfit-1024": {
+        "ci95": [
+          -0.019890626683536708,
+          0.006797512318094243
+        ],
+        "delta": -0.00627991544345563
+      },
+      "normbyte-1024 - floor-1024": {
+        "ci95": [
+          -0.023629429009188112,
+          0.0011694677097089552
+        ],
+        "delta": -0.010914738662270052
+      },
+      "normbyte-1024 - strictfit-1024": {
+        "ci95": [
+          -0.023629429009188112,
+          0.0011694677097089552
+        ],
+        "delta": -0.010914738662270052
+      },
+      "normroot-1024 - floor-1024": {
+        "ci95": [
+          -0.022005041965131474,
+          0.002296860712355783
+        ],
+        "delta": -0.01011420984278083
+      },
+      "normroot-1024 - strictfit-1024": {
+        "ci95": [
+          -0.022005041965131474,
+          0.002296860712355783
+        ],
+        "delta": -0.01011420984278083
+      },
+      "normword-1024 - floor-1024": {
+        "ci95": [
+          -0.02041013554068194,
+          0.004615628389729868
+        ],
+        "delta": -0.007829442007593446
+      },
+      "normword-1024 - strictfit-1024": {
+        "ci95": [
+          -0.02041013554068194,
+          0.004615628389729868
+        ],
+        "delta": -0.007829442007593446
+      },
+      "strictfit-1024 - floor-1024": {
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "delta": 0.0
+      }
+    }
+  },
+  "bootstrap": {
+    "draws": 2000,
+    "seed": 20261229,
+    "unit": "discussion"
+  },
+  "folds": [
+    {
+      "floor-1024": {
+        "bytes": 1016,
+        "cuts": [
+          -85,
+          8
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.46606067270559076,
+        "sha256": "9996bfc454873aea034813df940ca2c004813d71c61b5e8146fb5487b6e56c53",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "medium"
+            ],
+            "scale": 123,
+            "values": [
+              -68,
+              -120
+            ]
+          },
+          "features": [
+            "bang",
+            "colon"
+          ],
+          "minimum": 3,
+          "mode": "direction",
+          "points": [
+            [
+              80,
+              -92
+            ],
+            [
+              12,
+              -92
+            ],
+            [
+              120,
+              -92
+            ],
+            [
+              42,
+              -92
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "normboth-1024": {
+        "bytes": 1021,
+        "cuts": [
+          -51,
+          7
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.44089391863003,
+        "sha256": "c79d968165924197dc6036db5a80ca866a1433eb0686af21ad431d90b4b2b4ab",
+        "size": null,
+        "style": {
+          "compact": true,
+          "features": [
+            "bang",
+            "quote"
+          ],
+          "minimum": 9,
+          "mode": "direction",
+          "points": [
+            [
+              49,
+              -57
+            ],
+            [
+              1,
+              -57
+            ],
+            [
+              67,
+              -57
+            ],
+            [
+              -27,
+              -57
+            ]
+          ],
+          "scale": 116,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "normbyte-1024": {
+        "bytes": 1022,
+        "cuts": [
+          -69,
+          15
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4415234279600851,
+        "sha256": "fa658ccf8eed717019209d1d351d1fdf0d21a31c63a9ab6143248c68f8a8ddf7",
+        "size": null,
+        "style": {
+          "compact": true,
+          "features": [
+            "question",
+            "colon"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              75,
+              -83
+            ],
+            [
+              13,
+              -83
+            ],
+            [
+              87,
+              -83
+            ],
+            [
+              39,
+              -83
+            ]
+          ],
+          "scale": 69,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "normroot-1024": {
+        "bytes": 1019,
+        "cuts": [
+          -79,
+          12
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.46676756056028684,
+        "sha256": "3f4b1d9da01c962833cf15c3729b88ead8fb82ae2883aae05ea5a59a6ef96dda",
+        "size": null,
+        "style": {
+          "compact": true,
+          "features": [
+            "question",
+            "medium"
+          ],
+          "minimum": 5,
+          "mode": "direction",
+          "points": [
+            [
+              122,
+              -90
+            ],
+            [
+              20,
+              -90
+            ],
+            [
+              88,
+              -90
+            ],
+            [
+              -12,
+              -90
+            ]
+          ],
+          "scale": 116,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "normword-1024": {
+        "bytes": 1012,
+        "cuts": [
+          -55,
+          6
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4788039995375121,
+        "sha256": "53f488c38fc372c878c415d7e06c8f4a9c72a5ca7e6e401328f2389f6379e4fb",
+        "size": null,
+        "style": {
+          "compact": true,
+          "evidence": {
+            "features": [
+              "period"
+            ],
+            "scale": 123,
+            "values": [
+              -94,
+              -42
+            ]
+          },
+          "features": [
+            "question",
+            "bang"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              92,
+              -60
+            ],
+            [
+              2,
+              -60
+            ],
+            [
+              50,
+              -60
+            ],
+            [
+              -62,
+              -60
+            ]
+          ],
+          "scale": 116,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "strictfit-1024": {
+        "bytes": 1016,
+        "cuts": [
+          -85,
+          8
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.46606067270559076,
+        "sha256": "9996bfc454873aea034813df940ca2c004813d71c61b5e8146fb5487b6e56c53",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "medium"
+            ],
+            "scale": 123,
+            "values": [
+              -68,
+              -120
+            ]
+          },
+          "features": [
+            "bang",
+            "colon"
+          ],
+          "minimum": 3,
+          "mode": "direction",
+          "points": [
+            [
+              80,
+              -92
+            ],
+            [
+              12,
+              -92
+            ],
+            [
+              120,
+              -92
+            ],
+            [
+              42,
+              -92
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      }
+    },
+    {
+      "floor-1024": {
+        "bytes": 1017,
+        "cuts": [
+          -88,
+          13
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4412634300565335,
+        "sha256": "4f20d143929f78a18798d4766aab75319a04647552c9cc40b98fc1e687662b88",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "quote"
+            ],
+            "scale": 123,
+            "values": [
+              -96,
+              -116
+            ]
+          },
+          "features": [
+            "question",
+            "digits"
+          ],
+          "minimum": 10,
+          "mode": "direction",
+          "points": [
+            [
+              90,
+              -100
+            ],
+            [
+              14,
+              -100
+            ],
+            [
+              156,
+              -100
+            ],
+            [
+              78,
+              -100
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "normboth-1024": {
+        "bytes": 1021,
+        "cuts": [
+          -76,
+          0
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.42771736115347103,
+        "sha256": "efa06e63a1da2381f778f08c2559cca2a6bf7c3abaafc45a994479fef58c9878",
+        "size": null,
+        "style": {
+          "compact": true,
+          "evidence": {
+            "features": [
+              "period"
+            ],
+            "scale": 28,
+            "values": [
+              -85,
+              -71
+            ]
+          },
+          "features": [
+            "bang"
+          ],
+          "minimum": 8,
+          "mode": "direction",
+          "points": [
+            [
+              83,
+              -75
+            ],
+            [
+              25,
+              -75
+            ]
+          ],
+          "scale": 86,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "normbyte-1024": {
+        "bytes": 1020,
+        "cuts": [
+          -77,
+          0
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.41823215350579224,
+        "sha256": "cd5e8ed1e1984a209d071444c45005868cdc13a481ae4fd8118a1662f7a8a508",
+        "size": null,
+        "style": {
+          "features": [
+            "medium"
+          ],
+          "minimum": 10,
+          "mode": "direction",
+          "points": [
+            [
+              78,
+              -76
+            ],
+            [
+              72,
+              -76
+            ]
+          ],
+          "scale": 28,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "normroot-1024": {
+        "bytes": 1016,
+        "cuts": [
+          -54,
+          10
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4257029319163685,
+        "sha256": "9e01df06607e72f0cf7717ea1bb4883bc0c00533b211b637691595d0c2931f9b",
+        "size": null,
+        "style": {
+          "compact": true,
+          "features": [
+            "bang",
+            "digits"
+          ],
+          "minimum": 9,
+          "mode": "direction",
+          "points": [
+            [
+              41,
+              -63
+            ],
+            [
+              1,
+              -63
+            ],
+            [
+              93,
+              -63
+            ],
+            [
+              7,
+              -63
+            ]
+          ],
+          "scale": 80,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "normword-1024": {
+        "bytes": 999,
+        "cuts": [
+          -33,
+          13
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.44170091697414104,
+        "sha256": "a45f205327c238813739dd1cb45f28331f65a82c1b58b06a5cc40f58a43c0e58",
+        "size": null,
+        "style": {
+          "compact": true,
+          "features": [
+            "question",
+            "digits"
+          ],
+          "minimum": 4,
+          "mode": "direction",
+          "points": [
+            [
+              31,
+              -45
+            ],
+            [
+              -23,
+              -45
+            ],
+            [
+              77,
+              -45
+            ],
+            [
+              21,
+              -45
+            ]
+          ],
+          "scale": 86,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "strictfit-1024": {
+        "bytes": 1017,
+        "cuts": [
+          -88,
+          13
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4412634300565335,
+        "sha256": "4f20d143929f78a18798d4766aab75319a04647552c9cc40b98fc1e687662b88",
+        "size": null,
+        "style": {
+          "compact": true,
+          "evidence": {
+            "features": [
+              "quote"
+            ],
+            "scale": 123,
+            "values": [
+              -96,
+              -116
+            ]
+          },
+          "features": [
+            "question",
+            "digits"
+          ],
+          "minimum": 10,
+          "mode": "direction",
+          "points": [
+            [
+              90,
+              -100
+            ],
+            [
+              14,
+              -100
+            ],
+            [
+              156,
+              -100
+            ],
+            [
+              78,
+              -100
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      }
+    },
+    {
+      "floor-1024": {
+        "bytes": 970,
+        "cuts": [
+          -55,
+          3
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4545312113402204,
+        "sha256": "d84c2fb01ba082f936d4549acbb12c86f98aba9ad59ba3fb43e0d0665d3cd03b",
+        "size": null,
+        "style": {
+          "features": [
+            "short"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              51,
+              -57
+            ],
+            [
+              53,
+              -57
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "normboth-1024": {
+        "bytes": 1016,
+        "cuts": [
+          -97,
+          -24
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.46454398556199106,
+        "sha256": "b45e2f5671cbf1e111d84a588b69c764da1977cdf73b6a733c07d48ed92c63c2",
+        "size": null,
+        "style": {
+          "compact": true,
+          "features": [
+            "question",
+            "bang"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              148,
+              -72
+            ],
+            [
+              96,
+              -72
+            ],
+            [
+              92,
+              -72
+            ],
+            [
+              10,
+              -72
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "normbyte-1024": {
+        "bytes": 1018,
+        "cuts": [
+          -101,
+          -30
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4635597260953425,
+        "sha256": "7c430a2a57235b7e7402a2aa5e715a20c6f8badfb9d3cc54675c33cb664ff60d",
+        "size": null,
+        "style": {
+          "compact": true,
+          "features": [
+            "question",
+            "bang"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              156,
+              -70
+            ],
+            [
+              108,
+              -70
+            ],
+            [
+              104,
+              -70
+            ],
+            [
+              26,
+              -70
+            ]
+          ],
+          "scale": 116,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "normroot-1024": {
+        "bytes": 1013,
+        "cuts": [
+          -59,
+          8
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4600229715538258,
+        "sha256": "11d0dfcc8e5fb5eb93aba5b2d6ec1ef627e9547d1588d76303062987dadfbc70",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "lines"
+            ],
+            "scale": 69,
+            "values": [
+              -72,
+              -54
+            ]
+          },
+          "features": [
+            "question",
+            "medium"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              98,
+              -66
+            ],
+            [
+              28,
+              -66
+            ],
+            [
+              46,
+              -66
+            ],
+            [
+              -16,
+              -66
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "normword-1024": {
+        "bytes": 1019,
+        "cuts": [
+          -64,
+          3
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4553531883268951,
+        "sha256": "2bbcec461ca1d6b5737dc18f100f28af997fb164e0e5a78c7953c925d6397e9e",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "bang",
+              "quote"
+            ],
+            "scale": 123,
+            "values": [
+              -66,
+              -42,
+              -88,
+              -94
+            ]
+          },
+          "features": [
+            "question",
+            "medium"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              92,
+              -66
+            ],
+            [
+              44,
+              -66
+            ],
+            [
+              58,
+              -66
+            ],
+            [
+              14,
+              -66
+            ]
+          ],
+          "scale": 86,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "strictfit-1024": {
+        "bytes": 970,
+        "cuts": [
+          -55,
+          3
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4545312113402204,
+        "sha256": "d84c2fb01ba082f936d4549acbb12c86f98aba9ad59ba3fb43e0d0665d3cd03b",
+        "size": null,
+        "style": {
+          "features": [
+            "short"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              51,
+              -57
+            ],
+            [
+              53,
+              -57
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      }
+    },
+    {
+      "floor-1024": {
+        "bytes": 1004,
+        "cuts": [
+          -79,
+          -5
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4516509467077247,
+        "sha256": "fe2ec3067ca7bc27fdf9f69372150721b65692bf5cb5c90b230af34304046147",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "period"
+            ],
+            "scale": 69,
+            "values": [
+              -105,
+              -55
+            ]
+          },
+          "features": [
+            "question",
+            "medium"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              149,
+              -73
+            ],
+            [
+              55,
+              -73
+            ],
+            [
+              73,
+              -73
+            ],
+            [
+              9,
+              -73
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "normboth-1024": {
+        "bytes": 1011,
+        "cuts": [
+          -101,
+          -11
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4488566878855982,
+        "sha256": "e8c8cfda5e9ec4928766a98fea515099a7dcdc642b4409f9a9cb94ca1d38ccf8",
+        "size": null,
+        "style": {
+          "compact": true,
+          "features": [
+            "question",
+            "bang"
+          ],
+          "minimum": 10,
+          "mode": "direction",
+          "points": [
+            [
+              143,
+              -89
+            ],
+            [
+              81,
+              -89
+            ],
+            [
+              87,
+              -89
+            ],
+            [
+              -5,
+              -89
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "normbyte-1024": {
+        "bytes": 1017,
+        "cuts": [
+          -103,
+          -12
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4594741224342282,
+        "sha256": "fadf43655f0d699d1a621b3fcbaf2e6e5ae888a476ff3be5e10f1f431bb356aa",
+        "size": null,
+        "style": {
+          "compact": true,
+          "evidence": {
+            "features": [
+              "comma"
+            ],
+            "scale": 86,
+            "values": [
+              -110,
+              -80
+            ]
+          },
+          "features": [
+            "question",
+            "upper"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              104,
+              -90
+            ],
+            [
+              112,
+              -90
+            ],
+            [
+              144,
+              -90
+            ],
+            [
+              68,
+              -90
+            ]
+          ],
+          "scale": 116,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "normroot-1024": {
+        "bytes": 1009,
+        "cuts": [
+          -58,
+          15
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4537115985840891,
+        "sha256": "54e2308789db402785195ede4eb16c414a4ce7bd2ab636c484bd29a9165f1071",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "period"
+            ],
+            "scale": 80,
+            "values": [
+              -108,
+              -50
+            ]
+          },
+          "features": [
+            "question",
+            "colon"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              62,
+              -72
+            ],
+            [
+              -10,
+              -72
+            ],
+            [
+              90,
+              -72
+            ],
+            [
+              46,
+              -72
+            ]
+          ],
+          "scale": 116,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "normword-1024": {
+        "bytes": 998,
+        "cuts": [
+          -83,
+          8
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.44276928419547734,
+        "sha256": "52c17ce31e00501fb8d8efe663095809c415e1c2300c8166d4fe908e9d18511e",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "short"
+            ],
+            "scale": 28,
+            "values": [
+              -90,
+              -94
+            ]
+          },
+          "features": [
+            "question",
+            "lines"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              88,
+              -90
+            ],
+            [
+              32,
+              -90
+            ],
+            [
+              102,
+              -90
+            ],
+            [
+              54,
+              -90
+            ]
+          ],
+          "scale": 86,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "strictfit-1024": {
+        "bytes": 1004,
+        "cuts": [
+          -79,
+          -5
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4516509467077247,
+        "sha256": "fe2ec3067ca7bc27fdf9f69372150721b65692bf5cb5c90b230af34304046147",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "period"
+            ],
+            "scale": 69,
+            "values": [
+              -105,
+              -55
+            ]
+          },
+          "features": [
+            "question",
+            "medium"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              149,
+              -73
+            ],
+            [
+              55,
+              -73
+            ],
+            [
+              73,
+              -73
+            ],
+            [
+              9,
+              -73
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      }
+    },
+    {
+      "floor-1024": {
+        "bytes": 1012,
+        "cuts": [
+          -71,
+          19
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.47601897088491,
+        "sha256": "a909df42fbba1e8e8b0905ea00380307acab44e12b599c5185ba7a48154d1ef2",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "question",
+              "bang"
+            ],
+            "scale": 123,
+            "values": [
+              -63,
+              -149,
+              -93,
+              -79
+            ]
+          },
+          "features": [
+            "short"
+          ],
+          "minimum": 10,
+          "mode": "direction",
+          "points": [
+            [
+              51,
+              -89
+            ],
+            [
+              49,
+              -89
+            ]
+          ],
+          "scale": 28,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "normboth-1024": {
+        "bytes": 1017,
+        "cuts": [
+          -116,
+          -16
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.45965642621447556,
+        "sha256": "9a0f61843d455dc40b0008ec6857babc5ec5ba2f0a36149bc58af19b6a75781b",
+        "size": null,
+        "style": {
+          "compact": true,
+          "features": [
+            "bang"
+          ],
+          "minimum": 5,
+          "mode": "direction",
+          "points": [
+            [
+              139,
+              -99
+            ],
+            [
+              81,
+              -99
+            ]
+          ],
+          "scale": 80,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "normbyte-1024": {
+        "bytes": 1018,
+        "cuts": [
+          -117,
+          -9
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4633205423914987,
+        "sha256": "0fce6db70b8b3dd54b22f9c7110db5981c07f60c9f4b1301eedd35a59a4f7cd2",
+        "size": null,
+        "style": {
+          "compact": true,
+          "features": [
+            "bang"
+          ],
+          "minimum": 7,
+          "mode": "direction",
+          "points": [
+            [
+              131,
+              -107
+            ],
+            [
+              83,
+              -107
+            ]
+          ],
+          "scale": 69,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "normroot-1024": {
+        "bytes": 1019,
+        "cuts": [
+          -55,
+          30
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4634122833373389,
+        "sha256": "c8b4c1e15b46809a60b0e974a32856cad64a3b4fd62dbd93d4046db9c0997970",
+        "size": null,
+        "style": {
+          "features": [
+            "bang",
+            "colon"
+          ],
+          "minimum": 3,
+          "mode": "direction",
+          "points": [
+            [
+              24,
+              -84
+            ],
+            [
+              6,
+              -84
+            ],
+            [
+              36,
+              -84
+            ],
+            [
+              16,
+              -84
+            ]
+          ],
+          "scale": 28,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "normword-1024": {
+        "bytes": 1014,
+        "cuts": [
+          -70,
+          16
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.48044393139617764,
+        "sha256": "04a2a440b49774bd6d48e4183931f4673838de87ede3a7dbcfab321e880845bd",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "question"
+            ],
+            "scale": 116,
+            "values": [
+              -61,
+              -129
+            ]
+          },
+          "features": [
+            "bang",
+            "digits"
+          ],
+          "minimum": 8,
+          "mode": "direction",
+          "points": [
+            [
+              55,
+              -85
+            ],
+            [
+              -7,
+              -85
+            ],
+            [
+              87,
+              -85
+            ],
+            [
+              43,
+              -85
+            ]
+          ],
+          "scale": 86,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "strictfit-1024": {
+        "bytes": 1012,
+        "cuts": [
+          -71,
+          19
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.47601897088491,
+        "sha256": "a909df42fbba1e8e8b0905ea00380307acab44e12b599c5185ba7a48154d1ef2",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "question",
+              "bang"
+            ],
+            "scale": 123,
+            "values": [
+              -63,
+              -149,
+              -93,
+              -79
+            ]
+          },
+          "features": [
+            "short"
+          ],
+          "minimum": 10,
+          "mode": "direction",
+          "points": [
+            [
+              51,
+              -89
+            ],
+            [
+              49,
+              -89
+            ]
+          ],
+          "scale": 28,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      }
+    }
+  ],
+  "labels": [
+    "friendly",
+    "neutral",
+    "hostile"
+  ],
+  "predictions_sha256": "d0e125e94ba9c2003dcf874bfb2664243d52d687a66fe5d434b86efc9600d293",
+  "short": {
+    "discussions": 409,
+    "models": {
+      "floor-1024": {
+        "accuracy": 0.4454203262233375,
+        "macro_f1": 0.3970310958658416,
+        "matrix": [
+          [
+            188,
+            127,
+            59
+          ],
+          [
+            115,
+            139,
+            79
+          ],
+          [
+            31,
+            31,
+            28
+          ]
+        ]
+      },
+      "normboth-1024": {
+        "accuracy": 0.424090338770389,
+        "macro_f1": 0.37883922519887275,
+        "matrix": [
+          [
+            203,
+            118,
+            53
+          ],
+          [
+            161,
+            105,
+            67
+          ],
+          [
+            38,
+            22,
+            30
+          ]
+        ]
+      },
+      "normbyte-1024": {
+        "accuracy": 0.42534504391468003,
+        "macro_f1": 0.37413441330689867,
+        "matrix": [
+          [
+            200,
+            117,
+            57
+          ],
+          [
+            148,
+            113,
+            72
+          ],
+          [
+            35,
+            29,
+            26
+          ]
+        ]
+      },
+      "normroot-1024": {
+        "accuracy": 0.3989962358845671,
+        "macro_f1": 0.3646290859917307,
+        "matrix": [
+          [
+            170,
+            130,
+            74
+          ],
+          [
+            120,
+            115,
+            98
+          ],
+          [
+            29,
+            28,
+            33
+          ]
+        ]
+      },
+      "normword-1024": {
+        "accuracy": 0.424090338770389,
+        "macro_f1": 0.3810837673053347,
+        "matrix": [
+          [
+            185,
+            121,
+            68
+          ],
+          [
+            127,
+            123,
+            83
+          ],
+          [
+            34,
+            26,
+            30
+          ]
+        ]
+      },
+      "strictfit-1024": {
+        "accuracy": 0.4454203262233375,
+        "macro_f1": 0.3970310958658416,
+        "matrix": [
+          [
+            188,
+            127,
+            59
+          ],
+          [
+            115,
+            139,
+            79
+          ],
+          [
+            31,
+            31,
+            28
+          ]
+        ]
+      }
+    },
+    "n": 797,
+    "paired": {
+      "normboth-1024 - floor-1024": {
+        "ci95": [
+          -0.055492972377798024,
+          0.01794795049650943
+        ],
+        "delta": -0.018191870666968868
+      },
+      "normboth-1024 - strictfit-1024": {
+        "ci95": [
+          -0.055492972377798024,
+          0.01794795049650943
+        ],
+        "delta": -0.018191870666968868
+      },
+      "normbyte-1024 - floor-1024": {
+        "ci95": [
+          -0.05215045549309195,
+          0.0060995459357629156
+        ],
+        "delta": -0.02289668255894295
+      },
+      "normbyte-1024 - strictfit-1024": {
+        "ci95": [
+          -0.05215045549309195,
+          0.0060995459357629156
+        ],
+        "delta": -0.02289668255894295
+      },
+      "normroot-1024 - floor-1024": {
+        "ci95": [
+          -0.060876745142025984,
+          -0.004634914203258436
+        ],
+        "delta": -0.032402009874110904
+      },
+      "normroot-1024 - strictfit-1024": {
+        "ci95": [
+          -0.060876745142025984,
+          -0.004634914203258436
+        ],
+        "delta": -0.032402009874110904
+      },
+      "normword-1024 - floor-1024": {
+        "ci95": [
+          -0.040057013487286665,
+          0.009889116951184143
+        ],
+        "delta": -0.0159473285605069
+      },
+      "normword-1024 - strictfit-1024": {
+        "ci95": [
+          -0.040057013487286665,
+          0.009889116951184143
+        ],
+        "delta": -0.0159473285605069
+      },
+      "strictfit-1024 - floor-1024": {
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "delta": 0.0
+      }
+    }
+  }
+}

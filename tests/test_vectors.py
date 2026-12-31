@@ -154,6 +154,38 @@ class VectorTests(unittest.TestCase):
                     self.assertEqual(observed, pairs)
                     self.assertEqual(labels, engine.validation_labels(scored, texts))
 
+    def test_conditional_round_always_budgets_for_both_public_scores(self):
+        from discovery.frontier import engine
+        rows = [Response("fit", str(i), f"{w} {i}", k, False)
+                for i in range(5) for k, w in enumerate(["a!", "b", "c"], -1)]
+        base = engine.refit_tables(rows, rows, width=25, size=3)
+        fronts = engine.style_search(rows, rows, base, modes=("separate", "direction", "both"),
+                                     require_scores=True, scales=(16,))
+        for front in fronts.values():
+            self.assertTrue(front.entries)
+            for entry in front.entries.values():
+                recipe = entry.params
+                self.assertTrue(recipe["style"]["scores_api"])
+                self.assertEqual(engine.release(entry.source), engine.rebuild(recipe))
+                self.assertLessEqual(entry.size + engine.RELEASE_COST, engine.BUDGET)
+
+    def test_row_normalization_preserves_ridge_scale_and_raw_counts(self):
+        import numpy as np
+        from scipy.sparse import csr_matrix
+        from discovery.frontier.linear import scaled_rows
+        raw = np.array([[2, 0], [3, 4], [0, 0]])
+        x = csr_matrix(raw)
+        weight = np.array([3., 2., 1.])
+        rate = np.array([.2, .05, .1])
+        y = scaled_rows(x, weight, rate).toarray()
+        np.testing.assert_array_equal(raw, x.toarray())
+        self.assertAlmostEqual(weight @ (raw**2).sum(axis=1), weight @ (y**2).sum(axis=1))
+        self.assertAlmostEqual(y[0, 0] / y[1, 0], 8 / 3)
+        np.testing.assert_allclose(y, scaled_rows(x, weight, rate * 17).toarray())
+        for bad in ([1, 2], [0, 1, 1], [1, 2, float("nan")]):
+            with self.assertRaises(ValueError):
+                scaled_rows(x, weight, bad)
+
     def test_short_bias_preserves_blank_inputs_and_full_length_scores(self):
         from discovery.frontier import engine
         recipe = dict(axes="pair", mapping=dict(kind="tagged-pair", width=131072, presence=False),

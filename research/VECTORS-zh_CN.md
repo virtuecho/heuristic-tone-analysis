@@ -200,6 +200,16 @@
 
 当前方案用原始计数拟合，到预测时才除以长度项。主实验按 `1/max(5, 词数+1)` 缩放两张表的每条拟合样本，类别和长回复的样本权重保持不变。每个特征矩阵统一乘以一个常数，使岭回归前所有元素的加权平方和与原值一致。比较与原流程的整体宏 F1。对照分别只缩放三字节特征、只缩放词特征或两者均按长度项的平方根倒数缩放。每折按同一网格和字节上限重新学习两个维度，预测时无需增加运算。
 
+| 模型 | 宏 F1 | 准确率 | 短句宏 F1 | 敌意命中 | 敌意误报 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| strictfit-1024 | 0.44447 | 51.03% | 0.39703 | 208 | 555 |
+| normbyte-1024 | 0.43356 | 49.34% | 0.37413 | 221 | 611 |
+| normword-1024 | 0.43664 | 49.86% | 0.38108 | 234 | 687 |
+| normboth-1024 | 0.43819 | 49.85% | 0.37884 | 234 | 617 |
+| normroot-1024 | 0.43436 | 48.89% | 0.36463 | 256 | 758 |
+
+首次运行中有些第一阶段优胜模型没有给分数接口留下空间。重跑所有组时，两个阶段都计入完整分数接口的开销。未缩放的严格对照组（`strictfit`）与原流程的混淆矩阵一致。[同时缩放两张表](results/scaling.json)后，宏 F1 变化为 −0.00628 [−0.01989, +0.00680]，多检出 26 条敌意回复，同时多误报 62 次。训练仍用原始计数。新的条件模型搜索均采用严格的字节检查。
+
 ## 复现实验
 
 以下命令将汇总结果输出到终端，不改动训练检查点。可加 `--workers 1` 降低内存需求。
@@ -218,6 +228,7 @@
 .tone/env/bin/python -m research.vectors --teachers
 .tone/env/bin/python -m research.vectors --order
 .tone/env/bin/python -m research.vectors --short
+.tone/env/bin/python -m research.vectors --scaling
 ```
 
 ```powershell
@@ -234,4 +245,5 @@
 .\.tone\env\Scripts\python.exe -m research.vectors --teachers
 .\.tone\env\Scripts\python.exe -m research.vectors --order
 .\.tone\env\Scripts\python.exe -m research.vectors --short
+.\.tone\env\Scripts\python.exe -m research.vectors --scaling
 ```

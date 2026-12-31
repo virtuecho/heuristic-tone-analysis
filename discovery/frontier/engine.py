@@ -382,15 +382,15 @@ def verify_winner(candidate, validation):
 
 
 def refit_tables(fit, search, width=ANCHOR_WIDTH, alpha=ANCHOR_ALPHA, strength=42.56561, size=24, scale=4,
-                 *, response=None, frequency_power=0., factors=None):
+                 *, response=None, frequency_power=0., factors=None, byte_scale=None, word_scale=None):
     """Refit the two tables and the cuts. Defaults reproduce round 345618."""
     texts = tuple(r.text for r in fit + search)
     y, n = targets(fit), len(fit)
     x = _corpus(texts, "trigram").counts(width)
-    w = quantize(fit_ridge(x[:n], y, False, alpha, response=response, factors=factors), 4, 1.)
+    w = quantize(fit_ridge(x[:n], y, False, alpha, response=response, factors=factors, row_scale=byte_scale), 4, 1.)
     z = _corpus(texts, "word-trim").counts(ID_SPACE)
     words = next(indexed_tables(z[:n], y, False, strength, sizes=(size,), response=response,
-                                frequency_power=frequency_power, factors=factors), None)
+                                frequency_power=frequency_power, factors=factors, row_scale=word_scale), None)
     if not words:
         return None
     extra = dict(weights=words, alpha=strength, residual=False, scale=scale)
@@ -476,6 +476,7 @@ def style_round(block, rng, fit, search, *, adapt_lengths=True):
         # Give a new run a chance to reproduce the release in round 14.
         name = "style-separate"
         frontier = style_search(fit, search, base, modes=("separate",), scores_api=True,
+                                require_scores=adapt_lengths,
                                 **RELEASE_GRID)["separate"]
     elif base is not None:
         mode = "both" if block == 1 else rng.choice(("both", "separate", "separate", "evidence"))
@@ -484,7 +485,7 @@ def style_round(block, rng, fit, search, *, adapt_lengths=True):
         smooth = 10 if block < 2 else rng.randint(1, 80)
         scales = style.SCALES if block < 2 else tuple(rng.sample(range(1, 129), 6))
         frontier = style_search(fit, search, base, modes=(mode,), smooth=smooth, scales=scales,
-                                signals=signals, scores_api=True)[mode]
+                                signals=signals, scores_api=True, require_scores=adapt_lengths)[mode]
     if adapt_lengths and name.endswith("-separate"):
         best = frontier.at(frontier.limit)
         if best and "style" in best.params:

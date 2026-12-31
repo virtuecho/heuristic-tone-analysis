@@ -200,6 +200,16 @@ The last two columns count all replies. On short replies, halving both terms cha
 
 The floor procedure learns from raw counts but divides the inference sum by a length term. Test scaling each fit row by `1/max(5, words+1)` in both tables. Keep class and long-reply weights fixed. Rescale each design matrix by a single constant to preserve its weighted sum of squared entries before ridge fitting. Compare with the unchanged floor procedure on overall macro F1. Controls scale only byte triples, only words or both with an inverse square root. Refit both axes in each fold with the same search grid and byte budget. No new inference operations.
 
+| Model | Macro F1 | Accuracy | Short F1 | Hostile TP | Hostile FP |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| strictfit-1024 | 0.44447 | 51.03% | 0.39703 | 208 | 555 |
+| normbyte-1024 | 0.43356 | 49.34% | 0.37413 | 221 | 611 |
+| normword-1024 | 0.43664 | 49.86% | 0.38108 | 234 | 687 |
+| normboth-1024 | 0.43819 | 49.85% | 0.37884 | 234 | 617 |
+| normroot-1024 | 0.43436 | 48.89% | 0.36463 | 256 | 758 |
+
+In the first run, some first-stage winners lacked space for scores. We reran every arm charging for the full scores interface during both stages. This unscaled control (`strictfit`) reproduced the floor procedure's confusion counts. The [two-table comparison](results/scaling.json) lost 0.00628 macro F1 [−0.01989, +0.00680]. It found 26 more hostile replies with 62 more false alarms. We keep raw fit counts. The stricter byte check now applies to new conditional rounds.
+
 ## Reproduction
 
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
@@ -218,6 +228,7 @@ Each command below prints an aggregate report to standard output and leaves trai
 .tone/env/bin/python -m research.vectors --teachers
 .tone/env/bin/python -m research.vectors --order
 .tone/env/bin/python -m research.vectors --short
+.tone/env/bin/python -m research.vectors --scaling
 ```
 
 ```powershell
@@ -234,4 +245,5 @@ Each command below prints an aggregate report to standard output and leaves trai
 .\.tone\env\Scripts\python.exe -m research.vectors --teachers
 .\.tone\env\Scripts\python.exe -m research.vectors --order
 .\.tone\env\Scripts\python.exe -m research.vectors --short
+.\.tone\env\Scripts\python.exe -m research.vectors --scaling
 ```

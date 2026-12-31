@@ -165,6 +165,21 @@ def select_teachers(fit, search, directory):
             "uncertainty-1024": refit(factors=teachers.uncertainty(fit, directory))}, {}
 
 
+def select_scaling(fit, search):
+    def refit(byte=None, word=None):
+        base = engine.refit_tables(fit, search, byte_scale=byte, word_scale=word)
+        front = engine.style_search(fit, search, base, modes=("separate",), require_scores=True,
+                                    **GRID_685742)["separate"]
+        return with_floor(front.at(front.limit), search)
+
+    rate = 1 / np.maximum(5, [1 + len(r.text.split()) for r in fit])
+    root = np.sqrt(rate)
+    original = with_floor(sequential(fit, search, engine.refit_tables(fit, search)), search)
+    return {FLOOR: original, "strictfit-1024": refit(),
+            "normbyte-1024": refit(byte=rate), "normword-1024": refit(word=rate),
+            "normboth-1024": refit(rate, rate), "normroot-1024": refit(root, root)}, {}
+
+
 def select_order(fit, search, maps=ORDER_MAPS | TAGGED_MAPS, rankings=(False, True)):
     """Control adjacency and word order while measuring both integer score axes."""
     base = engine.refit_tables(fit, search)
@@ -289,6 +304,8 @@ def fold_job(task):
     with threadpool_limits(limits=1):
         if adjust == "teachers":
             selected = select_teachers(fit, search, directory)
+        elif adjust == "scaling":
+            selected = select_scaling(fit, search)
         elif adjust == "short":
             selected = select_short(fit, search)
         elif adjust == "order":
@@ -337,6 +354,8 @@ def summarize(rows, outputs):
         pairs = [(name, FLOOR) for name in outputs if name != FLOOR]
         if "bigram-1024" in outputs:
             pairs.append(("bigram-1024", "unigram-1024"))
+        if "strictfit-1024" in outputs:
+            pairs.extend((name, "strictfit-1024") for name in outputs if name.startswith("norm"))
         if "halfboth-1024" in outputs:
             pairs.extend((name, "tagged-1024") for name in outputs if name not in (FLOOR, "tagged-1024"))
         if "ordered-1024" in outputs:
@@ -407,5 +426,7 @@ if __name__ == "__main__":
                        help="Compare ordered and unordered pairs with two-axis ID ranking.")
     study.add_argument("--short", dest="adjust", action="store_const", const="short",
                        help="Adjust the two biases for short replies on a fixed tagged table.")
+    study.add_argument("--scaling", dest="adjust", action="store_const", const="scaling",
+                       help="Compare length normalization during fitting at fixed weighted feature energy.")
     args = parser.parse_args()
     print(json.dumps(run(args.data, args.workers, args.adjust), indent=2, sort_keys=True, allow_nan=False))
