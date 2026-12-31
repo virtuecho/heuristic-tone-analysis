@@ -32,6 +32,7 @@ JOINT = {PREVIOUS: "joint677954-1024", CURRENT: "joint685742-1024"}
 SMOOTHED = ("ridge-1024", "style-1024", "bothsoft-1024")
 COVERAGE = {"sqrt-1024": .5, "quarter-1024": .25}
 ORDER_MAPS = {"words": "word-trim", "ordered": "word-pair", "unordered": "unordered-pair"}
+TAGGED_MAPS = {"tagged": "tagged-pair", "taggedunordered": "tagged-unordered"}
 
 
 def configurations():
@@ -167,10 +168,11 @@ def select_order(fit, search):
     base = engine.refit_tables(fit, search)
     winners = {FLOOR: with_floor(sequential(fit, search, base), search)}
     texts = tuple(row.text for row in fit + search)
-    for name, kind in ORDER_MAPS.items():
+    for name, kind in (ORDER_MAPS | TAGGED_MAPS).items():
         corpus = engine._corpus(texts, kind)
+        width = 2*features.ID_SPACE if kind in features.TAGGED_PAIRS else features.ID_SPACE
         for joint_rank in (False, True):
-            front = axes.search(corpus, fit, search, kind=kind, width=65536, alpha=256.,
+            front = axes.search(corpus, fit, search, kind=kind, width=width, alpha=256.,
                                 modes=("pair",), sizes=(40, 64, 80), gains=(.5,), lengths=LENGTHS,
                                 limit=engine.BUDGET-engine.RELEASE_COST,
                                 scores_api=True, joint_rank=joint_rank)["pair"]
@@ -183,17 +185,18 @@ def pair_usage(fit, search, winners, records):
     """Count ID collisions and coverage on the fitting rows, without retaining strings."""
     texts = tuple(row.text for row in fit + search)
 
-    def counts(kind):
+    def counts(kind, width=features.ID_SPACE):
         corpus = engine._corpus(texts, kind)
-        return np.bincount(corpus.ids[:corpus.offsets[len(fit)]] % 65536, minlength=65536)
+        return np.bincount(corpus.ids[:corpus.offsets[len(fit)]] % width, minlength=width)
 
     words = counts("word-trim")
-    for name, kind in ORDER_MAPS.items():
-        pairs = counts(kind) - words
+    for name, kind in (ORDER_MAPS | TAGGED_MAPS).items():
+        word_counts = np.pad(words, (0, features.ID_SPACE)) if kind in features.TAGGED_PAIRS else words
+        pairs = counts(kind, len(word_counts)) - word_counts
         for suffix in ("-1024", "both-1024"):
             key = name + suffix
             ids = [i for i, code in winners[key].params["codes"]]
-            word, pair = words[ids] > 0, pairs[ids] > 0
+            word, pair = word_counts[ids] > 0, pairs[ids] > 0
             records[key]["ids"] = dict(words=int(sum(word & ~pair)), pairs=int(sum(pair & ~word)),
                                        both=int(sum(pair & word)))
 
@@ -288,6 +291,9 @@ def summarize(rows, outputs):
             for suffix in ("-1024", "both-1024"):
                 pairs.extend(("ordered" + suffix, control + suffix) for control in ("words", "unordered"))
             pairs.extend((name + "both-1024", name + "-1024") for name in ORDER_MAPS)
+            for suffix in ("-1024", "both-1024"):
+                pairs.extend([("tagged" + suffix, "ordered" + suffix),
+                              ("taggedunordered" + suffix, "unordered" + suffix)])
     else:
         pairs = [("pair-1024", "line-1024"), ("pair-1024", "grid-1024"), ("multi-1024", "pair-1024"),
                  ("pair-1024", BASELINE), ("multi-1024", BASELINE), ("float-pair", "float-line")]

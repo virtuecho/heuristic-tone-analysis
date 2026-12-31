@@ -10,6 +10,7 @@ from scipy.sparse import csr_matrix
 KINDS = ("byte", "letter", "bigram", "trigram", "char3", "char4", "word", "word-sum")
 INDEXED = ("word", "word-trim")
 ID_SPACE = 1 << 16
+TAGGED_PAIRS = ("tagged-pair", "tagged-unordered")
 PUNCTUATION = """.,;:'?!()[]"-"""
 
 
@@ -37,12 +38,15 @@ def hashes(text, kind):
     if kind in ("prefix3", "prefix4"):
         size = int(kind[-1])
         return (zlib.crc32(w.strip(PUNCTUATION)[:size].encode()) for w in text.split())
-    if kind in ("word-pair", "unordered-pair"):
+    if kind in ("word-pair", "unordered-pair", *TAGGED_PAIRS):
         words = [w.strip(PUNCTUATION) for w in text.split()]
         adjacent = zip(words, words[1:])
-        if kind == "unordered-pair":
+        if kind in ("unordered-pair", "tagged-unordered"):
             adjacent = map(sorted, adjacent)
         pairs = (" ".join(pair) for pair in adjacent)
+        if kind in TAGGED_PAIRS:
+            return chain((zlib.crc32(w.encode()) % ID_SPACE for w in words),
+                         (ID_SPACE + zlib.crc32(p.encode()) % ID_SPACE for p in pairs))
         return (zlib.crc32(w.encode()) for w in chain(words, pairs))
     if kind == "word-sum":
         return (sum(w.encode()) for w in text.split())

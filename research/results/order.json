@@ -65,6 +65,90 @@
           ]
         ]
       },
+      "tagged-1024": {
+        "accuracy": 0.5184343024200098,
+        "macro_f1": 0.45160015608597925,
+        "matrix": [
+          [
+            1924,
+            976,
+            190
+          ],
+          [
+            957,
+            1070,
+            295
+          ],
+          [
+            189,
+            358,
+            198
+          ]
+        ]
+      },
+      "taggedboth-1024": {
+        "accuracy": 0.5108007146337502,
+        "macro_f1": 0.44292757802719745,
+        "matrix": [
+          [
+            1940,
+            935,
+            215
+          ],
+          [
+            1005,
+            1007,
+            310
+          ],
+          [
+            210,
+            337,
+            198
+          ]
+        ]
+      },
+      "taggedunordered-1024": {
+        "accuracy": 0.51096313139516,
+        "macro_f1": 0.4513908829647963,
+        "matrix": [
+          [
+            1809,
+            1083,
+            198
+          ],
+          [
+            884,
+            1128,
+            310
+          ],
+          [
+            170,
+            366,
+            209
+          ]
+        ]
+      },
+      "taggedunorderedboth-1024": {
+        "accuracy": 0.5020302095176222,
+        "macro_f1": 0.4482026759702726,
+        "matrix": [
+          [
+            1789,
+            1039,
+            262
+          ],
+          [
+            908,
+            1066,
+            348
+          ],
+          [
+            175,
+            334,
+            236
+          ]
+        ]
+      },
       "unordered-1024": {
         "accuracy": 0.5008932921877538,
         "macro_f1": 0.442941101062923,
@@ -200,6 +284,62 @@
           0.008293752256289453
         ],
         "delta": -0.002695708431424748
+      },
+      "tagged-1024 - floor-1024": {
+        "ci95": [
+          -0.010948845482449735,
+          0.023381785085437826
+        ],
+        "delta": 0.0071292245544398725
+      },
+      "tagged-1024 - ordered-1024": {
+        "ci95": [
+          -0.004209000106664151,
+          0.013034888807952944
+        ],
+        "delta": 0.004322248303957721
+      },
+      "taggedboth-1024 - floor-1024": {
+        "ci95": [
+          -0.019859632719324262,
+          0.01480365025625034
+        ],
+        "delta": -0.0015433535043419266
+      },
+      "taggedboth-1024 - orderedboth-1024": {
+        "ci95": [
+          -0.00911710908931822,
+          0.010256927294753401
+        ],
+        "delta": 0.0005687706401247272
+      },
+      "taggedunordered-1024 - floor-1024": {
+        "ci95": [
+          -0.010115465331699972,
+          0.02309614586192305
+        ],
+        "delta": 0.00691995143325691
+      },
+      "taggedunordered-1024 - unordered-1024": {
+        "ci95": [
+          -0.000744489904514707,
+          0.017668013643962074
+        ],
+        "delta": 0.008449781901873288
+      },
+      "taggedunorderedboth-1024 - floor-1024": {
+        "ci95": [
+          -0.013733799291994028,
+          0.01982374995083373
+        ],
+        "delta": 0.0037317444387331977
+      },
+      "taggedunorderedboth-1024 - unorderedboth-1024": {
+        "ci95": [
+          -0.011343169704758701,
+          0.006878918296210826
+        ],
+        "delta": -0.0022671229884930755
       },
       "unordered-1024 - floor-1024": {
         "ci95": [
@@ -346,6 +486,90 @@
         "sha256": "b8b2f0eff750ef41fc2c1e683f7e594a77c7b949311704da3ac7441e863b0a1e",
         "size": 80,
         "width": 65536
+      },
+      "tagged-1024": {
+        "bytes": 843,
+        "cuts": [
+          -38,
+          56
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 3,
+          "words": 37
+        },
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 1,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.476576435499659,
+        "sha256": "368fa4d2ddec365ad3e86efde24b8a848f04f2c164ed370851da2025cb3dfc41",
+        "size": 40,
+        "width": 131072
+      },
+      "taggedboth-1024": {
+        "bytes": 826,
+        "cuts": [
+          -137,
+          146
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 4,
+          "words": 36
+        },
+        "joint_rank": true,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.47696565520065426,
+        "sha256": "e3db5a5cf7db41a8eedb76e496d983e77df62b5cd5262f762c9624c1cf598b35",
+        "size": 40,
+        "width": 131072
+      },
+      "taggedunordered-1024": {
+        "bytes": 853,
+        "cuts": [
+          -39,
+          64
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 4,
+          "words": 36
+        },
+        "joint_rank": false,
+        "kind": "tagged-unordered",
+        "length": 1,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4745148862889911,
+        "sha256": "d2a7f68c688b07dd07d237cd5f8d39c0946dc4cd47f8cab0b3eb0ff27b20666d",
+        "size": 40,
+        "width": 131072
+      },
+      "taggedunorderedboth-1024": {
+        "bytes": 836,
+        "cuts": [
+          -116,
+          143
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 4,
+          "words": 36
+        },
+        "joint_rank": true,
+        "kind": "tagged-unordered",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4935287179585197,
+        "sha256": "9ef4d62352f0d12f1f65b47cbe724b2c85e157c9adca1432ecc7aa3cc3070bf3",
+        "size": 40,
+        "width": 131072
       },
       "unordered-1024": {
         "bytes": 792,
@@ -528,6 +752,90 @@
         "size": 40,
         "width": 65536
       },
+      "tagged-1024": {
+        "bytes": 916,
+        "cuts": [
+          -100,
+          131
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 10,
+          "words": 54
+        },
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.43584101770134887,
+        "sha256": "caf20a1e4599355f94236e4adb1c3cf991c17de2d8f07cfde6d91bf300400833",
+        "size": 64,
+        "width": 131072
+      },
+      "taggedboth-1024": {
+        "bytes": 825,
+        "cuts": [
+          -75,
+          106
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 4,
+          "words": 36
+        },
+        "joint_rank": true,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.43802244883063446,
+        "sha256": "b8fc5570936f84ba1378e9db90d94a9026ec99973cd153fa5c83d8c77691a39e",
+        "size": 40,
+        "width": 131072
+      },
+      "taggedunordered-1024": {
+        "bytes": 982,
+        "cuts": [
+          -99,
+          138
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 11,
+          "words": 68
+        },
+        "joint_rank": false,
+        "kind": "tagged-unordered",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.451905277583297,
+        "sha256": "2b54cf5a176e6b64da092402f6809db00d6f70ebb566f13fb971f501092a4471",
+        "size": 80,
+        "width": 131072
+      },
+      "taggedunorderedboth-1024": {
+        "bytes": 925,
+        "cuts": [
+          -43,
+          102
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 11,
+          "words": 53
+        },
+        "joint_rank": true,
+        "kind": "tagged-unordered",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.44106041719658085,
+        "sha256": "a4e7e333c871a63f5392cc352725a833dbe17e607933bb181af3b7edc48cb1be",
+        "size": 64,
+        "width": 131072
+      },
       "unordered-1024": {
         "bytes": 881,
         "cuts": [
@@ -689,6 +997,90 @@
         "sha256": "4108c3043754b5848c6c9c62073ef2100b88e05d6201ac6bb63f560ffe4fa360",
         "size": 80,
         "width": 65536
+      },
+      "tagged-1024": {
+        "bytes": 972,
+        "cuts": [
+          -88,
+          112
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 14,
+          "words": 65
+        },
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4683317351824434,
+        "sha256": "e5afbbff8a19711664cab5c30d67c4f68528ece7cb55e8d50aeb3529b4b4387b",
+        "size": 80,
+        "width": 131072
+      },
+      "taggedboth-1024": {
+        "bytes": 974,
+        "cuts": [
+          -75,
+          88
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 10,
+          "words": 70
+        },
+        "joint_rank": true,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4620627547286009,
+        "sha256": "73fdf45e0620089c5d70ddea84e872b6b95bb4af7596981ace5d5841119c9274",
+        "size": 80,
+        "width": 131072
+      },
+      "taggedunordered-1024": {
+        "bytes": 925,
+        "cuts": [
+          -71,
+          134
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 13,
+          "words": 51
+        },
+        "joint_rank": false,
+        "kind": "tagged-unordered",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.47695473225058593,
+        "sha256": "9e33851de514a039bb03236aa06e0969cc4f793300a7b463630ed5c7ccd1c77a",
+        "size": 64,
+        "width": 131072
+      },
+      "taggedunorderedboth-1024": {
+        "bytes": 835,
+        "cuts": [
+          -87,
+          140
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 7,
+          "words": 33
+        },
+        "joint_rank": true,
+        "kind": "tagged-unordered",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4609105780991809,
+        "sha256": "a3da268e9db8f6af287553d2e69f8b7fb166adabe51f0e0c3c1dd9b7a6cf3c20",
+        "size": 40,
+        "width": 131072
       },
       "unordered-1024": {
         "bytes": 791,
@@ -871,6 +1263,90 @@
         "size": 64,
         "width": 65536
       },
+      "tagged-1024": {
+        "bytes": 976,
+        "cuts": [
+          -168,
+          193
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 14,
+          "words": 66
+        },
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4510100975293575,
+        "sha256": "e20b02f005909b25c8d999e00988b67ca00add9ad6942b53660babd87b38c38a",
+        "size": 80,
+        "width": 131072
+      },
+      "taggedboth-1024": {
+        "bytes": 826,
+        "cuts": [
+          -196,
+          232
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 6,
+          "words": 34
+        },
+        "joint_rank": true,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.44942454422569555,
+        "sha256": "31a8fd21bdf1244263ecbf622a2ede9153ab1e61e727e72c00e0c83787d7258c",
+        "size": 40,
+        "width": 131072
+      },
+      "taggedunordered-1024": {
+        "bytes": 836,
+        "cuts": [
+          -202,
+          231
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 5,
+          "words": 35
+        },
+        "joint_rank": false,
+        "kind": "tagged-unordered",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4507392839274436,
+        "sha256": "b5f4326bd2177818301085ec841c439f61ec51f94f3235164d4b1e8fa44e389a",
+        "size": 40,
+        "width": 131072
+      },
+      "taggedunorderedboth-1024": {
+        "bytes": 836,
+        "cuts": [
+          -136,
+          195
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 5,
+          "words": 35
+        },
+        "joint_rank": true,
+        "kind": "tagged-unordered",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4476610313178757,
+        "sha256": "71e3e4449b421e3988b9610a897c37ee8fea66c7d27098f2e5200975014d200a",
+        "size": 40,
+        "width": 131072
+      },
       "unordered-1024": {
         "bytes": 792,
         "cuts": [
@@ -1046,6 +1522,90 @@
         "size": 40,
         "width": 65536
       },
+      "tagged-1024": {
+        "bytes": 972,
+        "cuts": [
+          -98,
+          140
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 10,
+          "words": 69
+        },
+        "joint_rank": false,
+        "kind": "tagged-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.49441104405176595,
+        "sha256": "2311dea064200a7346ad545cc794b95a848245fadb52003ff7f4d2d21200ea30",
+        "size": 80,
+        "width": 131072
+      },
+      "taggedboth-1024": {
+        "bytes": 989,
+        "cuts": [
+          -43,
+          36
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 7,
+          "words": 57
+        },
+        "joint_rank": true,
+        "kind": "tagged-pair",
+        "length": 24,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4828066822255706,
+        "sha256": "a0011947ab1097b57f4c9a52ff1c3a2a68417744631662c0824f9ef3c4634bef",
+        "size": 64,
+        "width": 131072
+      },
+      "taggedunordered-1024": {
+        "bytes": 1001,
+        "cuts": [
+          -14,
+          39
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 11,
+          "words": 68
+        },
+        "joint_rank": false,
+        "kind": "tagged-unordered",
+        "length": 24,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4938040904615278,
+        "sha256": "afc06a7bf22aa44eddd8df511b951c1181d6c40f45b0b8c8b809846eab2bcf50",
+        "size": 80,
+        "width": 131072
+      },
+      "taggedunorderedboth-1024": {
+        "bytes": 999,
+        "cuts": [
+          -43,
+          35
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 6,
+          "words": 58
+        },
+        "joint_rank": true,
+        "kind": "tagged-unordered",
+        "length": 24,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.48954290438050174,
+        "sha256": "444ad87e4920225f99844df3efa9f5c85922642b779b1095db30594103025c72",
+        "size": 64,
+        "width": 131072
+      },
       "unordered-1024": {
         "bytes": 960,
         "cuts": [
@@ -1137,7 +1697,7 @@
     "neutral",
     "hostile"
   ],
-  "predictions_sha256": "b35d11c050065d31c463944b201446eaa31caad6416ed50b010e7ccd925e535b",
+  "predictions_sha256": "625d932d29c09c0ed229004297a8ce40e974598f476eb0817fb2492512568345",
   "short": {
     "discussions": 409,
     "models": {
@@ -1201,6 +1761,90 @@
             23,
             60,
             7
+          ]
+        ]
+      },
+      "tagged-1024": {
+        "accuracy": 0.45796737766624845,
+        "macro_f1": 0.3595994739520702,
+        "matrix": [
+          [
+            117,
+            236,
+            21
+          ],
+          [
+            74,
+            239,
+            20
+          ],
+          [
+            17,
+            64,
+            9
+          ]
+        ]
+      },
+      "taggedboth-1024": {
+        "accuracy": 0.47051442910915936,
+        "macro_f1": 0.3640725938239511,
+        "matrix": [
+          [
+            149,
+            216,
+            9
+          ],
+          [
+            96,
+            220,
+            17
+          ],
+          [
+            29,
+            55,
+            6
+          ]
+        ]
+      },
+      "taggedunordered-1024": {
+        "accuracy": 0.45545796737766625,
+        "macro_f1": 0.360338711741438,
+        "matrix": [
+          [
+            99,
+            248,
+            27
+          ],
+          [
+            52,
+            252,
+            29
+          ],
+          [
+            16,
+            62,
+            12
+          ]
+        ]
+      },
+      "taggedunorderedboth-1024": {
+        "accuracy": 0.4629861982434128,
+        "macro_f1": 0.35930802402906714,
+        "matrix": [
+          [
+            116,
+            245,
+            13
+          ],
+          [
+            71,
+            245,
+            17
+          ],
+          [
+            21,
+            61,
+            8
           ]
         ]
       },
@@ -1339,6 +1983,62 @@
           -0.009474555068312827
         ],
         "delta": -0.047185910071544046
+      },
+      "tagged-1024 - floor-1024": {
+        "ci95": [
+          -0.07904500638409459,
+          0.00469310293045368
+        ],
+        "delta": -0.03743162191377142
+      },
+      "tagged-1024 - ordered-1024": {
+        "ci95": [
+          -0.021633594917520902,
+          0.0427998762660491
+        ],
+        "delta": 0.009863410947294704
+      },
+      "taggedboth-1024 - floor-1024": {
+        "ci95": [
+          -0.07900747221217735,
+          0.013684681977226186
+        ],
+        "delta": -0.03295850204189055
+      },
+      "taggedboth-1024 - orderedboth-1024": {
+        "ci95": [
+          -0.028705571619470807,
+          0.03087719199688337
+        ],
+        "delta": 0.001808729200579673
+      },
+      "taggedunordered-1024 - floor-1024": {
+        "ci95": [
+          -0.0807474252273921,
+          0.006993010327290933
+        ],
+        "delta": -0.03669238412440362
+      },
+      "taggedunordered-1024 - unordered-1024": {
+        "ci95": [
+          0.0012732793501873774,
+          0.0552614931829003
+        ],
+        "delta": 0.028577471891962858
+      },
+      "taggedunorderedboth-1024 - floor-1024": {
+        "ci95": [
+          -0.08168550507316769,
+          0.007145085446466692
+        ],
+        "delta": -0.03772307183677448
+      },
+      "taggedunorderedboth-1024 - unorderedboth-1024": {
+        "ci95": [
+          -0.00674737522062314,
+          0.05150007017116118
+        ],
+        "delta": 0.022217597536186906
       },
       "unordered-1024 - floor-1024": {
         "ci95": [

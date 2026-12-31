@@ -2,7 +2,7 @@
 from base64 import b85encode
 import struct
 
-from discovery.frontier.features import PUNCTUATION
+from discovery.frontier.features import ID_SPACE, PUNCTUATION, TAGGED_PAIRS
 from discovery.frontier.pareto import EMPTY_GUARD
 
 WORDS = ("word-trim", "prefix3", "prefix4", "word-pair")
@@ -19,9 +19,12 @@ def integer(value, low, high):
 def render(recipe):
     """Render from bounded integers and fixed templates, including JSON round trips."""
     kind = recipe["mapping"]["kind"]
-    width = integer(recipe["mapping"]["width"], 1, 65536)
+    tagged = kind in TAGGED_PAIRS
+    width = (integer(recipe["mapping"]["width"], 2*ID_SPACE, 2*ID_SPACE) if tagged
+             else integer(recipe["mapping"]["width"], 1, ID_SPACE))
     mode = recipe["axes"]
-    if kind not in (*KINDS, "unordered-pair") or mode not in MODES or recipe["mapping"]["presence"] is not False:
+    if (kind not in (*KINDS, "unordered-pair", *TAGGED_PAIRS) or mode not in MODES
+            or recipe["mapping"]["presence"] is not False):
         raise ValueError("Unknown vector model")
     length = integer(recipe["length"], 0, 1024)
     shift, cut = (integer(k, -2**31, 2**31 - 1) for k in recipe["cuts"])
@@ -48,10 +51,15 @@ def render(recipe):
         for key, code in codes:
             last = integer(key, last + 1, width - 1)
             integer(code, 1, 15)
-            payload.extend(struct.pack("<H", key*16+code) if narrow else struct.pack("<HB", key, code))
+            # The upper ID bit occupies bit four of the code byte. Existing
+            # 16-bit maps have zero there, so their payloads stay unchanged.
+            payload.extend(struct.pack("<H", key*16+code) if narrow else
+                           struct.pack("<HB", key % ID_SPACE, code + (key // ID_SPACE)*16))
         imports = ",struct,zlib"
         if narrow:
             declaration = f"R={{i//16:i%16 for i, in struct.iter_unpack('<H',W[{offset}:])}}\n"
+        elif tagged:
+            declaration = f"R={{i+(j//16)*65536:j%16 for i,j in struct.iter_unpack('<HB',W[{offset}:])}}\n"
         else:
             declaration = f"R=dict(struct.iter_unpack('<HB',W[{offset}:]))\n"
         trim = f"w.strip({PUNCTUATION!r})"
@@ -60,11 +68,13 @@ def render(recipe):
         prefix = f"s=[{trim} for w in t.lower().split()];"
         lengths = "" if not length else "l=len(s);"
         words = "s"
-        if kind == "word-pair":
+        if kind in ("word-pair", "tagged-pair"):
             words += "+[a+' '+b for a,b in zip(s,s[1:])]"
-        elif kind == "unordered-pair":
+        elif kind in ("unordered-pair", "tagged-unordered"):
             words += "+[' '.join(sorted(x)) for x in zip(s,s[1:])]"
-        inputs = f"[R.get(zlib.crc32(w.encode())%{width},0) for w in {words}]"
+        # split() never leaves an ASCII space in a single token.
+        bucket = "65536+65536*(' 'in w)" if tagged else str(width)
+        inputs = f"[R.get(zlib.crc32(w.encode())%{bucket},0) for w in {words}]"
     data = b85encode(payload).decode("ascii")
     start = f"import base64{imports}\nW=base64.b85decode('{data}')\n" + declaration
     guard = EMPTY_GUARD if abs(shift) > cut else ""

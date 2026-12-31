@@ -124,7 +124,8 @@ class VectorTests(unittest.TestCase):
         texts = ("", " \t", "a", "Ab", "CAFÉ!", "Hey? hey\nHEY.", "A\u00a0B", "I love you and hate Sam a lot.",
                  "I love Sam and hate you a lot.", "long " * 1600)
         for kind, width in (("trigram", 375), ("word-trim", 4096), ("prefix3", 4095),
-                            ("prefix4", 65536), ("word-pair", 65536), ("unordered-pair", 65536)):
+                            ("prefix4", 65536), ("word-pair", 65536), ("unordered-pair", 65536),
+                            ("tagged-pair", 131072), ("tagged-unordered", 131072)):
             ids = [[v % width for v in features.hashes(t, kind)] for t in texts]
             table = [0] * width
             for i, key in enumerate(sorted(set(k for row in ids for k in row))):
@@ -161,6 +162,10 @@ class VectorTests(unittest.TestCase):
             right = list(features.hashes("you like", kind))
             self.assertEqual(left[:2], right[:2][::-1])
             self.assertEqual(left[2] == right[2], same)
+            tagged = "tagged-unordered" if same else "tagged-pair"
+            keys = list(features.hashes("like you", tagged))
+            self.assertEqual([k % 65536 for k in left], [k % 65536 for k in keys])
+            self.assertEqual([k >> 16 for k in keys], [0, 0, 1])
         d = np.array([0, 1, -1, 0, 1, -1])
         e = np.array([25, -9, -9, 42, -9, -9])
         y = np.array([1, 0, 2, 1, 0, 2])

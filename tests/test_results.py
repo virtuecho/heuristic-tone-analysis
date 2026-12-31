@@ -39,6 +39,9 @@ class ResultTests(unittest.TestCase):
                             self.assertLessEqual(sum(model["ids"].values()), model["size"])
                             if name.startswith("words"):
                                 self.assertEqual(model["ids"]["pairs"] + model["ids"]["both"], 0)
+                            if name.startswith("tagged"):
+                                self.assertEqual(model["ids"]["both"], 0)
+                                self.assertEqual(model["width"], 131072)
             if study in ("joint", "ratings", "coverage", "word-band", "floors"):
                 replay = json.loads((RESULTS / "releases.json").read_bytes())
                 for a, b in zip(replay["folds"], report["folds"]):

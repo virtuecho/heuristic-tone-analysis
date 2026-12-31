@@ -173,6 +173,15 @@ The ordered control kept 304 IDs counted across folds. In the fitting data, 221 
 
 Keep the low 16 bits of CRC32. Put a word (0) or pair (1) marker in an unused high bit of the four-bit code's storage byte. Each entry still takes three bytes. Count the extra decoding code. All within-word and within-pair collisions stay fixed. The primary comparison is tagged versus untagged ordered pairs with direction ranking. Repeat for the other three combinations without further changes.
 
+| Model | Macro F1 | Accuracy | Short F1 | Hostile TP | Hostile FP |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| tagged-1024 | 0.45160 | 51.84% | 0.35960 | 198 | 485 |
+| taggedboth-1024 | 0.44293 | 51.08% | 0.36407 | 198 | 525 |
+| taggedunordered-1024 | 0.45139 | 51.10% | 0.36034 | 209 | 508 |
+| taggedunorderedboth-1024 | 0.44820 | 50.20% | 0.35931 | 236 | 610 |
+
+The marker gained 0.00432 macro F1 [−0.00421, +0.01303] in the primary comparison. Tagged models kept 3–14 pair IDs per fold in that comparison. They detected 9 of 90 hostile short replies with 41 false alarms. This leaves considerable uncertainty about the overall gain and a clear short-reply weakness.
+
 ## Reproduction
 
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
