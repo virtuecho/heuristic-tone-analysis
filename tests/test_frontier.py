@@ -112,6 +112,18 @@ class FrontierTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         encoding.shortest(m, invalid, 8)
 
+    def test_frequency_ranking_counts_documents_and_keeps_coefficient_signs(self):
+        from unittest.mock import patch
+        import numpy as np
+        from scipy.sparse import csr_matrix
+        from discovery.frontier import linear
+        x = csr_matrix([[20, 1], [0, 1], [0, 1], [0, 0]])
+        with patch.object(linear, "fit_ridge", return_value=np.array([1., -.75])):
+            for power, winner in ((0., [0, 127]), (.5, [1, -127])):
+                table, = linear.indexed_tables(x, np.array([0, 1, 2, 1]), False, 1, (1,),
+                                               frequency_power=power)
+                self.assertEqual(table, [winner])
+
     def test_indexed_fitting_only_keeps_training_buckets(self):
         import random
         from discovery.frontier import engine, features

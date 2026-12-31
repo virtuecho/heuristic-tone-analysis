@@ -16,10 +16,11 @@ TEST = json.loads((RESULTS / "held-out.json").read_bytes())
 class ResultTests(unittest.TestCase):
     def test_vector_studies_share_refits_and_count_complete_programs(self):
         reference = None
-        for study in ("vectors", "style", "channels", "separate", "scores", "releases", "joint", "ratings"):
+        for study in ("vectors", "style", "channels", "separate", "scores", "releases", "joint", "ratings",
+                      "coverage"):
             report = json.loads((RESULTS / (study + ".json")).read_bytes())
             self.assertEqual(len(report["folds"]), 5)
-            if study != "ratings":
+            if study not in ("ratings", "coverage"):
                 refits = [fold["release-refit"]["sha256"] for fold in report["folds"]]
                 reference = reference or refits
                 self.assertEqual(refits, reference)
@@ -27,10 +28,13 @@ class ResultTests(unittest.TestCase):
                 old = json.loads((RESULTS / "scores.json").read_bytes())
                 self.assertEqual([f["r677954-1024"] for f in report["folds"]],
                                  [f["separate-1024"] for f in old["folds"]])
-            if study in ("joint", "ratings"):
+            if study in ("joint", "ratings", "coverage"):
                 replay = json.loads((RESULTS / "releases.json").read_bytes())
                 for a, b in zip(replay["folds"], report["folds"]):
-                    self.assertEqual(a["r685742-1024"], b["r685742-1024"])
+                    current = b["r685742-1024"].copy()
+                    if study == "coverage":
+                        current.pop("word_nonzero")
+                    self.assertEqual(a["r685742-1024"], current)
             for fold in report["folds"]:
                 for name, r in fold.items():
                     if (study == "scores" and name == "separate-1024") or name.startswith("joint"):

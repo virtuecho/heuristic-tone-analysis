@@ -71,3 +71,15 @@ class DocumentationTests(unittest.TestCase):
                             f"{short['macro_f1']:.5f} | {matrix[2][2]} | {matrix[0][2] + matrix[1][2]} |")
                 for path in (ROOT / "research").glob("VECTORS*.md"):
                     self.assertIn(expected, path.read_text(encoding="utf8").splitlines(), path)
+
+    def test_word_coverage_table(self):
+        data = json.loads((ROOT / "research/results/coverage.json").read_bytes())
+        for name, power in (("r685742-1024", 0), ("sqrt-1024", .5), ("quarter-1024", .25)):
+            row = data["all"]["models"][name]
+            matrix = row["matrix"]
+            counts = [f[name]["word_nonzero"] for f in data["folds"]]
+            expected = (f"| {power} | {sum(c['all'] for c in counts):,} | {sum(c['short'] for c in counts)} | "
+                        f"{row['macro_f1']:.5f} | {data['short']['models'][name]['macro_f1']:.5f} | "
+                        f"{matrix[2][2]} | {matrix[0][2] + matrix[1][2]} |")
+            for path in (ROOT / "research").glob("VECTORS*.md"):
+                self.assertIn(expected, path.read_text(encoding="utf8").splitlines(), path)

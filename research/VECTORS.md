@@ -102,11 +102,19 @@ The five folds use round 685,742 settings and pool 6,157 out-of-fold predictions
 
 Joint selection changed macro-F1 by −0.00068 [−0.00966, +0.00860]. Repeating it with round 677,954 settings gave a difference of −0.00033. Using fractional targets in both fits changed macro-F1 by +0.00024 [−0.01129, +0.01215], with 43 more hostile replies detected and 125 extra false alarms. Both experiments remain outside default training.
 
-## Planned check of word coverage
+## Does covering more replies with word weights help?
 
-Only 11 of 158 short search replies had a nonzero word sum. In a fitting and search pilot, ranking word IDs by absolute ridge weight times the square root of document frequency raised that count to 79 but lowered search macro-F1. Refitting the 24 retained terms also failed to improve the pilot, so keep the original weights.
+In a fitting and search pilot, ranking IDs by absolute ridge weight times the square root of document frequency increased nonzero word sums from 11 to 79 of 158 short search replies but lowered search macro-F1. Refitting the 24 retained terms also failed to improve the pilot, so we kept the original weights.
 
-Compare the original ranking with frequency exponents 0.5 (primary) and 0.25 (sensitivity check) on the same five discussion folds. Count documents only in the fit partition. Keep 24 terms, the round 685,742 grid and hard targets. Relearn the cuts and conditional adjustments in each fold. Measure the change in pooled macro-F1, short replies, hostile hits and false alarms. Report nonzero word sums separately. No choice among exponents uses outer labels.
+The [five-fold replay](results/coverage.json) counts document frequency only in each fitting partition. Rank by absolute coefficient times frequency raised to 0, 0.5 or 0.25. Keep 24 IDs, round 685,742 settings and hard targets. Relearn cuts and conditional adjustments in each fold. Coverage counts nonzero word sums. Hits and false alarms are for hostile predictions on all replies.
+
+| Exponent | Covered / 6,157 | Short covered / 797 | Macro-F1 | Short macro-F1 | Hits | False alarms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 2,024 | 72 | 0.44063 | 0.37148 | 213 | 595 |
+| 0.5 | 5,298 | 389 | 0.43583 | 0.35955 | 221 | 669 |
+| 0.25 | 4,676 | 302 | 0.44066 | 0.36125 | 261 | 785 |
+
+The primary contrast of exponent 0.5 against the original ranking changed macro-F1 by −0.00480 [−0.01687, +0.00696]. Among short replies it detected one more hostile reply at the cost of 24 extra false alarms. The 0.25 sensitivity check also showed no clear improvement. Default training keeps the original ranking.
 
 ## Reproduction
 
@@ -120,6 +128,7 @@ Each command below prints an aggregate report to standard output and leaves trai
 .tone/env/bin/python -m research.vectors --releases
 .tone/env/bin/python -m research.vectors --joint
 .tone/env/bin/python -m research.vectors --ratings
+.tone/env/bin/python -m research.vectors --coverage
 ```
 
 ```powershell
@@ -130,4 +139,5 @@ Each command below prints an aggregate report to standard output and leaves trai
 .\.tone\env\Scripts\python.exe -m research.vectors --releases
 .\.tone\env\Scripts\python.exe -m research.vectors --joint
 .\.tone\env\Scripts\python.exe -m research.vectors --ratings
+.\.tone\env\Scripts\python.exe -m research.vectors --coverage
 ```

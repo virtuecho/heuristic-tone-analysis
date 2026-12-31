@@ -29,6 +29,7 @@ PREVIOUS = "r677954-1024"
 CURRENT = "r685742-1024"
 JOINT = {PREVIOUS: "joint677954-1024", CURRENT: "joint685742-1024"}
 SMOOTHED = ("ridge-1024", "style-1024", "bothsoft-1024")
+COVERAGE = {"sqrt-1024": .5, "quarter-1024": .25}
 
 
 def configurations():
@@ -128,12 +129,16 @@ def rating_targets(fit):
 
 def select_style(fit, search, study="style"):
     base = engine.refit_tables(fit, search)
-    if study == "ratings":
-        y = rating_targets(fit)
-        soft = engine.refit_tables(fit, search, response=y[:, 0] - y[:, 2])
+    if study in ("ratings", "coverage"):
+        fits = [(CURRENT, base, None)]
+        if study == "ratings":
+            y = rating_targets(fit)
+            soft = engine.refit_tables(fit, search, response=y[:, 0] - y[:, 2])
+            fits.extend([(SMOOTHED[0], soft, None), (SMOOTHED[1], base, y), (SMOOTHED[2], soft, y)])
+        else:
+            for name, power in COVERAGE.items():
+                fits.append((name, engine.refit_tables(fit, search, frequency_power=power), None))
         winners = {}
-        fits = ((CURRENT, base, None), (SMOOTHED[0], soft, None),
-                (SMOOTHED[1], base, y), (SMOOTHED[2], soft, y))
         for name, tables, labels in fits:
             front = engine.style_search(fit, search, tables, modes=("separate",), scores_api=True,
                                         fit_targets=labels, **GRID_685742)["separate"]
@@ -167,6 +172,14 @@ def fold_job(task):
         selected = (select_style(fit, search, adjust) if adjust
                     else select(axes.annotate(fit, directory), search))
         result = evaluate(selected, search, score)
+        if adjust == "coverage":
+            texts = tuple(row.text for row in score)
+            short = np.array([len(t.split()) <= 10 for t in texts])
+            for name, program in selected[0].items():
+                weights = program.params["correction"]["weights"]
+                sums = engine.validation_sums(engine.WORD_COUNTS, weights, texts)
+                result[1][name]["word_nonzero"] = dict(all=int(np.count_nonzero(sums)),
+                                                       short=int(np.count_nonzero(sums[short])))
     print(f"Completed fold {i}", file=sys.stderr, flush=True)
     return result
 
@@ -189,7 +202,7 @@ def summarize(rows, outputs):
         if JOINT[CURRENT] in outputs:
             pairs.extend((candidate, sequential) for sequential, candidate in JOINT.items())
     elif CURRENT in outputs:
-        pairs = [(name, CURRENT) for name in SMOOTHED]
+        pairs = [(name, CURRENT) for name in outputs if name != CURRENT]
     else:
         pairs = [("pair-1024", "line-1024"), ("pair-1024", "grid-1024"), ("multi-1024", "pair-1024"),
                  ("pair-1024", BASELINE), ("multi-1024", BASELINE), ("float-pair", "float-line")]
@@ -239,5 +252,7 @@ if __name__ == "__main__":
                        help="Compare simultaneous and sequential calibration for both release grids.")
     study.add_argument("--ratings", dest="adjust", action="store_const", const="ratings",
                        help="Compare hard and fractional fitting targets at fixed evaluation thresholds.")
+    study.add_argument("--coverage", dest="adjust", action="store_const", const="coverage",
+                       help="Weight word ID selection by fitting document frequency.")
     args = parser.parse_args()
     print(json.dumps(run(args.data, args.workers, args.adjust), indent=2, sort_keys=True, allow_nan=False))

@@ -372,14 +372,15 @@ def verify_winner(candidate, validation):
 
 
 def refit_tables(fit, search, width=ANCHOR_WIDTH, alpha=ANCHOR_ALPHA, strength=42.56561, size=24, scale=4,
-                 *, response=None):
+                 *, response=None, frequency_power=0.):
     """Refit the two tables and the cuts. Defaults reproduce round 345618."""
     texts = tuple(r.text for r in fit + search)
     y, n = targets(fit), len(fit)
     x = _corpus(texts, "trigram").counts(width)
     w = quantize(fit_ridge(x[:n], y, False, alpha, response=response), 4, 1.)
     z = _corpus(texts, "word-trim").counts(ID_SPACE)
-    words = next(indexed_tables(z[:n], y, False, strength, sizes=(size,), response=response), None)
+    words = next(indexed_tables(z[:n], y, False, strength, sizes=(size,), response=response,
+                                frequency_power=frequency_power), None)
     if not words:
         return None
     extra = dict(weights=words, alpha=strength, residual=False, scale=scale)
