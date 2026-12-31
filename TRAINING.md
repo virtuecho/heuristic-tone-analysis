@@ -67,6 +67,8 @@ After eight initial maps each six-round cycle reserves two rounds for [vector ta
 
 Starting at round 22, one in eight vector rounds reserves a bit to distinguish words from adjacent pairs. It alternates ordered and sorted pairs, with IDs ranked by direction alone or by both axes. New vector candidates include the public scores interface in their byte cost. Earlier recipes still rebuild with their original interface.
 
+Round 28 and every eighth vector round after it give each message one more lookup in the shared table of 16 vectors. The trainer rotates through `marks` (question and exclamation marks), `surface` (exclamation mark, digits, initial uppercase) and `brief` (question mark and length up to ten words). You can see these families in `--status`. Their short-reply recall can be poor, so check both length groups with `--review`.
+
 Each worker can reuse one fixed pair of weight tables when the full fitting and search rows, including their labels, are unchanged. The cache lives only in memory. It contains no validation results and adds nothing to the file you move between computers.
 
 A fresh run tries the [denominator floor](research/VECTORS.md) at round 14. A pre-upgrade checkpoint tries the same refit once in the next conditional round, then resumes the normal schedule. The search data select among minimum denominators from 2 to 11. Status shows `minimum_denominator` when an extra floor is active. Keep a pre-upgrade backup if you may need an older trainer, which cannot reconstruct models with new parameters.

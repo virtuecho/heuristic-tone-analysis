@@ -370,6 +370,18 @@ class VectorTests(unittest.TestCase):
             self.assertEqual(candidate["recipe"]["mapping"]["width"], 131072)
             self.assertLessEqual(candidate["bytes"], 1024)
             self.assertIsNotNone(engine.verify_winner(candidate, dev)[1])
+        for index, state_name in ((27, "marks"), (51, "surface"), (75, "brief")):
+            report, candidate = engine.generation(index, 7, [], fit, search, dev)
+            self.assertIn(state_name, report["mode"])
+            self.assertIsNotNone(engine.verify_winner(candidate, dev)[1])
+            saved = checkpoint.fresh(loaded["signature"])
+            checkpoint.advance(saved, report, candidate, 0)
+            self.assertEqual(saved["parents"][0]["state"], state_name)
+            self.assertNotIn("state_codes", saved["parents"][0])
+            with tempfile.TemporaryDirectory() as directory:
+                checkpoint.save(directory, saved)
+                restored = checkpoint.read(directory)
+                engine.verify_winner(restored["best"], dev)
         # A private TSV has no survey labels and still gets both outputs.
         report, _ = engine.generation(18, 7, [], search, search, dev)
         self.assertEqual(report["mode"], "vq-pair")

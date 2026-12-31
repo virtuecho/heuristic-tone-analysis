@@ -141,6 +141,8 @@ def status(state, directory, *, details=False):
         mode = mapping["kind"]
         if "axes" in recipe:
             mode += "+" + recipe["axes"]
+            if "state" in recipe:
+                mode += "+" + recipe["state"]
             print(f"output_axes={len(recipe['book'])} codes={len(recipe['codes'])} "
                   f"shift={recipe['cuts'][0]} neutral_cut={recipe['cuts'][1]} "
                   f"rank={'both' if recipe.get('joint_rank') else 'direction'}")

@@ -160,6 +160,9 @@ def advance(state, report, candidate, seconds):
                       score=candidate["search_macro_f1"], bytes=candidate["bytes"])
         if "axes" in recipe:
             parent.update({k: recipe[k] for k in ("axes", "gain", "balance", "power")})
+            for key in ("state", "joint_rank"):
+                if key in recipe:
+                    parent[key] = recipe[key]
         else:
             parent["tree"] = recipe["tree"]
         if extra := recipe.get("correction"):

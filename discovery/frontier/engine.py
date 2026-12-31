@@ -503,15 +503,20 @@ def vector_round(step, rng, parents, train, search):
     modes = ("pair", "grid", "pair", "multi" if rated else "pair")
     mode = modes[step % len(modes)]
     pool = [p for p in parents if "axes" in p]
-    # One in eight vector rounds after the initial sweep isolates word
-    # and pair IDs. Cycle through both order and ranking controls.
-    tagged = step % 8 == 4
+    # Paired controls change order and ranking in slot four. Slot six
+    # shares a codebook with one observed writing state.
+    cycle, slot = divmod(step, 8)
     joint_rank = False
-    if tagged:
-        kind = TAGGED_PAIRS[step // 8 % 2]
+    state = None
+    if slot in (4, 6):
+        if slot == 4:
+            kind = TAGGED_PAIRS[cycle % 2]
+            joint_rank = bool(cycle // 2 % 2)
+        else:
+            kind = "tagged-pair"
+            state = ("marks", "surface", "brief")[cycle % 3]
         width, alpha = 2 * ID_SPACE, 256. if step < 32 else round(2**rng.uniform(3, 11), 5)
         balance, power, gain = 1., .35, .5
-        joint_rank = bool(step // 16 % 2)
     elif step < len(modes):
         kind = ("prefix3", "prefix4", "trigram", "word-pair")[step]
         width, alpha = (375, 2048.) if kind == "trigram" else (4096, 256.)
@@ -520,6 +525,8 @@ def vector_round(step, rng, parents, train, search):
         p = rng.choice(pool)
         kind = p["mapping"]["kind"]
         width = p["mapping"]["width"]
+        state = p.get("state")
+        joint_rank = p.get("joint_rank", False)
         if kind == "trigram":
             width = min(660, max(96, width + rng.randint(-61, 61)))
         elif kind not in TAGGED_PAIRS and rng.random() < .35:
@@ -541,10 +548,11 @@ def vector_round(step, rng, parents, train, search):
     name = "vq-" + mode
     if kind in TAGGED_PAIRS:
         sizes = (40, 64, 80)
-        name += "-" + kind + ("-both" if joint_rank else "")
+        name += "-" + (state or kind) + ("-both" if joint_rank else "")
     frontier = axes.search(corpus, train, search, kind=kind, width=width, alpha=alpha, modes=(mode,),
                            sizes=sizes, gains=(gain,), lengths=(0, 1, 24), balance=balance,
-                           power=power, limit=BUDGET - RELEASE_COST, scores_api=True, joint_rank=joint_rank)[mode]
+                           power=power, limit=BUDGET - RELEASE_COST, scores_api=True,
+                           joint_rank=joint_rank, state=state)[mode]
     return dict(kind=kind, width=width, presence=False), alpha, name, frontier
 
 
