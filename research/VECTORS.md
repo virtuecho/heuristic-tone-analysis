@@ -101,3 +101,9 @@ Each command below prints an aggregate report to standard output and leaves trai
 .\.tone\env\Scripts\python.exe -m research.vectors --scores
 .\.tone\env\Scripts\python.exe -m research.vectors --releases
 ```
+
+## Planned check of joint selection
+
+The direction-first procedure can discard a direction before trying any width. One fold above reverted to a single adjustment. To test this, keep both published grids fixed. For each grid, compare its existing two-stage search with all disjoint pairs of one or two style tests per coordinate. Keep only nonconstant direction corrections and nonconstant, nonnegative half-widths. Count the scores interface and the empty-input guard if needed. Preserve the original weight fit, thresholds before adjustment, discussion splits, ranking and 1,024-byte cap.
+
+The primary comparison is the paired change in pooled macro-F1 for the round 685,742 grid. Repeat with round 677,954 as a sensitivity check. Report short replies, hostile detections and false alarms separately. These are exploratory comparisons on reused discussions. Evaluate the two grids as defined, without choosing a scale or model on the outer folds.
