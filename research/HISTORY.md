@@ -56,6 +56,21 @@ There were only **414 distinct (D, W) pairs** on validation. Of these, 232 occur
 
 The 63.57% ceiling applies only to these replies with both scores fixed. It uses the true labels, so it cannot serve as a measured predictor score or a limit on other 1,024-byte models. In a [grouped follow-up](VECTORS.md), directly feeding the word sum into the width calculation lowered macro-F1 from 0.4406 to 0.4310.
 
+## Why keep the current predictor?
+
+We refit each procedure on five discussion splits of 6,157 training replies. This comparison uses different replies from the local validation table above. Of the 797 replies up to ten words, 90 were hostile. The last two columns count short replies only.
+
+| Procedure | Overall macro F1 | Short macro F1 | Detected / 90 | False alarms |
+| --- | ---: | ---: | ---: | ---: |
+| [Previous release](results/floors.json) | 0.4406 | 0.3715 | 33 | 178 |
+| [Current length floor](results/floors.json) | 0.4445 | 0.3970 | 28 | 138 |
+| [Tagged words and pairs](results/states.json) | 0.4516 | 0.3596 | 9 | 41 |
+| [Plus question and exclamation marks](results/states.json) | 0.4584 | 0.3468 | 3 | 19 |
+| [Plus exclamation, digits and case](results/states.json) | 0.4511 | 0.3750 | 15 | 72 |
+| [Plus question mark and length](results/states.json) | 0.4571 | 0.3102 | 2 | 13 |
+
+The three “plus” rows are separate additions to the tagged table. Question and exclamation marks gave the best overall score here. The improvement over the current procedure was +0.01388, with a paired 95% interval of [−0.00397, +0.03012]. That model missed 87 of 90 hostile short replies. The trainer can explore these tables without replacing the published file. [Experiments and commands](VECTORS.md) also cover teacher predictions, short-reply weighting and alternative rounding.
+
 ## Earlier work and what it measured
 
 | Question | Main finding | Record |
