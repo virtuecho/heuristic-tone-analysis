@@ -1,0 +1,54 @@
+# Training and moving a run
+
+English | [简体中文](TRAINING-zh_CN.md) · [Home](README.md) · [Research summary](research/HISTORY.md)
+
+Use the repository root as your working directory. The only entry point is [src/tone.py](src/tone.py). Training needs the full checkout. Prediction needs only that file and Python's standard library.
+
+## First run
+
+Install 64-bit Python 3.13 with venv and make sure curl is available. Setup accepts Python 3.12 or newer with compatible [training packages](research/requirements.txt). Run setup once on each computer. It creates `.tone/env`, installs the packages and verifies three public IAC files in `.tone/data` against the [pinned hashes](benchmarks/iac.py). Setup needs internet access. Training runs offline without an API key or agent.
+
+| Task | macOS / Linux | Windows PowerShell |
+| --- | --- | --- |
+| Set up | `python3.13 src/tone.py --train --setup` | `py -3.13 src\tone.py --train --setup` |
+| Start or resume | `python3 src/tone.py --train` | `.\.tone\env\Scripts\python.exe src\tone.py --train` |
+| Inspect | `python3 src/tone.py --train --status` | `.\.tone\env\Scripts\python.exe src\tone.py --train --status` |
+
+Once set up, `py -3.13 src\tone.py --train` also locates the project environment on Windows. You can substitute the path to a suitable Python executable for the launcher. Keep the training terminal open and the machine awake. Use a second terminal for status. Press **Ctrl+C once** in the first and let workers exit. Restart with the same command to continue after the last completed round.
+
+## Saved progress
+
+The coordinator commits each completed round in order by atomically replacing **`.tone/run/checkpoint.json`**. It contains the winning numeric recipe, scores, counters and enough search state to continue. Unsaved work may repeat. Only one trainer can write a run. Training never changes source files, creates another public classifier or commits to Git.
+
+- `best_round`, `validation_macro_f1` and `bytes` describe the saved winner. Higher validation macro-F1 wins. Ties favor smaller files. `rounds_since_best` can grow indefinitely.
+- `matches_src_tone_py` compares the winner's complete source digest with the checked-out file. A difference can mean either the local run or the release has advanced. Review before replacing the release. Check hostile hits, false alarms and performance on short replies as well as the overall score.
+- The method table describes feasible proposals and scores since the printed starting round. A method first appears after a round of that kind. Some proposals fall back to an earlier stage. For a winning model, inspect the reported inputs, direction levels and evidence levels. One level means that coordinate stays fixed across states.
+- Older compatible checkpoints keep their winner and counts. On the first completed round, format 1 moves old size records to `legacy_kernel_frontier`. Format 2 counts the complete public interface, including its 178 bytes of wrapper code. Use a checkout that understands the new recipes when resuming.
+
+## Another computer
+
+1. Stop the source run. Back up the JSON file. Git ignores `.tone/`, so a clone alone starts fresh.
+2. Check out the same code on the destination. Run setup there to build a native environment. Leave the original virtual environment on the source computer.
+3. Create `.tone/run` if needed and copy just `checkpoint.json` into it. Preserve any existing run separately. Copy any custom TSV files and keep the same seed.
+4. Check status, then resume. A changed data signature, seed, byte budget or irreproducible winner stops the run before saving. Use a separate directory for incompatible experiments. Machine-dependent numerical libraries can affect later proposals.
+
+## Options
+
+Append these to the training command. The defaults use all logical CPUs available to Python and no GPU. Each worker has a memory cost. Parallel lookahead is discarded when an earlier round changes the parent pool.
+
+| Option | Effect |
+| --- | --- |
+| `--workers 4` | Limit to four processes. Use 1 for serial execution. Changing this on resume is safe. |
+| `--rounds 50` | Add 50 rounds. A short run uses at most one worker per requested round. |
+| `--minutes 60` | Finish near one hour at a round boundary. Without a time or round limit, run continuously. |
+| `--run-dir .tone/other` | Use a separate run. Include the same option for status and resume. |
+| `--seed 20261230` | Default seed. Changing it requires a new run. |
+| `--data DIR` | Use pinned IAC files or a private three-way split. |
+
+For private data, supply headerless UTF-8 files `train.tsv`, `search.tsv` and `dev.tsv`. Each row needs one of `friendly`, `neutral`, `hostile`, a tab, then the message. Include all three labels in every split. Keep related messages in one split and avoid duplicate normalized text anywhere. CRLF and a UTF-8 BOM are accepted. Private data needs no extra survey columns. The trainer can still learn both coordinates.
+
+## How a round earns a checkpoint
+
+The [trainer](discovery/train.py) fits weights on 4,837 replies, selects formulas, thresholds and parents on 1,320 separate replies, and compares one selected candidate per feasible round on 2,064 validation replies. The historical test and independent reader study stay out. Reusing validation for many rounds can overfit it.
+
+After eight initial maps each six-round cycle reserves two rounds for [vector tables](research/VECTORS.md), one for conditional decisions, one for sparse words and one for combined byte and word scores. The remaining round can evolve expressions. Custom data follows the same schedule. Parallel workers send results in round order. Before saving an improved winner the coordinator verifies its predictions in isolated standard-library Python. A verification failure leaves the previous checkpoint intact.

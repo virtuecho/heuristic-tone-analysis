@@ -2,7 +2,7 @@
 
 [English](./EXPERIMENTS.md) | 简体中文
 
-[返回单函数版](README-zh_CN.md)
+[当前正式版](README-zh_CN.md) · [研究总结](research/HISTORY-zh_CN.md)
 
 本页记录旧版及其评测命令。只需 Python 3.9+ 标准库。项目采用 [Apache 2.0](LICENSE) 许可证。
 

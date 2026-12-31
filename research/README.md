@@ -1,6 +1,8 @@
-# English tone on held-out forum discussions
+# Archived evaluation of held-out forum replies
 
-English | [简体中文](README-zh_CN.md) · [Project home](../README.md)
+English | [简体中文](README-zh_CN.md) · [Project home](../README.md) · [Research summary](HISTORY.md)
+
+This page covers only the programs frozen for this study. See the [research summary](HISTORY.md) for the current release.
 
 The 997-byte rules predicted neutral for **1,331 of 1,677 replies**. They identified 9 of the 199 hostile replies. A 631-byte ridge model trained on this forum identified 52, with 93 false alarms. Even the best observed macro-F1 was only 0.454.
 

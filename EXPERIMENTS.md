@@ -2,7 +2,7 @@
 
 English | [简体中文](./EXPERIMENTS-zh_CN.md)
 
-[Back to the compact version](README.md)
+[Current release](README.md) · [Research summary](research/HISTORY.md)
 
 This page documents the earlier classifier and its benchmarks. Only the Python 3.9+ standard library is required. Licensed under [Apache 2.0](LICENSE).
 
@@ -115,7 +115,7 @@ python3 benchmarks/reference.py --politeness --explain "Could you help me?"
 
 The command runs offline with [108 learned cues](benchmarks/reference.py) and no third-party dependencies. Here, `could` adds 259, `help` adds 313 and the final question mark subtracts 15. Each cue counts once. The total of 557 exceeds 225, so the answer is `polite`. Scores below −200 yield `impolite`. Other scores yield `neutral`. The markers `^` and `$` denote text boundaries.
 
-**Scope.** This separate experiment predicts the Stanford Politeness Corpus `Binary` bands. For comparison only, the earlier classifiers' friendly, neutral and hostile outputs map to 1, 0 and −1. A blunt request can be rated impolite without being hostile. Keep using `benchmarks/reference.py` for the original task.
+**Scope.** This separate experiment predicts the Stanford Politeness Corpus `Binary` bands. For comparison only, the earlier classifiers' friendly, neutral and hostile outputs map to 1, 0 and −1. A blunt request can be rated impolite without being hostile. The original task in this archived comparison used `benchmarks/reference.py`.
 
 | Method | Wikipedia accuracy | Wikipedia macro-F1 | Stack Exchange accuracy | Stack Exchange macro-F1 |
 | --- | ---: | ---: | ---: | ---: |

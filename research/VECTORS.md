@@ -53,3 +53,35 @@ The 24 word IDs in the published fit gave a nonzero second word score for only 1
 Refit the round 345,618 recipe on each fold. Preserve its direction score and global boundaries. Learn local direction and evidence adjustments from the **fit** label counts for each state of one or two binary observations. Try presence of a question mark, exclamation point, double quote, comma, line break, digit or colon, final period, uppercase initial, and length at most 10 or 32 words. For each state and class, take the log ratio of observed to independence-expected counts after adding 10 to both. Half the friendly minus hostile log ratio shifts direction. The average of those two log ratios minus the neutral log ratio adjusts evidence. With evidence alone, the center stays fixed. With direction alone, the width stays fixed.
 
 Select on inner macro-F1 at 1,024 bytes among the refit and adjustments with scale 4, 8, 16, 32, 64 or 128, rejecting reversed or collapsed boundaries. Compare direction only, evidence only and both. Use the previous verification, pooling and resampling procedure. Compare both against the unadjusted refit first. Separately report the same fixed procedure on the repeatedly used local development split for release review.
+
+## Results with conditional decisions
+
+All scores below are pooled macro-F1 over 6,157 replies. The first row follows the fixed plan. The next two are follow-ups chosen after inspecting results. Each cell represents a separate fitting and selection procedure under the full 1,024-byte cap.
+
+| Study | Refit | Direction only | Width only | Shared features | Separate features |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Style](results/style.json) | 0.4332 | 0.4371 | 0.4378 | 0.4346 | — |
+| [Byte and word contributions](results/channels.json) | 0.4332 | 0.4298 | 0.4323 | 0.4322 | — |
+| [Round 677,954 settings](results/separate.json) | 0.4332 | 0.4365 | 0.4384 | 0.4363 | 0.4399 |
+
+For the planned comparison, using the same features for both adjustments changed macro-F1 by +0.0014 [−0.0058, +0.0086]. On the local 2,064-reply validation split the refit scored 0.4861. Direction alone scored 0.4876, width alone 0.4837 and the shared features 0.4867. The 931-byte joint vector model selected on the same local search split scored 0.4477 on validation and caught just 1 of the 35 hostile short replies.
+
+The second study required at least one binary observation of the learned contributions. It tested the word sum's sign or presence, whether word and byte sums agreed or opposed each other, and whether the word sum dominated. The shared adjustment reached 0.3794 on short replies but lost 0.0010 overall. A fallback may retain the original model.
+
+In the third study we replayed a grid picked during local training. Counts receive 18 extra observations for smoothing. The available scales are 61, 70, 107, 16, 109 and 84. First select a direction adjustment. Then fit the band width using one or two **different** features, keeping the first stage if the second fails to improve the search ranking. The five folds independently selected their features and retained both stages. File sizes ranged from 989 to 1,018 bytes.
+
+Against the refit, the two-stage result changed macro-F1 by +0.0067 [−0.0013, +0.0145]. Against the direction stage it changed macro-F1 by +0.0034 [−0.0033, +0.0101]. The short-reply score was 0.3759. These estimates include model selection within folds but cannot undo earlier reuse of the data. The [release record](HISTORY.md) explains the much smaller impact of the second stage on the local split.
+
+Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
+
+```sh
+.tone/env/bin/python -m research.vectors --style
+.tone/env/bin/python -m research.vectors --channels
+.tone/env/bin/python -m research.vectors --separate
+```
+
+```powershell
+.\.tone\env\Scripts\python.exe -m research.vectors --style
+.\.tone\env\Scripts\python.exe -m research.vectors --channels
+.\.tone\env\Scripts\python.exe -m research.vectors --separate
+```

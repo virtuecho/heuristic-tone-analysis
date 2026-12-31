@@ -23,6 +23,33 @@ class DocumentationTests(unittest.TestCase):
                     blocks = re.compile(r"^```\w*\n(.*?)^```", re.M | re.S)
                     self.assertEqual(blocks.findall(text), blocks.findall(translation), path)
 
+    def test_quick_start_and_training_tables_agree(self):
+        commands = re.compile(r"`([^`\n]*src[\\/]tone\.py --train[^`\n]*)`")
+        expected = None
+        for suffix in (".md", "-zh_CN.md"):
+            home = (ROOT / ("README" + suffix)).read_text(encoding="utf8")
+            training = (ROOT / ("TRAINING" + suffix)).read_text(encoding="utf8")
+            self.assertIn(f"**{(ROOT / 'src/tone.py').stat().st_size}", home)
+            current = commands.findall(home)
+            self.assertEqual(len(current), 6)
+            self.assertEqual(current, commands.findall(training)[:6])
+            expected = expected or current
+            self.assertEqual(current, expected)
+            for doc in (home, training):
+                self.assertIn(".tone/run/checkpoint.json", doc)
+
+    def test_vector_score_tables(self):
+        record = json.loads((ROOT / "research/results/vectors.json").read_bytes())
+        for path in (ROOT / "research").glob("VECTORS*.md"):
+            lines = path.read_text(encoding="utf8").splitlines()
+            for name, row in record["all"]["models"].items():
+                short = record["short"]["models"][name]
+                matrix = short["matrix"]
+                size = max(fold[name].get("bytes", 0) for fold in record["folds"]) or "\u2014"
+                self.assertIn(f"| {name} | {size} | {row['macro_f1']:.4f} | {row['accuracy']:.2%} | "
+                              f"{short['macro_f1']:.4f} | {matrix[2][2]} | {matrix[0][2] + matrix[1][2]} |",
+                              lines)
+
     def test_primary_scores(self):
         data = json.loads((ROOT / "research/results/held-out.json").read_bytes())
         for doc in ("README.md", "README-zh_CN.md"):
