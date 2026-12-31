@@ -14,7 +14,7 @@ from benchmarks.evaluate import LABELS
 from benchmarks.threeway import confusion, summary
 from discovery.frontier import axes, formulas, style, vector_codec
 from discovery.frontier.encoding import complete, portable_recipe, quantize, restore_prefix, shortest
-from discovery.frontier.features import Corpus, ID_SPACE, INDEXED, KINDS, Map, WORD_COUNTS
+from discovery.frontier.features import Corpus, ID_SPACE, INDEXED, KINDS, Map, TAGGED_PAIRS, WORD_COUNTS
 from discovery.frontier.linear import BITS, CLIPPING, fit_ridge, indexed_tables, targets
 from discovery.frontier.pareto import CAPS, EMPTY_GUARD, Frontier, Program, calibrated
 
@@ -502,7 +502,16 @@ def vector_round(step, rng, parents, train, search):
     modes = ("pair", "grid", "pair", "multi" if rated else "pair")
     mode = modes[step % len(modes)]
     pool = [p for p in parents if "axes" in p]
-    if step < len(modes):
+    # One in eight vector rounds after the initial sweep isolates word
+    # and pair IDs. Cycle through both order and ranking controls.
+    tagged = step % 8 == 4
+    joint_rank = False
+    if tagged:
+        kind = TAGGED_PAIRS[step // 8 % 2]
+        width, alpha = 2 * ID_SPACE, 256. if step < 32 else round(2**rng.uniform(3, 11), 5)
+        balance, power, gain = 1., .35, .5
+        joint_rank = bool(step // 16 % 2)
+    elif step < len(modes):
         kind = ("prefix3", "prefix4", "trigram", "word-pair")[step]
         width, alpha = (375, 2048.) if kind == "trigram" else (4096, 256.)
         balance, power, gain = 1., .35, .5
@@ -512,7 +521,7 @@ def vector_round(step, rng, parents, train, search):
         width = p["mapping"]["width"]
         if kind == "trigram":
             width = min(660, max(96, width + rng.randint(-61, 61)))
-        elif rng.random() < .35:
+        elif kind not in TAGGED_PAIRS and rng.random() < .35:
             width = rng.randint(2048, 4096)
         alpha = round(min(8192., max(4., p["alpha"] * 2**rng.uniform(-1, 1))), 5)
         balance = round(min(1.5, max(0., p["balance"] + rng.uniform(-.2, .2))), 4)
@@ -528,10 +537,14 @@ def vector_round(step, rng, parents, train, search):
         gain = rng.choice((.125, .25, .5, .75, 1.))
     corpus = _corpus(tuple(r.text for r in (*train, *search)), kind)
     sizes = (32, 48, 64, 80, 96, 112, 144) if width <= 4096 else (24, 40, 64, 80, 96)
+    name = "vq-" + mode
+    if kind in TAGGED_PAIRS:
+        sizes = (40, 64, 80)
+        name += "-" + kind + ("-both" if joint_rank else "")
     frontier = axes.search(corpus, train, search, kind=kind, width=width, alpha=alpha, modes=(mode,),
                            sizes=sizes, gains=(gain,), lengths=(0, 1, 24), balance=balance,
-                           power=power, limit=BUDGET - RELEASE_COST)[mode]
-    return dict(kind=kind, width=width, presence=False), alpha, "vq-" + mode, frontier
+                           power=power, limit=BUDGET - RELEASE_COST, scores_api=True, joint_rank=joint_rank)[mode]
+    return dict(kind=kind, width=width, presence=False), alpha, name, frontier
 
 
 def generation(index, seed, parents, train, search, validation, trials=96, evolve=True, *,

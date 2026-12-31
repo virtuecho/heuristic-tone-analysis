@@ -73,8 +73,10 @@ def render(recipe):
         elif kind in ("unordered-pair", "tagged-unordered"):
             words += "+[' '.join(sorted(x)) for x in zip(s,s[1:])]"
         # split() never leaves an ASCII space in a single token.
-        bucket = "65536+65536*(' 'in w)" if tagged else str(width)
-        inputs = f"[R.get(zlib.crc32(w.encode())%{bucket},0) for w in {words}]"
+        index = f"zlib.crc32(w.encode())%{min(width, ID_SPACE)}"
+        if tagged:
+            index += "+65536*(' 'in w)"
+        inputs = f"[R.get({index},0) for w in {words}]"
     data = b85encode(payload).decode("ascii")
     start = f"import base64{imports}\nW=base64.b85decode('{data}')\n" + declaration
     guard = EMPTY_GUARD if abs(shift) > cut else ""

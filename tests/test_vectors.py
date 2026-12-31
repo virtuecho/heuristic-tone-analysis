@@ -270,6 +270,14 @@ class VectorTests(unittest.TestCase):
         for index in (19, 21):
             report, candidate = engine.generation(index, 7, loaded["parents"], fit, search, dev, trials=1)
             checkpoint.advance(loaded, report, candidate, 0)
+        for index, kind, joint in ((21, "tagged-pair", False), (45, "tagged-unordered", False),
+                                   (69, "tagged-pair", True), (93, "tagged-unordered", True)):
+            report, candidate = engine.generation(index, 7, loaded["parents"], fit, search, dev)
+            self.assertIn(kind, report["mode"])
+            self.assertEqual(candidate["recipe"].get("joint_rank", False), joint)
+            self.assertEqual(candidate["recipe"]["mapping"]["width"], 131072)
+            self.assertLessEqual(candidate["bytes"], 1024)
+            self.assertIsNotNone(engine.verify_winner(candidate, dev)[1])
         # A private TSV has no survey labels and still gets both outputs.
         report, _ = engine.generation(18, 7, [], search, search, dev)
         self.assertEqual(report["mode"], "vq-pair")

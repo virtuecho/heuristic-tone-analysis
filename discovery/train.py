@@ -142,7 +142,8 @@ def status(state, directory, *, details=False):
         if "axes" in recipe:
             mode += "+" + recipe["axes"]
             print(f"output_axes={len(recipe['book'])} codes={len(recipe['codes'])} "
-                  f"shift={recipe['cuts'][0]} neutral_cut={recipe['cuts'][1]}")
+                  f"shift={recipe['cuts'][0]} neutral_cut={recipe['cuts'][1]} "
+                  f"rank={'both' if recipe.get('joint_rank') else 'direction'}")
         elif extra := recipe.get("correction"):
             mode += "+residual" if extra["residual"] else "+independent"
             if "rate" in extra:
