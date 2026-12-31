@@ -47,6 +47,7 @@ def arguments(argv):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--setup", action="store_true", help="Install training packages and cache IAC, then exit.")
     mode.add_argument("--status", action="store_true", help="Read the last completed checkpoint and exit.")
+    mode.add_argument("--review", action="store_true", help="Verify the saved winner against src/tone.py on validation data.")
     parser.add_argument("--rounds", type=positive, help="Run this many additional rounds. Default: continuous.")
     parser.add_argument("--minutes", type=float, help="Stop at a round boundary after this many minutes.")
     parser.add_argument("--workers", type=positive, default=available_cpus(),
@@ -57,8 +58,8 @@ def arguments(argv):
     args = parser.parse_args(argv)
     if args.minutes is not None and (not math.isfinite(args.minutes) or args.minutes <= 0):
         parser.error("Use a positive, finite number of minutes.")
-    if (args.setup or args.status) and (args.rounds or args.minutes):
-        parser.error("Setup and status do not run training rounds.")
+    if (args.setup or args.status or args.review) and (args.rounds or args.minutes):
+        parser.error("Setup, status and review do not run training rounds.")
     return args
 
 
@@ -174,6 +175,80 @@ def status(state, directory, *, details=False):
                 line += (f" mean_macro_f1={stats['total_f1'] / count:.5f} best_macro_f1={stats['best']:.5f}"
                          f" best_round={stats['best_round']} bytes={stats['bytes']}")
             print(line)
+
+
+def compare_predictions(name, rows, published, saved):
+    """Report aggregate changes only. Custom TSVs provide no discussion groups."""
+    from research.estimates import describe
+
+    same = published == saved
+    outputs = {"both": saved} if same else {"tone": published, "saved": saved}
+    result = describe(rows, outputs, intervals=not same)
+    if same:
+        print(f"{name} n={len(rows)} changed=0")
+    else:
+        after = result["models"]["saved"]
+        changes = after["changes_vs_tone"]
+        wrong = changes["changed"] - changes["fixed"] - changes["lost"]
+        print(f"{name} n={len(rows)} changed={changes['changed']} fixed={changes['fixed']} "
+              f"lost={changes['lost']} changed_but_wrong={wrong}")
+    for model, metrics in result["models"].items():
+        label = {"tone": "src/tone.py", "saved": "checkpoint", "both": "both"}[model]
+        matrix = metrics["matrix"]
+        correct = sum(row[i] for i, row in enumerate(matrix))
+        print(f"  {label} macro_f1={metrics['macro_f1']:.6f} accuracy={metrics['accuracy']:.2%} "
+              f"correct={correct}/{len(rows)} hostile_found={matrix[2][2]}/{sum(matrix[2])} "
+              f"false_alarms={matrix[0][2] + matrix[1][2]}")
+    if not same and result["discussions"] > 1:
+        lo, hi = after["delta_ci95"]
+        print(f"  delta_macro_f1={after['delta_vs_tone']:+.6f} paired_ci95=[{lo:+.6f},{hi:+.6f}] "
+              f"discussions={result['discussions']}")
+
+
+def compare_scores(published, saved):
+    if published is None or saved is None:
+        print(f"scores_api published={str(published is not None).lower()} checkpoint={str(saved is not None).lower()}")
+        return
+    direction = width = both = 0
+    for (old_d, old_w), (new_d, new_w) in zip(published, saved, strict=True):
+        direction += old_d != new_d
+        width += old_w != new_w
+        both += old_d != new_d and old_w != new_w
+    print(f"scores n={len(saved)} direction_changed={direction} half_width_changed={width} both_changed={both}")
+
+
+def review(args):
+    """Read one atomic snapshot without taking the writer lock or advancing the run."""
+    from discovery.frontier import engine
+
+    state = checkpoint.read(args.run_dir)
+    if not state or not state["best"]:
+        status(state, args.run_dir)
+        print("No saved winner to review.")
+        return
+    groups = inputs(args.data)
+    if state["signature"] != signature(groups, args.seed):
+        raise ValueError("Training data, seed or budget changed. Check --data, --seed and --run-dir.")
+    rows = groups[2]
+    best = state["best"]
+    saved, saved_scores = engine.verify_winner(best, rows)
+    source = (ROOT / "src/tone.py").read_bytes()
+    matches = sha256(source).hexdigest() == best["sha256"]
+    if matches:
+        published, published_scores = saved, saved_scores
+    else:
+        published, published_scores = engine.predict_source(source.decode("utf8"), [r.text for r in rows],
+                                                           with_scores=True)
+    status(state, args.run_dir)
+    print(f"verified=true matches_src_tone_py={str(matches).lower()} published_bytes={len(source)}")
+    compare_scores(published_scores, saved_scores)
+    print("Reused validation data. Intervals omit model selection uncertainty.")
+    compare_predictions("validation", rows, published, saved)
+    for short, name in ((True, "short"), (False, "longer")):
+        indices = [i for i, r in enumerate(rows) if (len(r.text.split()) <= 10) == short]
+        if 0 < len(indices) < len(rows):
+            compare_predictions(name, [rows[i] for i in indices], [published[i] for i in indices],
+                                [saved[i] for i in indices])
 
 
 def start_worker(groups):
@@ -311,6 +386,8 @@ def run(argv=None):
         for name in ("OMP_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
             os.environ.setdefault(name, "1")
         print("Loading local training packages and data...", flush=True)
+        if args.review:
+            return review(args)
         train(args)
     except KeyboardInterrupt:
         print("\nStopped. Resume from the last completed round with the same command.")

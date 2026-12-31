@@ -77,11 +77,13 @@ def rebuild(recipe):
     return release(complete(prefix, lo, hi))
 
 
-def predict_source(source, texts):
+def predict_source(source, texts, *, with_scores=False):
     # Execute the generated standard-library program outside the trainer's interpreter.
     runner = "__name__='candidate'\n" + source + "\nimport json,sys\nrows=json.load(sys.stdin)\n"
-    runner += "labels=[predict(t) for t in rows]\n"
+    runner += "labels=[predict(t) for t in rows]\npairs=None\n"
     if "def predict(text,scores=False):" in source:
+        if with_scores:
+            runner += "pairs=[]\n"
         runner += """for t,label in zip(rows,labels):
  d,w=predict(t,scores=True)
  if type(d) is not int or type(w) is not int or w<0:
@@ -89,7 +91,9 @@ def predict_source(source, texts):
  if label!=('neutral' if abs(d)<=w else 'friendly' if d>0 else 'hostile'):
   raise ValueError('Scores disagree with the public prediction')
 """
-    runner += "print(json.dumps(labels))"
+        if with_scores:
+            runner += " pairs.append((d,w))\n"
+    runner += "print(json.dumps([labels,pairs]))" if with_scores else "print(json.dumps(labels))"
     output = subprocess.check_output([sys.executable, "-I", "-S", "-c", runner],
                                      input=json.dumps(texts), text=True, timeout=120)
     return json.loads(output)
@@ -362,13 +366,15 @@ def validation_labels(recipe, texts):
 
 
 def verify_winner(candidate, validation):
-    """Always verify a prospective checkpoint with isolated standard-library Python."""
+    """Return the verified predictions from isolated standard-library Python."""
     source = rebuild(candidate["recipe"])
-    if sha256(source.encode()).hexdigest() != candidate["sha256"] or len(source.encode()) > BUDGET:
+    if (sha256(source.encode()).hexdigest() != candidate["sha256"]
+            or len(source.encode()) != candidate["bytes"] or candidate["bytes"] > BUDGET):
         raise RuntimeError("Selected source differs from the worker's result")
-    labels = predict_source(source, [r.text for r in validation])
+    labels, pairs = predict_source(source, [r.text for r in validation], with_scores=True)
     if summary(confusion([r.label() for r in validation], labels)) != candidate["validation"]:
         raise RuntimeError("Compiled predictor disagrees with validation. Previous checkpoint preserved.")
+    return labels, pairs
 
 
 def refit_tables(fit, search, width=ANCHOR_WIDTH, alpha=ANCHOR_ALPHA, strength=42.56561, size=24, scale=4,

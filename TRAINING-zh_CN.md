@@ -13,6 +13,7 @@
 | 配置环境 | `python3.13 src/tone.py --train --setup` | `py -3.13 src\tone.py --train --setup` |
 | 启动或续训 | `python3 src/tone.py --train` | `.\.tone\env\Scripts\python.exe src\tone.py --train` |
 | 查看进度 | `python3 src/tone.py --train --status` | `.\.tone\env\Scripts\python.exe src\tone.py --train --status` |
+| 与正式版对比 | `python3 src/tone.py --train --review` | `.\.tone\env\Scripts\python.exe src\tone.py --train --review` |
 
 配置完成后，Windows 也可以用 `py -3.13 src\tone.py --train` 自动找到项目环境。若没有启动器，可换成合适的 Python 可执行文件路径。训练时保持终端打开、电脑唤醒。另开一个终端查看进度。停止时在训练终端按一次 **Ctrl+C**，等待工作进程退出。下次运行同一条命令就会从上次保存的位置继续。
 
@@ -25,6 +26,14 @@
 - `matches_src_tone_py` 核对已存模型生成的完整源码与本地正式版的摘要。两者不一致时，可能是本地训练取得进展，也可能是正式版先更新了。发布前应复查敌意命中数、误报数、短回复和整体表现。
 - 方法表从显示的起始轮次统计可行候选及成绩。某种方法运行后才会出现对应行。部分候选可能退回上一阶段的方案。查看最佳模型时，注意使用了哪些特征、方向和证据各有多少种取值。某项只有一个取值表示它在各状态间不变。
 - 兼容的旧检查点会保留最佳模型和计数。格式 1 在完成下一轮时会把旧体积记录移到 `legacy_kernel_frontier`。格式 2 计算完整程序大小，包含 178 字节的接口代码。换机续训时需要使用能读取新模型参数的代码版本。
+
+## 对比最佳模型与正式版
+
+配置完成后，可在第二个终端运行 `--review`。使用与训练相同的 `--run-dir`、`--data` 和 `--seed`。它读取一次已完成的存档，不暂停训练。程序核对输入签名，重建最佳模型，检查完整文件的字节数和摘要，并在独立 Python 进程中复算验证集预测。只打印汇总结果，不改写检查点或正式版。
+
+报告先列出全部回复，再按不超过 10 个词和更长的回复分组。`fixed` 表示改对的条数，`lost` 表示从正确改成错误的条数，`changed_but_wrong` 表示换成另一种错误答案的条数。预测完全相同时合并为一行 `both`。若预测有变化且包含多场讨论，`paired_ci95` 给出按讨论配对重采样 2,000 次所得的宏 F1 差值区间，差值按检查点减正式版计算。私有 TSV 没有讨论编号，因此省略区间。验证数据已经参与过选型。
+
+若两个程序都支持 `scores=True`，`direction_changed` 和 `half_width_changed` 分别统计方向分与中立半宽有变化的回复数。`both_changed` 是两者的交集。分数变化不一定跨过分类边界。若任一程序缺少分数接口，报告会说明哪一方支持该接口，并继续比较类别。
 
 ## 换电脑继续训练
 

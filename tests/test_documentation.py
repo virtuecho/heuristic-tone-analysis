@@ -31,8 +31,8 @@ class DocumentationTests(unittest.TestCase):
             training = (ROOT / ("TRAINING" + suffix)).read_text(encoding="utf8")
             self.assertIn(f"**{(ROOT / 'src/tone.py').stat().st_size:,}", home)
             current = commands.findall(home)
-            self.assertEqual(len(current), 6)
-            self.assertEqual(current, commands.findall(training)[:6])
+            self.assertEqual(len(current), 8)
+            self.assertEqual(current, commands.findall(training)[:8])
             expected = expected or current
             self.assertEqual(current, expected)
             for doc in (home, training):

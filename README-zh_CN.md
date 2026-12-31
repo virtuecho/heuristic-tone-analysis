@@ -14,8 +14,9 @@
 | 首次配置 | `python3.13 src/tone.py --train --setup` | `py -3.13 src\tone.py --train --setup` |
 | 启动或续训 | `python3 src/tone.py --train` | `.\.tone\env\Scripts\python.exe src\tone.py --train` |
 | 查看进度 | `python3 src/tone.py --train --status` | `.\.tone\env\Scripts\python.exe src\tone.py --train --status` |
+| 与正式版对比 | `python3 src/tone.py --train --review` | `.\.tone\env\Scripts\python.exe src\tone.py --train --review` |
 
-默认使用全部可用 CPU 持续训练。每轮自动保存到 `.tone/run/checkpoint.json`。按 **Ctrl+C** 停止，下次运行同一命令即可续训。训练不会自动覆盖正式版。换电脑时需另外复制检查点，详见[训练指南](TRAINING-zh_CN.md)。
+默认使用全部可用 CPU 持续训练。每轮自动保存到 `.tone/run/checkpoint.json`。按 **Ctrl+C** 停止，下次运行同一命令即可续训。用 `--review` 查看最佳模型改对了多少条、又把多少条改错了。训练和对比都不会覆盖正式版。换电脑时需另外复制检查点，详见[训练指南](TRAINING-zh_CN.md)。
 
 ### Python 调用
 

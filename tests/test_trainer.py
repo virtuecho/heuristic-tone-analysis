@@ -1,6 +1,6 @@
 import ast
 from concurrent.futures import Future
-from contextlib import ExitStack, redirect_stderr
+from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from hashlib import sha256
 import io
 import json
@@ -122,6 +122,11 @@ class EntryTests(unittest.TestCase):
                                            "--run-dir", str(dest)], text=True, cwd=d)
             self.assertIn("No completed rounds", msg)
             self.assertFalse(dest.exists())
+
+    def test_review_cannot_be_combined_with_writing_modes(self):
+        for options in (["--setup"], ["--status"], ["--rounds", "1"], ["--minutes", "1"]):
+            with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+                train.arguments(["--review", *options])
 
 
 class CheckpointTests(unittest.TestCase):
@@ -470,7 +475,13 @@ class TrainingTests(unittest.TestCase):
             self.assertEqual(source.split("def predict")[1], Path(tone.__file__).read_text().split("def predict")[1])
             self.assertAlmostEqual(winner["search_macro_f1"], 0.49348224018142633)
             self.assertEqual(winner["validation"]["matrix"], [[601, 330, 68], [283, 390, 116], [47, 121, 108]])
-            engine.verify_winner(winner, dev)
+            checked, scores = engine.verify_winner(winner, dev)
+        old_labels, old_scores = engine.verify_winner(prior, dev)
+        self.assertEqual(checked, [tone.predict(r.text) for r in dev])
+        self.assertEqual(scores, [list(tone.predict(r.text, scores=True)) for r in dev])
+        with redirect_stdout(io.StringIO()) as output:
+            train.compare_scores(old_scores, scores)
+        self.assertIn("direction_changed=0 half_width_changed=128 both_changed=0", output.getvalue())
         actual = [tone.predict(text) for text in held]
         self.assertEqual(actual, engine.validation_labels(winner["recipe"], tuple(held)))
         for t, label in zip(held, actual):
@@ -478,6 +489,7 @@ class TrainingTests(unittest.TestCase):
             self.assertGreaterEqual(width, 0)
             self.assertEqual("neutral" if abs(d) <= width else "friendly" if d > 0 else "hostile", label)
         old = engine.validation_labels(prior["recipe"], tuple(held[n:]))
+        self.assertEqual(old_labels, old)
         self.assertEqual(sum(a != b for a, b in zip(old, labels[n:])), 84)
         diff = [(u, v, r.label(), tone.predict(r.text, scores=True))
                 for r, u, v in zip(dev, old, actual[n:]) if u != v]
@@ -531,6 +543,57 @@ class TrainingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "seed"):
                 train.train(args)
             self.assertEqual(checkpoint.read(args.run_dir), states[1])
+
+    def test_review_verifies_one_snapshot_without_a_writer_or_raw_text(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            self.dataset(root)
+            run = root / "independent run"
+            common = ["--data", d, "--run-dir", str(run)]
+            args = train.arguments(["--review", *common])
+            with redirect_stdout(io.StringIO()) as output:
+                train.review(args)
+            self.assertIn("No saved winner", output.getvalue())
+            self.assertFalse(run.exists())
+            with redirect_stdout(io.StringIO()):
+                train.train(train.arguments([*common, "--workers", "1", "--rounds", "1"]))
+            path = run / checkpoint.NAME
+            original = path.read_bytes()
+            with checkpoint.exclusive(run), redirect_stdout(io.StringIO()) as output:
+                train.review(args)
+            text = output.getvalue()
+            self.assertIn("verified=true matches_src_tone_py=false", text)
+            self.assertIn("scores_api published=true checkpoint=false", text)
+            self.assertIn("validation n=18", text)
+            self.assertNotIn("dev aa", text)
+            self.assertNotIn("paired_ci95", text)
+            args.seed += 1
+            with self.assertRaisesRegex(ValueError, "seed"):
+                train.review(args)
+            self.assertEqual(path.read_bytes(), original)
+            args.seed -= 1
+            state = checkpoint.read(run)
+            state["best"]["validation"]["accuracy"] += .1
+            checkpoint.save(run, state)
+            with self.assertRaisesRegex(RuntimeError, "disagrees"):
+                train.review(args)
+
+    def test_comparison_distinguishes_repaired_lost_and_still_wrong(self):
+        from benchmarks.iac import Response
+        rows = [Response(str(i), "x", "private", 1-i, False) for i in range(3)]
+        friendly, neutral, hostile = LABELS
+        old = [neutral, neutral, friendly]
+        new = [friendly, hostile, neutral]
+        with redirect_stdout(io.StringIO()) as output:
+            train.compare_predictions("validation", rows, old, new)
+            train.compare_predictions("identical", rows, old, old)
+            train.compare_scores([(1, 0), (-1, 1), (0, 0)], [(0, 0), (-2, 2), (0, 1)])
+        text = output.getvalue()
+        self.assertIn("changed=3 fixed=1 lost=1 changed_but_wrong=1", text)
+        self.assertIn("identical n=3 changed=0", text)
+        self.assertIn("direction_changed=2 half_width_changed=2 both_changed=1", text)
+        self.assertEqual(text.count("paired_ci95="), 1)
+        self.assertNotIn("private", text)
 
     def test_input_leakage_guard(self):
         with tempfile.TemporaryDirectory() as d:

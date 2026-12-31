@@ -30,7 +30,7 @@ The original IAC FourForums [rating protocol](PROTOCOL.md) uses the mean nice–
 
 The table uses 2,064 validation replies from 348 discussions. At round 775,427 the checkpoint still held the round 685,742 winner, with search macro-F1 of 0.49348 and 89,685 rounds since improvement. A fresh run retries those settings at round 14.
 
-**Only the width changed.** When the first non-space character is not uppercase the half-width fell from 82 to 80. D is always even, so only ±82 can change the decision. All three affected replies were labeled friendly. Two moved from neutral to friendly and one from neutral to hostile. Over 2,000 paired resamples of discussions, the macro-F1 difference was +0.00055 with a 95% interval of [−0.00024, +0.00168]. This omits uncertainty from repeated selection.
+**Only the width changed.** When the first non-space character is not uppercase the half-width fell from 82 to 80. All 2,064 direction scores stayed fixed. The width changed for 128 replies. D is always even, so only ±82 can change the decision. All three affected replies were labeled friendly. Two moved from neutral to friendly and one from neutral to hostile. Over 2,000 paired resamples of discussions, the macro-F1 difference was +0.00055 with a 95% interval of [−0.00024, +0.00168]. This omits uncertainty from repeated selection.
 
 In a separate boundary check, both `please` and `Please` scored −82. Lowercase `please` flipped from neutral to hostile while `Please` stayed neutral. This example is outside the validation counts above.
 

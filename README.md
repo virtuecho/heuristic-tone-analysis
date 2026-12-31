@@ -14,8 +14,9 @@ Run from the repository root. For prediction you can copy just `src/tone.py`. Tr
 | First setup | `python3.13 src/tone.py --train --setup` | `py -3.13 src\tone.py --train --setup` |
 | Start or resume | `python3 src/tone.py --train` | `.\.tone\env\Scripts\python.exe src\tone.py --train` |
 | Inspect | `python3 src/tone.py --train --status` | `.\.tone\env\Scripts\python.exe src\tone.py --train --status` |
+| Compare with the release | `python3 src/tone.py --train --review` | `.\.tone\env\Scripts\python.exe src\tone.py --train --review` |
 
-Training uses all available CPUs by default and saves each round to `.tone/run/checkpoint.json`. Press **Ctrl+C** to stop. Repeat the start command to resume. Training leaves the release untouched. To continue on another computer, [transfer the checkpoint separately](TRAINING.md).
+Training uses all available CPUs by default and saves each round to `.tone/run/checkpoint.json`. Press **Ctrl+C** to stop. Repeat the start command to resume. Use `--review` to see how many predictions the winner fixes or loses. Both training and review leave the release untouched. To continue on another computer, [transfer the checkpoint separately](TRAINING.md).
 
 ### Python API
 

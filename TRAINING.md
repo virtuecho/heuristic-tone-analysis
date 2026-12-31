@@ -13,6 +13,7 @@ Install 64-bit Python 3.13 with venv and make sure curl is available. Setup acce
 | Set up | `python3.13 src/tone.py --train --setup` | `py -3.13 src\tone.py --train --setup` |
 | Start or resume | `python3 src/tone.py --train` | `.\.tone\env\Scripts\python.exe src\tone.py --train` |
 | Inspect | `python3 src/tone.py --train --status` | `.\.tone\env\Scripts\python.exe src\tone.py --train --status` |
+| Compare with the release | `python3 src/tone.py --train --review` | `.\.tone\env\Scripts\python.exe src\tone.py --train --review` |
 
 Once set up, `py -3.13 src\tone.py --train` also locates the project environment on Windows. You can substitute the path to a suitable Python executable for the launcher. Keep the training terminal open and the machine awake. Use a second terminal for status. Press **Ctrl+C once** in the first and let workers exit. Restart with the same command to continue after the last completed round.
 
@@ -25,6 +26,14 @@ The coordinator commits each completed round in order by atomically replacing **
 - `matches_src_tone_py` compares the winner's complete source digest with the checked-out file. A difference can mean either the local run or the release has advanced. Review before replacing the release. Check hostile hits, false alarms and performance on short replies as well as the overall score.
 - The method table describes feasible proposals and scores since the printed starting round. A method first appears after a round of that kind. Some proposals fall back to an earlier stage. For a winning model, inspect the reported inputs, direction levels and evidence levels. One level means that coordinate stays fixed across states.
 - Older compatible checkpoints keep their winner and counts. On the first completed round, format 1 moves old size records to `legacy_kernel_frontier`. Format 2 counts the complete public interface, including its 178 bytes of wrapper code. Use a checkout that understands the new recipes when resuming.
+
+## Compare the winner with the release
+
+Run `--review` in a second terminal after setup. Use the same `--run-dir`, `--data` and `--seed` as training. It reads one completed save without pausing training. It checks the input signature, reconstructs the winner, verifies its bytes and repeats the validation predictions in isolated Python. It prints aggregate counts only and never writes the checkpoint or the release.
+
+For all replies and separately for replies up to ten words and longer ones, `fixed` counts corrections, `lost` counts newly wrong predictions and `changed_but_wrong` counts switches between two wrong answers. Identical predictions share one line marked `both`. For changed predictions across multiple discussions, `paired_ci95` estimates uncertainty in the macro-F1 difference (checkpoint minus release) from 2,000 paired discussion resamples. Private TSVs have no group IDs, so the interval is omitted. These validation data have already influenced selection.
+
+When both programs expose `scores=True`, `direction_changed` and `half_width_changed` count replies where each integer changed. `both_changed` is their overlap. A score can move without crossing a decision boundary. If either program lacks this interface, review reports which one supports it and still compares labels.
 
 ## Another computer
 
