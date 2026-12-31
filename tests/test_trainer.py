@@ -292,6 +292,29 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual(state["evaluated"], 7)
         self.assertEqual([r["population"] for r in state["recent"]], [0, 0, 0, 1, 1, 1, 1])
 
+    def test_length_adjustment_can_recover_a_smaller_table(self):
+        from discovery.frontier import engine
+
+        data = train.HOME / "data"
+        if (data / "train.tsv").exists() or not all((data / f).is_file() for f in FILES):
+            self.skipTest("Run --train --setup to cache the public IAC files")
+        fit, search, _ = train.inputs(data)
+        # A reproducible proposal without inherited parents. The selected raw
+        # model fills the file before adding the length denominator.
+        bases = engine.combined(fit, search, 410, 2048.0, (33.11898,), ("residual",),
+                                short_weight=0.5)["residual"]
+        first = bases.at(bases.limit)
+        self.assertEqual(len(engine.release(first.source).encode()), 1024)
+        self.assertFalse(engine.adjust_length(first, search, 32).entries)
+        adjusted = engine.fit_length_budget(bases, search, 32)
+        winner = adjusted.at(adjusted.limit)
+        source = engine.rebuild(winner.params)
+        self.assertEqual(len(source.encode()), 987)
+        self.assertEqual(source, engine.release(winner.source))
+        self.assertGreater(adjusted.tried, bases.tried)
+        texts = tuple(r.text for r in search)
+        self.assertEqual(engine.predict_source(source, texts), engine.validation_labels(winner.params, texts))
+
     def test_reproduce_release_from_public_data(self):
         """Check the published fit and scores without a private checkpoint or test data."""
         import numpy as np

@@ -299,6 +299,28 @@ def adjust_length(base, search, rate):
     return frontier
 
 
+def fit_length_budget(bases, search, rate):
+    """Try smaller non-dominated tables only when normalization exceeds the budget."""
+    tried = bases.tried
+    seen = set()
+    for base in reversed(list(bases.points())):
+        # One round shares the trigram table. Recalibration discards the old
+        # cuts and expression, so identical word contributions need one pass.
+        extra = base.params["correction"]
+        key = extra["scale"], tuple(map(tuple, extra["weights"]))
+        if key in seen:
+            continue
+        seen.add(key)
+        adjusted = adjust_length(base, search, rate)
+        tried += adjusted.tried
+        if adjusted.entries:
+            adjusted.tried = tried
+            return adjusted
+    empty = Frontier(bases.limit)
+    empty.tried = tried
+    return empty
+
+
 def validation_labels(recipe, texts):
     """Reuse the same tokenization for all validation passes on a map."""
     sums = margin(recipe, texts)
@@ -336,10 +358,7 @@ def generation(index, seed, parents, train, search, validation, trials=96, evolv
                             short_weight=0.5 if adjust else 1.0)[mode]
         if adjust:
             mode = "length"
-            if base := frontier.at(frontier.limit):
-                initial_count = frontier.tried
-                frontier = adjust_length(base, search, 32)
-                frontier.tried += initial_count
+            frontier = fit_length_budget(frontier, search, 32)
         formulas_tested = 0
     else:
         mapping, alpha = proposal(index, parents if evolve else [], rng, indexed=evolve)
