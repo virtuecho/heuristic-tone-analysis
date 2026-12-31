@@ -109,7 +109,7 @@ def separate_code(shift, width):
     return f"d=2*n+{shift};e={width};"
 
 
-def finish(body, code, guarded, scores_api):
+def finish(body, code, guarded, scores_api, *, compact=False):
     guard = EMPTY_GUARD if guarded else ""
     diagnostic = ""
     header = "def predict(t):"
@@ -117,6 +117,11 @@ def finish(body, code, guarded, scores_api):
         header = "def predict(t,scores=False):"
         diagnostic = "(d,-e)if scores else"
         guard = guard.replace("return'neutral'", "return(0,0)if scores else'neutral'")
+        if guarded and compact:
+            # Blank inputs can safely reach this point in a length-normalized
+            # style program. Reset both scores before the shared return.
+            guard = "\n "
+            code += "\n if not s:d=e=0\n "
     body = body.replace("def predict(t):", header + guard, 1)
     return body + code + "return" + diagnostic + "('neutral','friendly','hostile')[(abs(d)+e>0)*(1+(d<0))]\n"
 
@@ -130,6 +135,7 @@ def render(body, spec):
     d, e = table[empty]
     if any(k in ("opposed", "aligned", "dominant") for k in inputs(spec)):
         body = body.replace(";n=n*16", ";b=n-m;n=n*16", 1)
+    compact = spec.get("compact", False)
     if extra := spec.get("evidence"):
         second, blank = index_expression(extra["features"])
         if spec["mode"] != "direction" or len(extra["values"]) != 2**len(extra["features"]):
@@ -137,9 +143,11 @@ def render(body, spec):
         evidence = [integer(v, -2**31, 0) for v in extra["values"]]
         e = evidence[blank]
         code = separate_code(lookup([a for a, _ in table], mask), lookup(evidence, second))
+    elif compact and all(w == e for _, w in table):
+        code = separate_code(lookup([a for a, _ in table], mask), str(e))
     else:
         code = f"d,e={lookup(table, mask)};d+=2*n;"
-    return finish(body, code, abs(d) + e > 0, spec.get("scores_api"))
+    return finish(body, code, abs(d) + e > 0, spec.get("scores_api"), compact=compact)
 
 
 def classify(scores, table, index, evidence=None):

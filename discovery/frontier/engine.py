@@ -382,15 +382,15 @@ def verify_winner(candidate, validation):
 
 
 def refit_tables(fit, search, width=ANCHOR_WIDTH, alpha=ANCHOR_ALPHA, strength=42.56561, size=24, scale=4,
-                 *, response=None, frequency_power=0.):
+                 *, response=None, frequency_power=0., factors=None):
     """Refit the two tables and the cuts. Defaults reproduce round 345618."""
     texts = tuple(r.text for r in fit + search)
     y, n = targets(fit), len(fit)
     x = _corpus(texts, "trigram").counts(width)
-    w = quantize(fit_ridge(x[:n], y, False, alpha, response=response), 4, 1.)
+    w = quantize(fit_ridge(x[:n], y, False, alpha, response=response, factors=factors), 4, 1.)
     z = _corpus(texts, "word-trim").counts(ID_SPACE)
     words = next(indexed_tables(z[:n], y, False, strength, sizes=(size,), response=response,
-                                frequency_power=frequency_power), None)
+                                frequency_power=frequency_power, factors=factors), None)
     if not words:
         return None
     extra = dict(weights=words, alpha=strength, residual=False, scale=scale)
@@ -443,7 +443,12 @@ def length_floors(program, search, *, frontier=None):
             continue  # The existing frontier already contains this exact program.
         choice = spec if minimum == 2 else dict(spec, minimum=minimum)
         params = dict(recipe, style=choice)
-        source = style.render(style.prefix(params), choice)
+        prefix = style.prefix(params)
+        source = style.render(prefix, choice)
+        if len(source.encode()) > front.limit:
+            choice = dict(choice, compact=True)
+            params = dict(recipe, style=choice)
+            source = style.render(prefix, choice)
         scores = raw * 16 // np.maximum(lengths, minimum)
         predicted = style.labels(choice, scores, texts, channels)
         score = summary(confusion(truth, predicted))["macro_f1"]

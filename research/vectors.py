@@ -27,6 +27,7 @@ GRID_677954 = dict(smooth=18, scales=(61, 70, 107, 16, 109, 84))
 GRID_685742 = dict(smooth=17, scales=(123, 28, 69, 86, 116, 80))
 PREVIOUS = "r677954-1024"
 CURRENT = "r685742-1024"
+FLOOR = "floor-1024"
 JOINT = {PREVIOUS: "joint677954-1024", CURRENT: "joint685742-1024"}
 SMOOTHED = ("ridge-1024", "style-1024", "bothsoft-1024")
 COVERAGE = {"sqrt-1024": .5, "quarter-1024": .25}
@@ -131,6 +132,33 @@ def rating_targets(fit):
     return np.column_stack((friendly, 1-friendly-hostile, hostile))
 
 
+def sequential(fit, search, base, *, grid=GRID_685742, labels=None):
+    front = engine.style_search(fit, search, base, modes=("separate",), scores_api=True,
+                                fit_targets=labels, **grid)["separate"]
+    return front.at(front.limit)
+
+
+def with_floor(current, search):
+    front = engine.length_floors(current, search)
+    best = front.at(front.limit)
+    if best is None:
+        raise ValueError("No denominator candidate fits with the scores interface")
+    return best
+
+
+def select_teachers(fit, search, directory):
+    from research import teachers
+
+    def refit(**options):
+        base = engine.refit_tables(fit, search, **options)
+        return with_floor(sequential(fit, search, base), search)
+
+    return {FLOOR: refit(),
+            "unigram-1024": refit(response=teachers.crossfit(fit, 1)),
+            "bigram-1024": refit(response=teachers.crossfit(fit, 2)),
+            "uncertainty-1024": refit(factors=teachers.uncertainty(fit, directory))}, {}
+
+
 def select_style(fit, search, study="style"):
     base = engine.refit_tables(fit, search)
     if study in ("ratings", "coverage", "word-band", "floors"):
@@ -142,23 +170,16 @@ def select_style(fit, search, study="style"):
         elif study == "coverage":
             for name, power in COVERAGE.items():
                 fits.append((name, engine.refit_tables(fit, search, frequency_power=power), None))
-        winners = {}
-        for name, tables, labels in fits:
-            front = engine.style_search(fit, search, tables, modes=("separate",), scores_api=True,
-                                        fit_targets=labels, **GRID_685742)["separate"]
-            winners[name] = front.at(front.limit)
+        winners = {name: sequential(fit, search, tables, labels=labels) for name, tables, labels in fits}
         if study == "word-band":
             winners.update(word_band.select(winners[CURRENT], search))
         if study == "floors":
-            front = engine.length_floors(winners[CURRENT], search)
-            winners["floor-1024"] = front.at(front.limit)
+            winners[FLOOR] = with_floor(winners[CURRENT], search)
         return winners, {}
     if study in ("releases", "joint"):
         winners = {BASELINE: base}
         for name, grid in ((PREVIOUS, GRID_677954), (CURRENT, GRID_685742)):
-            front = engine.style_search(fit, search, base, modes=("separate",), scores_api=True,
-                                        **grid)["separate"]
-            winners[name] = front.at(front.limit)
+            winners[name] = sequential(fit, search, base, grid=grid)
             if study == "joint":
                 front = joint.search(base, fit, search, **grid)
                 winners[JOINT[name]] = front.at(front.limit)
@@ -178,8 +199,12 @@ def fold_job(task):
     i, directory, rows, adjust = task
     fit, search, score = partition(rows, i)
     with threadpool_limits(limits=1):
-        selected = (select_style(fit, search, adjust) if adjust
-                    else select(axes.annotate(fit, directory), search))
+        if adjust == "teachers":
+            selected = select_teachers(fit, search, directory)
+        elif adjust:
+            selected = select_style(fit, search, adjust)
+        else:
+            selected = select(axes.annotate(fit, directory), search)
         result = evaluate(selected, search, score)
         if adjust == "coverage":
             texts = tuple(row.text for row in score)
@@ -212,6 +237,9 @@ def summarize(rows, outputs):
             pairs.extend((candidate, sequential) for sequential, candidate in JOINT.items())
     elif CURRENT in outputs:
         pairs = [(name, CURRENT) for name in outputs if name != CURRENT]
+    elif FLOOR in outputs:
+        pairs = [(name, FLOOR) for name in outputs if name != FLOOR]
+        pairs.append(("bigram-1024", "unigram-1024"))
     else:
         pairs = [("pair-1024", "line-1024"), ("pair-1024", "grid-1024"), ("multi-1024", "pair-1024"),
                  ("pair-1024", BASELINE), ("multi-1024", BASELINE), ("float-pair", "float-line")]
@@ -267,5 +295,7 @@ if __name__ == "__main__":
                        help="Use the word sum to control neutral width on a frozen direction.")
     study.add_argument("--floors", dest="adjust", action="store_const", const="floors",
                        help="Learn a minimum length denominator after both style adjustments.")
+    study.add_argument("--teachers", dest="adjust", action="store_const", const="teachers",
+                       help="Compare cross-fitted teachers and uncertainty weights to the floor procedure.")
     args = parser.parse_args()
     print(json.dumps(run(args.data, args.workers, args.adjust), indent=2, sort_keys=True, allow_nan=False))

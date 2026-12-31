@@ -130,11 +130,22 @@ The [five folds](results/floors.json) chose 3, 10, 11, 11 and 10. Files ranged f
 
 ## Can richer training signals help without adding inference code?
 
-We will compare the new floor procedure with three changes to the ridge fits. Keep the style counts, hard labels for scoring, discussion folds and complete byte budget fixed. The primary comparison uses adjacent words against the floor procedure. A unigram teacher controls for smoothing. A separate arm weights each fitting row by `1/(1+nicenasty_unsure)`, normalized to mean one. This field is a proxy. It does not give individual votes.
+We compared the new floor procedure with three changes to the ridge fits. Keep the style counts, hard labels for scoring, discussion folds and complete byte budget fixed. The primary comparison uses adjacent words against the floor procedure. A unigram teacher controls for smoothing. A separate arm weights each fitting row by `1/(1+nicenasty_unsure)`, normalized to mean one. This field is a proxy. It does not give individual votes.
 
 For each held-out **fitting** group, fit a balanced logistic regression (C = 4) and sublinear word TF-IDF (minimum three documents, at most 50,000 features) on the other fitting groups only. Use unigrams alone or unigrams plus adjacent pairs. Average the true direction target with predicted friendly minus hostile probability. The compact predictor never reads the teacher, quote or survey fields. Report pooled macro-F1, short replies and hostile errors. Select nothing on outer scores.
 
 The design draws on [model compression](https://www.cs.cornell.edu/~caruana/compression.kdd06.pdf), [word pairs](https://aclanthology.org/P12-2018/) and [work on disagreement](https://aclanthology.org/2021.naacl-main.204/). The models here are non-neural. Results on other tasks do not establish gains on this one.
+
+[Paired results](results/teachers.json) pool 6,157 out-of-fold predictions. Several candidates initially exceeded the byte cap. Storing a constant width only once and resetting both scores just before returning on blank input allowed all arms to keep the scores API. Every baseline file matches the preceding study.
+
+| Procedure | Macro-F1 | Accuracy | Short macro-F1 | Hostile hits | False alarms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| floor-1024 | 0.44447 | 51.03% | 0.39703 | 208 | 555 |
+| unigram-1024 | 0.43975 | 50.93% | 0.35600 | 185 | 490 |
+| bigram-1024 | 0.43461 | 49.37% | 0.35935 | 232 | 679 |
+| uncertainty-1024 | 0.43770 | 50.25% | 0.39706 | 222 | 606 |
+
+The bigram teacher changed macro-F1 by −0.00986 [−0.02305, +0.00383] versus the floor procedure. Uncertainty weighting found eight more hostile short replies with three more false alarms, but lost 0.00677 macro-F1 overall. None of the three changes entered default training.
 
 ## Reproduction
 
@@ -151,6 +162,7 @@ Each command below prints an aggregate report to standard output and leaves trai
 .tone/env/bin/python -m research.vectors --coverage
 .tone/env/bin/python -m research.vectors --word-band
 .tone/env/bin/python -m research.vectors --floors
+.tone/env/bin/python -m research.vectors --teachers
 ```
 
 ```powershell
@@ -164,4 +176,5 @@ Each command below prints an aggregate report to standard output and leaves trai
 .\.tone\env\Scripts\python.exe -m research.vectors --coverage
 .\.tone\env\Scripts\python.exe -m research.vectors --word-band
 .\.tone\env\Scripts\python.exe -m research.vectors --floors
+.\.tone\env\Scripts\python.exe -m research.vectors --teachers
 ```

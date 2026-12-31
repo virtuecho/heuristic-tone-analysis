@@ -13,6 +13,42 @@ from benchmarks.iac import Response
 
 @unittest.skipUnless(find_spec("sklearn"), "Install optional research packages")
 class VectorTests(unittest.TestCase):
+    def test_compact_width_and_blank_handling_keep_scores_exact(self):
+        from discovery.frontier import engine
+        base = dict(mapping=dict(kind="trigram", width=5, presence=False), weights=[1, 0, -2, 2, 0],
+                    bits=4, tree=["ratio", "score", "words"],
+                    correction=dict(weights=[[42, 10]], scale=4))
+        spec = dict(mode="direction", features=["bang", "digits"], scores_api=True, minimum=5,
+                    points=[[200, -172], [142, -172], [230, -172], [188, -172]])
+        normal = engine.rebuild(dict(base, style=spec))
+        compact = engine.rebuild(dict(base, style=dict(spec, compact=True)))
+        self.assertLess(len(compact), len(normal))
+        texts = ["", "  ", "\t\n", "1!", "a b", "word", "Longer text goes here!", "42"]
+        labels, scores = engine.predict_source(compact, texts, with_scores=True)
+        self.assertEqual([labels, scores], engine.predict_source(normal, texts, with_scores=True))
+        self.assertEqual(scores[:3], [[0, 0]] * 3)
+        self.assertEqual(labels[:3], ["neutral"] * 3)
+
+    def test_teacher_excludes_the_entire_target_discussion(self):
+        from dataclasses import replace
+        import numpy as np
+        from discovery import train
+        from discovery.frontier.linear import targets
+        from research import teachers
+
+        groups = {}
+        for i in range(100):
+            groups.setdefault(train.fold_id(str(i)), str(i))
+        rows = [Response(group, str(i), f"sample common {word}", 1-i%3, False)
+                for group in groups.values() for i, word in enumerate(["red", "blue", "gold"]*3)]
+        first = rows[0].discussion
+        changed = [replace(r, rating=-r.rating) if r.discussion == first else r for r in rows]
+
+        def teacher_part(data):
+            return 2 * teachers.crossfit(data, 2) - (1 - targets(data))
+
+        np.testing.assert_allclose(teacher_part(rows)[:9], teacher_part(changed)[:9], atol=1e-12)
+
     def test_word_band_floors_the_signed_product_before_clamping(self):
         import numpy as np
         from unittest.mock import patch

@@ -136,6 +136,17 @@
 
 设计参考了[模型压缩](https://www.cs.cornell.edu/~caruana/compression.kdd06.pdf)、[相邻词对](https://aclanthology.org/P12-2018/)和[标注分歧研究](https://aclanthology.org/2021.naacl-main.204/)。本实验全部采用非神经网络方法，其他任务的结果不代表本任务也会改善。
 
+[配对结果](results/teachers.json)对比 6,157 条折外预测。部分候选原本会因体积超限而被排除。将不变的半宽只存一次，空输入在返回前统一把两个分数置零后，全部候选都能保留分数接口。各折基准文件与前述实验完全相同。
+
+| 方案 | 宏 F1 | 准确率 | 短回复宏 F1 | 敌意命中 | 误报 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| floor-1024 | 0.44447 | 51.03% | 0.39703 | 208 | 555 |
+| unigram-1024 | 0.43975 | 50.93% | 0.35600 | 185 | 490 |
+| bigram-1024 | 0.43461 | 49.37% | 0.35935 | 232 | 679 |
+| uncertainty-1024 | 0.43770 | 50.25% | 0.39706 | 222 | 606 |
+
+相邻词对教师相对基准的宏 F1 变化为 −0.00986 [−0.02305, +0.00383]。不确定性加权在短回复上多命中 8 条敌意，误报增加 3 条，但总体宏 F1 降低了 0.00677。三种方案均未进入默认训练。
+
 ## 复现实验
 
 以下命令将汇总结果输出到终端，不改动训练检查点。可加 `--workers 1` 降低内存需求。
@@ -151,6 +162,7 @@
 .tone/env/bin/python -m research.vectors --coverage
 .tone/env/bin/python -m research.vectors --word-band
 .tone/env/bin/python -m research.vectors --floors
+.tone/env/bin/python -m research.vectors --teachers
 ```
 
 ```powershell
@@ -164,4 +176,5 @@
 .\.tone\env\Scripts\python.exe -m research.vectors --coverage
 .\.tone\env\Scripts\python.exe -m research.vectors --word-band
 .\.tone\env\Scripts\python.exe -m research.vectors --floors
+.\.tone\env\Scripts\python.exe -m research.vectors --teachers
 ```
