@@ -182,6 +182,10 @@ Keep the low 16 bits of CRC32. Put a word (0) or pair (1) marker in an unused hi
 
 The marker gained 0.00432 macro F1 [−0.00421, +0.01303] in the primary comparison. Tagged models kept 3–14 pair IDs per fold in that comparison. They detected 9 of 90 hostile short replies with 41 false alarms. This leaves considerable uncertainty about the overall gain and a clear short-reply weakness.
 
+### What happens after a short reply hits the table?
+
+On the five held-out training folds, 73 of 90 hostile replies with at most ten words hit a retained tagged ID. Only nine were detected. Freeze each selected ordered, direction-ranked tagged model. For nonempty short replies halve the direction shift, the neutral cutoff or both, rounding toward zero. The primary contrast halves both against the frozen model on short replies. Also try choosing both multipliers independently from 0, ¼, ½, ¾ and 1 on the full inner search score. Count code bytes and fall back to the original if an adjustment does not fit. Report hostile hits and false alarms alongside macro F1. Longer replies must remain identical.
+
 ## Reproduction
 
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
