@@ -1,0 +1,1393 @@
+{
+  "all": {
+    "discussions": 1127,
+    "models": {
+      "float-line": {
+        "accuracy": 0.49049861945752804,
+        "macro_f1": 0.4311502016165229,
+        "matrix": [
+          [
+            1788,
+            1085,
+            217
+          ],
+          [
+            920,
+            1026,
+            376
+          ],
+          [
+            162,
+            377,
+            206
+          ]
+        ]
+      },
+      "float-pair": {
+        "accuracy": 0.49813220724378754,
+        "macro_f1": 0.43651705429640114,
+        "matrix": [
+          [
+            1804,
+            1060,
+            226
+          ],
+          [
+            929,
+            1063,
+            330
+          ],
+          [
+            176,
+            369,
+            200
+          ]
+        ]
+      },
+      "grid-1024": {
+        "accuracy": 0.5111255481565697,
+        "macro_f1": 0.4439314068608213,
+        "matrix": [
+          [
+            1954,
+            933,
+            203
+          ],
+          [
+            1022,
+            992,
+            308
+          ],
+          [
+            191,
+            353,
+            201
+          ]
+        ]
+      },
+      "grid-4096": {
+        "accuracy": 0.5116127984407991,
+        "macro_f1": 0.44327895231756836,
+        "matrix": [
+          [
+            1957,
+            960,
+            173
+          ],
+          [
+            1025,
+            1000,
+            297
+          ],
+          [
+            192,
+            360,
+            193
+          ]
+        ]
+      },
+      "line-1024": {
+        "accuracy": 0.5049537112229983,
+        "macro_f1": 0.438974193080727,
+        "matrix": [
+          [
+            1880,
+            1044,
+            166
+          ],
+          [
+            969,
+            1040,
+            313
+          ],
+          [
+            184,
+            372,
+            189
+          ]
+        ]
+      },
+      "line-4096": {
+        "accuracy": 0.5005684586649343,
+        "macro_f1": 0.4351723921315112,
+        "matrix": [
+          [
+            1819,
+            1099,
+            172
+          ],
+          [
+            923,
+            1080,
+            319
+          ],
+          [
+            169,
+            393,
+            183
+          ]
+        ]
+      },
+      "multi-1024": {
+        "accuracy": 0.49374695468572355,
+        "macro_f1": 0.4342155249655016,
+        "matrix": [
+          [
+            1773,
+            1076,
+            241
+          ],
+          [
+            902,
+            1061,
+            359
+          ],
+          [
+            168,
+            371,
+            206
+          ]
+        ]
+      },
+      "multi-4096": {
+        "accuracy": 0.5064154620756862,
+        "macro_f1": 0.439937522302138,
+        "matrix": [
+          [
+            1854,
+            1023,
+            213
+          ],
+          [
+            920,
+            1073,
+            329
+          ],
+          [
+            177,
+            377,
+            191
+          ]
+        ]
+      },
+      "pair-1024": {
+        "accuracy": 0.5116127984407991,
+        "macro_f1": 0.4479881939029746,
+        "matrix": [
+          [
+            1877,
+            997,
+            216
+          ],
+          [
+            934,
+            1067,
+            321
+          ],
+          [
+            178,
+            361,
+            206
+          ]
+        ]
+      },
+      "pair-4096": {
+        "accuracy": 0.5133993828163066,
+        "macro_f1": 0.4424666478949248,
+        "matrix": [
+          [
+            1954,
+            953,
+            183
+          ],
+          [
+            990,
+            1020,
+            312
+          ],
+          [
+            200,
+            358,
+            187
+          ]
+        ]
+      },
+      "release-refit": {
+        "accuracy": 0.49764495695955824,
+        "macro_f1": 0.43318446265619914,
+        "matrix": [
+          [
+            1911,
+            953,
+            226
+          ],
+          [
+            1032,
+            947,
+            343
+          ],
+          [
+            193,
+            346,
+            206
+          ]
+        ]
+      }
+    },
+    "n": 6157,
+    "paired": {
+      "float-pair - float-line": {
+        "ci95": [
+          -0.006614176416555209,
+          0.016952368295053203
+        ],
+        "delta": 0.005366852679878242
+      },
+      "grid-4096 - grid-1024": {
+        "ci95": [
+          -0.005813155169594832,
+          0.004337680827760749
+        ],
+        "delta": -0.0006524545432529116
+      },
+      "line-4096 - line-1024": {
+        "ci95": [
+          -0.010873459469862824,
+          0.00329439786089031
+        ],
+        "delta": -0.0038018009492157834
+      },
+      "multi-1024 - pair-1024": {
+        "ci95": [
+          -0.02228455496094222,
+          -0.005279897433374567
+        ],
+        "delta": -0.013772668937473032
+      },
+      "multi-1024 - release-refit": {
+        "ci95": [
+          -0.016501155058161014,
+          0.016986813447461408
+        ],
+        "delta": 0.001031062309302444
+      },
+      "multi-4096 - multi-1024": {
+        "ci95": [
+          -0.0016297779306857507,
+          0.013071057382908615
+        ],
+        "delta": 0.00572199733663642
+      },
+      "pair-1024 - grid-1024": {
+        "ci95": [
+          -0.007019362965807864,
+          0.015643417631224094
+        ],
+        "delta": 0.0040567870421533425
+      },
+      "pair-1024 - line-1024": {
+        "ci95": [
+          -0.00345742495881777,
+          0.021176702237351422
+        ],
+        "delta": 0.009014000822247625
+      },
+      "pair-1024 - release-refit": {
+        "ci95": [
+          -0.004735476245963284,
+          0.03260203912523556
+        ],
+        "delta": 0.014803731246775476
+      },
+      "pair-4096 - pair-1024": {
+        "ci95": [
+          -0.013794672355562311,
+          0.0025665706398718072
+        ],
+        "delta": -0.005521546008049827
+      }
+    }
+  },
+  "bootstrap": {
+    "draws": 2000,
+    "seed": 20261229,
+    "unit": "discussion"
+  },
+  "folds": [
+    {
+      "float-line": {
+        "alpha": 256.0,
+        "coordinates": 3454,
+        "cuts": [
+          -0.10595766066067144,
+          0.1792552718834172
+        ],
+        "kind": "word-trim",
+        "length": 0,
+        "search": 0.48799962243748385,
+        "width": 4096
+      },
+      "float-pair": {
+        "alpha": 256.0,
+        "coordinates": 4355,
+        "cuts": [
+          -0.1390410955255086,
+          0.1646365461510499
+        ],
+        "kind": "word-trim",
+        "length": 0,
+        "search": 0.4791077555625081,
+        "width": 65536
+      },
+      "grid-1024": {
+        "bytes": 897,
+        "cuts": [
+          -24,
+          47
+        ],
+        "kind": "word-pair",
+        "length": 24,
+        "presence": false,
+        "search": 0.49252815549877615,
+        "sha256": "66b28ec2f74afac90edd8f8539d4848b04016272c822be70ffee441ed32bd656",
+        "size": 112,
+        "width": 4096
+      },
+      "grid-4096": {
+        "bytes": 897,
+        "cuts": [
+          -24,
+          47
+        ],
+        "kind": "word-pair",
+        "length": 24,
+        "presence": false,
+        "search": 0.49252815549877615,
+        "sha256": "66b28ec2f74afac90edd8f8539d4848b04016272c822be70ffee441ed32bd656",
+        "size": 112,
+        "width": 4096
+      },
+      "line-1024": {
+        "bytes": 887,
+        "cuts": [
+          -126,
+          172
+        ],
+        "kind": "prefix3",
+        "length": 0,
+        "presence": false,
+        "search": 0.4832678380785472,
+        "sha256": "46f0dacf9ff5f804fc8a7348ddd2976cd246e56d9459f96e763b1b3090a38156",
+        "size": 144,
+        "width": 4096
+      },
+      "line-4096": {
+        "bytes": 2438,
+        "cuts": [
+          -115,
+          169
+        ],
+        "kind": "word-trim",
+        "length": 0,
+        "presence": false,
+        "search": 0.4875585624158288,
+        "sha256": "47df5b2270436d8fde7cead92565729e7de5a13cec71619d7c210ef2142bdda4",
+        "size": 768,
+        "width": 4096
+      },
+      "multi-1024": {
+        "bytes": 981,
+        "cuts": [
+          -65,
+          81
+        ],
+        "kind": "word-pair",
+        "length": 1,
+        "presence": false,
+        "search": 0.4879389731914168,
+        "sha256": "f68020ebc17819e8874390e8853d1c0e3eb4603bcbbc0b7be1b7ca87fe88bb88",
+        "size": 144,
+        "width": 4096
+      },
+      "multi-4096": {
+        "bytes": 981,
+        "cuts": [
+          -65,
+          81
+        ],
+        "kind": "word-pair",
+        "length": 1,
+        "presence": false,
+        "search": 0.4879389731914168,
+        "sha256": "f68020ebc17819e8874390e8853d1c0e3eb4603bcbbc0b7be1b7ca87fe88bb88",
+        "size": 144,
+        "width": 4096
+      },
+      "pair-1024": {
+        "bytes": 858,
+        "cuts": [
+          -48,
+          38
+        ],
+        "kind": "word-pair",
+        "length": 24,
+        "presence": false,
+        "search": 0.49215917124948527,
+        "sha256": "fcd1222daebf7b754e62377752a48f3abfc13789a0b3fbb11e70e3e7a6411c27",
+        "size": 80,
+        "width": 4096
+      },
+      "pair-4096": {
+        "bytes": 858,
+        "cuts": [
+          -48,
+          38
+        ],
+        "kind": "word-pair",
+        "length": 24,
+        "presence": false,
+        "search": 0.49215917124948527,
+        "sha256": "fcd1222daebf7b754e62377752a48f3abfc13789a0b3fbb11e70e3e7a6411c27",
+        "size": 80,
+        "width": 4096
+      },
+      "release-refit": {
+        "bytes": 905,
+        "cuts": [
+          -85,
+          8
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.45225881881770635,
+        "sha256": "15125e62081c964f453661ae56483e3f94d040b1f16739031988cb8683810b53",
+        "size": null,
+        "width": 375
+      }
+    },
+    {
+      "float-line": {
+        "alpha": 256.0,
+        "coordinates": 1414,
+        "cuts": [
+          -0.017656084965768492,
+          0.031159026677157003
+        ],
+        "kind": "prefix3",
+        "length": 24,
+        "search": 0.4531815817162598,
+        "width": 65536
+      },
+      "float-pair": {
+        "alpha": 2048.0,
+        "coordinates": 1021,
+        "cuts": [
+          -0.022400046109667185,
+          0.03996495871391115
+        ],
+        "kind": "trigram",
+        "length": 24,
+        "search": 0.45195279913578457,
+        "width": 1021
+      },
+      "grid-1024": {
+        "bytes": 855,
+        "cuts": [
+          -76,
+          156
+        ],
+        "kind": "prefix4",
+        "length": 0,
+        "presence": false,
+        "search": 0.4562785996162153,
+        "sha256": "0ee465ac534223f573da5dbd977a691cf9b258093137e93627f13a60fe154dce",
+        "size": 80,
+        "width": 65536
+      },
+      "grid-4096": {
+        "bytes": 855,
+        "cuts": [
+          -76,
+          156
+        ],
+        "kind": "prefix4",
+        "length": 0,
+        "presence": false,
+        "search": 0.4562785996162153,
+        "sha256": "0ee465ac534223f573da5dbd977a691cf9b258093137e93627f13a60fe154dce",
+        "size": 80,
+        "width": 65536
+      },
+      "line-1024": {
+        "bytes": 825,
+        "cuts": [
+          -17,
+          28
+        ],
+        "kind": "prefix3",
+        "length": 24,
+        "presence": false,
+        "search": 0.4579836624687236,
+        "sha256": "1ed6931b355ddffaa42d4a4c9c2f9c6bbd72790690539ba64051f0c62d73a6f8",
+        "size": 112,
+        "width": 4096
+      },
+      "line-4096": {
+        "bytes": 825,
+        "cuts": [
+          -17,
+          28
+        ],
+        "kind": "prefix3",
+        "length": 24,
+        "presence": false,
+        "search": 0.4579836624687236,
+        "sha256": "1ed6931b355ddffaa42d4a4c9c2f9c6bbd72790690539ba64051f0c62d73a6f8",
+        "size": 112,
+        "width": 4096
+      },
+      "multi-1024": {
+        "bytes": 978,
+        "cuts": [
+          -24,
+          109
+        ],
+        "kind": "prefix3",
+        "length": 0,
+        "presence": false,
+        "search": 0.44586454699681666,
+        "sha256": "e6b3ae19d7a7795b654269b2dc5f7679bad4024fcfb4bd595642d1ea42a6cca7",
+        "size": 112,
+        "width": 65536
+      },
+      "multi-4096": {
+        "bytes": 1486,
+        "cuts": [
+          -134,
+          206
+        ],
+        "kind": "prefix4",
+        "length": 0,
+        "presence": false,
+        "search": 0.45172973890276125,
+        "sha256": "394f6ac869e9eb82ee98fb273a8de37d6ae68d548f3a31a29e78dfdb6b93bd5a",
+        "size": 256,
+        "width": 65536
+      },
+      "pair-1024": {
+        "bytes": 773,
+        "cuts": [
+          -93,
+          123
+        ],
+        "kind": "prefix3",
+        "length": 0,
+        "presence": false,
+        "search": 0.44515567058473043,
+        "sha256": "c3c5dfb32b65f787509bdd9d912e2618db5a4f57dec6248cf5ea976c295162a0",
+        "size": 80,
+        "width": 4096
+      },
+      "pair-4096": {
+        "bytes": 3157,
+        "cuts": [
+          -25,
+          33
+        ],
+        "kind": "prefix3",
+        "length": 24,
+        "presence": false,
+        "search": 0.4510048579894777,
+        "sha256": "227e8245b468f6a63c33337197ff0a91daea5927579600db0017646c86a857ff",
+        "size": 768,
+        "width": 65536
+      },
+      "release-refit": {
+        "bytes": 901,
+        "cuts": [
+          -88,
+          13
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4149397145788279,
+        "sha256": "a5a02d32c3ff5d83f4de789bc11c96289d5443d1c0d4ae4c35c44ebc27df3087",
+        "size": null,
+        "width": 375
+      }
+    },
+    {
+      "float-line": {
+        "alpha": 256.0,
+        "coordinates": 4474,
+        "cuts": [
+          -0.01896174870510917,
+          0.02906600132087762
+        ],
+        "kind": "word-trim",
+        "length": 24,
+        "search": 0.47891399593929584,
+        "width": 65536
+      },
+      "float-pair": {
+        "alpha": 256.0,
+        "coordinates": 2595,
+        "cuts": [
+          -0.096251859455564,
+          0.158963958910662
+        ],
+        "kind": "prefix4",
+        "length": 0,
+        "search": 0.48114893668267333,
+        "width": 65536
+      },
+      "grid-1024": {
+        "bytes": 926,
+        "cuts": [
+          -60,
+          121
+        ],
+        "kind": "prefix4",
+        "length": 0,
+        "presence": false,
+        "search": 0.47135086934744275,
+        "sha256": "39fb914ea8f37f3cabce93a374a206ee355096e50bec7fe80bcdf2e8e99177dd",
+        "size": 144,
+        "width": 4096
+      },
+      "grid-4096": {
+        "bytes": 1225,
+        "cuts": [
+          -38,
+          45
+        ],
+        "kind": "prefix4",
+        "length": 24,
+        "presence": false,
+        "search": 0.47291348142526407,
+        "sha256": "930f9eff19b2602252e13abe77736cfc6bc0dc1005d7402d92f4b186bb3f03c9",
+        "size": 256,
+        "width": 4096
+      },
+      "line-1024": {
+        "bytes": 721,
+        "cuts": [
+          -60,
+          79
+        ],
+        "kind": "word-trim",
+        "length": 0,
+        "presence": false,
+        "search": 0.4709970325656528,
+        "sha256": "40cb4551870eab207b401cd10c1b0975cd00af6b0927975c2e515263403776f0",
+        "size": 80,
+        "width": 4096
+      },
+      "line-4096": {
+        "bytes": 3399,
+        "cuts": [
+          -23,
+          25
+        ],
+        "kind": "word-trim",
+        "length": 24,
+        "presence": false,
+        "search": 0.47965954363679614,
+        "sha256": "3abbd355c51f3a73558d8f05167ac18aba0258a9b6b2879e372eab2a634f396a",
+        "size": 768,
+        "width": 65536
+      },
+      "multi-1024": {
+        "bytes": 975,
+        "cuts": [
+          -84,
+          142
+        ],
+        "kind": "prefix4",
+        "length": 0,
+        "presence": false,
+        "search": 0.484028446084847,
+        "sha256": "eba5d4ea2aca5aeb422dde3cd260c1f17c8d3425da7d419524ba03672eff038c",
+        "size": 112,
+        "width": 65536
+      },
+      "multi-4096": {
+        "bytes": 3292,
+        "cuts": [
+          -19,
+          26
+        ],
+        "kind": "word-trim",
+        "length": 24,
+        "presence": false,
+        "search": 0.4878285369772069,
+        "sha256": "e09876d51c13b1c176f87ccc2a7ee852884b0f64869b6d36cf015e88e5bc1ac0",
+        "size": 768,
+        "width": 65536
+      },
+      "pair-1024": {
+        "bytes": 853,
+        "cuts": [
+          -58,
+          121
+        ],
+        "kind": "prefix4",
+        "length": 0,
+        "presence": false,
+        "search": 0.4837656712856768,
+        "sha256": "0569cf7b742d01c8b783a75347136eb622dc99f852855801984c06d246b57498",
+        "size": 112,
+        "width": 4096
+      },
+      "pair-4096": {
+        "bytes": 3438,
+        "cuts": [
+          -28,
+          31
+        ],
+        "kind": "word-trim",
+        "length": 24,
+        "presence": false,
+        "search": 0.4897095088381517,
+        "sha256": "124869b0278d7503cfb5668c585a4300eabee14b547175d266d40edcb0218ca0",
+        "size": 768,
+        "width": 65536
+      },
+      "release-refit": {
+        "bytes": 886,
+        "cuts": [
+          -55,
+          3
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4490022786416727,
+        "sha256": "d690300bd48cb39545a49a0a265affba7531f340ede8661731b8cddcfe033b66",
+        "size": null,
+        "width": 375
+      }
+    },
+    {
+      "float-line": {
+        "alpha": 256.0,
+        "coordinates": 1334,
+        "cuts": [
+          -0.10878659141658137,
+          0.16582397844956315
+        ],
+        "kind": "prefix3",
+        "length": 0,
+        "search": 0.45613017986384574,
+        "width": 4096
+      },
+      "float-pair": {
+        "alpha": 256.0,
+        "coordinates": 21843,
+        "cuts": [
+          -0.127865116394965,
+          0.15704006057092335
+        ],
+        "kind": "word-pair",
+        "length": 0,
+        "search": 0.4564956495810565,
+        "width": 65536
+      },
+      "grid-1024": {
+        "bytes": 765,
+        "cuts": [
+          -162,
+          171
+        ],
+        "kind": "word-trim",
+        "length": 0,
+        "presence": false,
+        "search": 0.4574679272438522,
+        "sha256": "4c11dccd396048509adb71b96ca95abf2fa8006936a304e39d71961910379588",
+        "size": 80,
+        "width": 4096
+      },
+      "grid-4096": {
+        "bytes": 765,
+        "cuts": [
+          -162,
+          171
+        ],
+        "kind": "word-trim",
+        "length": 0,
+        "presence": false,
+        "search": 0.4574679272438522,
+        "sha256": "4c11dccd396048509adb71b96ca95abf2fa8006936a304e39d71961910379588",
+        "size": 80,
+        "width": 4096
+      },
+      "line-1024": {
+        "bytes": 807,
+        "cuts": [
+          -166,
+          197
+        ],
+        "kind": "prefix3",
+        "length": 0,
+        "presence": false,
+        "search": 0.4631457916766055,
+        "sha256": "766f04fff6c350725e5854baa4ffa2bd13b7b4e41d3d2dff4ec2f5d3d2190957",
+        "size": 112,
+        "width": 4096
+      },
+      "line-4096": {
+        "bytes": 807,
+        "cuts": [
+          -166,
+          197
+        ],
+        "kind": "prefix3",
+        "length": 0,
+        "presence": false,
+        "search": 0.4631457916766055,
+        "sha256": "766f04fff6c350725e5854baa4ffa2bd13b7b4e41d3d2dff4ec2f5d3d2190957",
+        "size": 112,
+        "width": 4096
+      },
+      "multi-1024": {
+        "bytes": 694,
+        "cuts": [
+          -187,
+          189
+        ],
+        "kind": "prefix3",
+        "length": 0,
+        "presence": false,
+        "search": 0.4591211563266745,
+        "sha256": "cdf15ae1f43130fe59fdb05356c03b6e2807e2e8e5136c4545c3a731541cbdd8",
+        "size": 48,
+        "width": 4096
+      },
+      "multi-4096": {
+        "bytes": 694,
+        "cuts": [
+          -187,
+          189
+        ],
+        "kind": "prefix3",
+        "length": 0,
+        "presence": false,
+        "search": 0.4591211563266745,
+        "sha256": "cdf15ae1f43130fe59fdb05356c03b6e2807e2e8e5136c4545c3a731541cbdd8",
+        "size": 48,
+        "width": 4096
+      },
+      "pair-1024": {
+        "bytes": 694,
+        "cuts": [
+          -205,
+          230
+        ],
+        "kind": "prefix3",
+        "length": 0,
+        "presence": false,
+        "search": 0.4597306640147917,
+        "sha256": "6134eff25ad4cbd2aa29cb4a50a2f3a3a8df774594ceca2b15269dbba2a7a384",
+        "size": 48,
+        "width": 4096
+      },
+      "pair-4096": {
+        "bytes": 694,
+        "cuts": [
+          -205,
+          230
+        ],
+        "kind": "prefix3",
+        "length": 0,
+        "presence": false,
+        "search": 0.4597306640147917,
+        "sha256": "6134eff25ad4cbd2aa29cb4a50a2f3a3a8df774594ceca2b15269dbba2a7a384",
+        "size": 48,
+        "width": 4096
+      },
+      "release-refit": {
+        "bytes": 923,
+        "cuts": [
+          -79,
+          -5
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4327103716239294,
+        "sha256": "a72897be06f886a7646cf970d6c13d6749b4ea53598c65d3cc992abd44493b1c",
+        "size": null,
+        "width": 375
+      }
+    },
+    {
+      "float-line": {
+        "alpha": 256.0,
+        "coordinates": 1403,
+        "cuts": [
+          -0.023719328696175157,
+          0.031666263528020724
+        ],
+        "kind": "prefix3",
+        "length": 24,
+        "search": 0.49209347212057153,
+        "width": 65536
+      },
+      "float-pair": {
+        "alpha": 256.0,
+        "coordinates": 1403,
+        "cuts": [
+          -0.023719328696175157,
+          0.04860987531157579
+        ],
+        "kind": "prefix3",
+        "length": 24,
+        "search": 0.4928515563740178,
+        "width": 65536
+      },
+      "grid-1024": {
+        "bytes": 712,
+        "cuts": [
+          -34,
+          37
+        ],
+        "kind": "prefix3",
+        "length": 24,
+        "presence": false,
+        "search": 0.5019806132619886,
+        "sha256": "4ccbd929b3571d9e2e91bd89f3339d414a90287d2d4ba6d2bf66d0b835a756ab",
+        "size": 48,
+        "width": 4096
+      },
+      "grid-4096": {
+        "bytes": 712,
+        "cuts": [
+          -34,
+          37
+        ],
+        "kind": "prefix3",
+        "length": 24,
+        "presence": false,
+        "search": 0.5019806132619886,
+        "sha256": "4ccbd929b3571d9e2e91bd89f3339d414a90287d2d4ba6d2bf66d0b835a756ab",
+        "size": 48,
+        "width": 4096
+      },
+      "line-1024": {
+        "bytes": 665,
+        "cuts": [
+          -30,
+          42
+        ],
+        "kind": "prefix3",
+        "length": 24,
+        "presence": false,
+        "search": 0.4971496367722783,
+        "sha256": "e3d7a9458a30115ba8530db3cab152f070eefc15c1400870d716455d5a31c47a",
+        "size": 48,
+        "width": 4096
+      },
+      "line-4096": {
+        "bytes": 665,
+        "cuts": [
+          -30,
+          42
+        ],
+        "kind": "prefix3",
+        "length": 24,
+        "presence": false,
+        "search": 0.4971496367722783,
+        "sha256": "e3d7a9458a30115ba8530db3cab152f070eefc15c1400870d716455d5a31c47a",
+        "size": 48,
+        "width": 4096
+      },
+      "multi-1024": {
+        "bytes": 712,
+        "cuts": [
+          -28,
+          41
+        ],
+        "kind": "prefix3",
+        "length": 24,
+        "presence": false,
+        "search": 0.4990286934430875,
+        "sha256": "210cb19fa3d8499a53fd5e251323f18c8c931de53933b66b848f2bebd8c27910",
+        "size": 48,
+        "width": 4096
+      },
+      "multi-4096": {
+        "bytes": 712,
+        "cuts": [
+          -28,
+          41
+        ],
+        "kind": "prefix3",
+        "length": 24,
+        "presence": false,
+        "search": 0.4990286934430875,
+        "sha256": "210cb19fa3d8499a53fd5e251323f18c8c931de53933b66b848f2bebd8c27910",
+        "size": 48,
+        "width": 4096
+      },
+      "pair-1024": {
+        "bytes": 712,
+        "cuts": [
+          -28,
+          46
+        ],
+        "kind": "prefix3",
+        "length": 24,
+        "presence": false,
+        "search": 0.4992316300908566,
+        "sha256": "5a1f9501d9dfcd653d414d6f38d5bfc76c1a43a04ab8d426d75149584ba1bc4c",
+        "size": 48,
+        "width": 4096
+      },
+      "pair-4096": {
+        "bytes": 712,
+        "cuts": [
+          -28,
+          46
+        ],
+        "kind": "prefix3",
+        "length": 24,
+        "presence": false,
+        "search": 0.4992316300908566,
+        "sha256": "5a1f9501d9dfcd653d414d6f38d5bfc76c1a43a04ab8d426d75149584ba1bc4c",
+        "size": 48,
+        "width": 4096
+      },
+      "release-refit": {
+        "bytes": 900,
+        "cuts": [
+          -71,
+          19
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4693771555040116,
+        "sha256": "155eb62833f1ff83e6a8b5ea79dfbe2ed068167e32d7c1b08b379bdeb0fa67c3",
+        "size": null,
+        "width": 375
+      }
+    }
+  ],
+  "labels": [
+    "friendly",
+    "neutral",
+    "hostile"
+  ],
+  "predictions_sha256": "207e18db536c53977a82b5eb8efd1b0abe74b5314b1c31f07b2239295a7250c3",
+  "short": {
+    "discussions": 409,
+    "models": {
+      "float-line": {
+        "accuracy": 0.4203262233375157,
+        "macro_f1": 0.3478401516147385,
+        "matrix": [
+          [
+            110,
+            243,
+            21
+          ],
+          [
+            74,
+            211,
+            48
+          ],
+          [
+            14,
+            62,
+            14
+          ]
+        ]
+      },
+      "float-pair": {
+        "accuracy": 0.45420326223337515,
+        "macro_f1": 0.3603909581114649,
+        "matrix": [
+          [
+            115,
+            246,
+            13
+          ],
+          [
+            67,
+            237,
+            29
+          ],
+          [
+            21,
+            59,
+            10
+          ]
+        ]
+      },
+      "grid-1024": {
+        "accuracy": 0.45545796737766625,
+        "macro_f1": 0.36167038479880836,
+        "matrix": [
+          [
+            117,
+            237,
+            20
+          ],
+          [
+            74,
+            236,
+            23
+          ],
+          [
+            18,
+            62,
+            10
+          ]
+        ]
+      },
+      "grid-4096": {
+        "accuracy": 0.44416562107904645,
+        "macro_f1": 0.3598647397871177,
+        "matrix": [
+          [
+            126,
+            224,
+            24
+          ],
+          [
+            89,
+            217,
+            27
+          ],
+          [
+            19,
+            60,
+            11
+          ]
+        ]
+      },
+      "line-1024": {
+        "accuracy": 0.4454203262233375,
+        "macro_f1": 0.3548106330282426,
+        "matrix": [
+          [
+            126,
+            237,
+            11
+          ],
+          [
+            86,
+            220,
+            27
+          ],
+          [
+            18,
+            63,
+            9
+          ]
+        ]
+      },
+      "line-4096": {
+        "accuracy": 0.4366373902132999,
+        "macro_f1": 0.3538205811445248,
+        "matrix": [
+          [
+            120,
+            240,
+            14
+          ],
+          [
+            81,
+            217,
+            35
+          ],
+          [
+            17,
+            62,
+            11
+          ]
+        ]
+      },
+      "multi-1024": {
+        "accuracy": 0.45545796737766625,
+        "macro_f1": 0.37383675692499224,
+        "matrix": [
+          [
+            111,
+            236,
+            27
+          ],
+          [
+            58,
+            237,
+            38
+          ],
+          [
+            17,
+            58,
+            15
+          ]
+        ]
+      },
+      "multi-4096": {
+        "accuracy": 0.451693851944793,
+        "macro_f1": 0.3734580832724849,
+        "matrix": [
+          [
+            130,
+            213,
+            31
+          ],
+          [
+            74,
+            216,
+            43
+          ],
+          [
+            18,
+            58,
+            14
+          ]
+        ]
+      },
+      "pair-1024": {
+        "accuracy": 0.4893350062735257,
+        "macro_f1": 0.37832546347565726,
+        "matrix": [
+          [
+            138,
+            224,
+            12
+          ],
+          [
+            69,
+            245,
+            19
+          ],
+          [
+            21,
+            62,
+            7
+          ]
+        ]
+      },
+      "pair-4096": {
+        "accuracy": 0.47051442910915936,
+        "macro_f1": 0.3903838219254239,
+        "matrix": [
+          [
+            160,
+            198,
+            16
+          ],
+          [
+            93,
+            202,
+            38
+          ],
+          [
+            24,
+            53,
+            13
+          ]
+        ]
+      },
+      "release-refit": {
+        "accuracy": 0.4002509410288582,
+        "macro_f1": 0.36223949376902936,
+        "matrix": [
+          [
+            187,
+            112,
+            75
+          ],
+          [
+            136,
+            98,
+            99
+          ],
+          [
+            34,
+            22,
+            34
+          ]
+        ]
+      }
+    },
+    "n": 797,
+    "paired": {
+      "float-pair - float-line": {
+        "ci95": [
+          -0.022854441183134722,
+          0.05013966518861594
+        ],
+        "delta": 0.012550806496726352
+      },
+      "grid-4096 - grid-1024": {
+        "ci95": [
+          -0.011423674916663804,
+          0.009063168503066078
+        ],
+        "delta": -0.0018056450116906708
+      },
+      "line-4096 - line-1024": {
+        "ci95": [
+          -0.019979254479355807,
+          0.020582227173562614
+        ],
+        "delta": -0.000990051883717813
+      },
+      "multi-1024 - pair-1024": {
+        "ci95": [
+          -0.031451134630496244,
+          0.023751769655861416
+        ],
+        "delta": -0.0044887065506650226
+      },
+      "multi-1024 - release-refit": {
+        "ci95": [
+          -0.02854648970015383,
+          0.05451802012772867
+        ],
+        "delta": 0.011597263155962878
+      },
+      "multi-4096 - multi-1024": {
+        "ci95": [
+          -0.017944484328378685,
+          0.018205658813813412
+        ],
+        "delta": -0.000378673652507322
+      },
+      "pair-1024 - grid-1024": {
+        "ci95": [
+          -0.01572965309863938,
+          0.04859823637701374
+        ],
+        "delta": 0.0166550786768489
+      },
+      "pair-1024 - line-1024": {
+        "ci95": [
+          -0.012893255645011323,
+          0.06085712943504542
+        ],
+        "delta": 0.023514830447414647
+      },
+      "pair-1024 - release-refit": {
+        "ci95": [
+          -0.029055450279773153,
+          0.061275848058530806
+        ],
+        "delta": 0.0160859697066279
+      },
+      "pair-4096 - pair-1024": {
+        "ci95": [
+          -0.012467939673140515,
+          0.0375360384685175
+        ],
+        "delta": 0.01205835844976666
+      }
+    }
+  }
+}

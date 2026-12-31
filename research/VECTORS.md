@@ -13,3 +13,35 @@ The primary comparison is joint two-axis versus scalar quantization at 1,024 byt
 - Compare a scalar code, separate four-level axes, a joint 16-entry table and a joint table using two extra fitting targets. Every index costs four bits. Direction is F−H and evidence is F+H−2N for one-hot labels F, N, H. Multiply evidence by 0.5. For the last variant, add the standardized IAC agreement and attack ratings multiplied by 0.5 during clustering only. The exported table retains direction and evidence.
 - Compare raw sums and 16 times each sum divided by word count plus 1 or 24, rounding down for integers. Search 21 empirical direction quantiles plus zero. For each shift, try every distinct observed value of the absolute shifted direction plus evidence as the neutral boundary. Keep ties together.
 - Float controls use every eligible coordinate without quantization, with the same maps and length settings. They are analytic references without a source-size claim.
+
+## Results on 6,157 replies from 1,127 discussions
+
+The 1,024-byte joint table improved macro-F1 over the scalar by 0.0090. The paired 95% interval [−0.0035, +0.0212] spans zero. Increasing the cap to 4,096 bytes changed joint macro-F1 by −0.0055 [−0.0138, +0.0026]. Three of five folds kept the same file. This grid provides little evidence that file size alone explains the errors.
+
+| Method | Largest file (B) | Macro-F1 | Accuracy | Short F1 | Short hostile found / 90 | Short false alarms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| release-refit | 923 | 0.4332 | 49.76% | 0.3622 | 34 | 174 |
+| line-1024 | 887 | 0.4390 | 50.50% | 0.3548 | 9 | 38 |
+| grid-1024 | 926 | 0.4439 | 51.11% | 0.3617 | 10 | 43 |
+| pair-1024 | 858 | 0.4480 | 51.16% | 0.3783 | 7 | 31 |
+| multi-1024 | 981 | 0.4342 | 49.37% | 0.3738 | 15 | 65 |
+| line-4096 | 3399 | 0.4352 | 50.06% | 0.3538 | 11 | 49 |
+| grid-4096 | 1225 | 0.4433 | 51.16% | 0.3599 | 11 | 51 |
+| pair-4096 | 3438 | 0.4425 | 51.34% | 0.3904 | 13 | 54 |
+| multi-4096 | 3292 | 0.4399 | 50.64% | 0.3735 | 14 | 74 |
+| float-line | — | 0.4312 | 49.05% | 0.3478 | 14 | 69 |
+| float-pair | — | 0.4365 | 49.81% | 0.3604 | 10 | 42 |
+
+On 797 short replies, the joint table produced only 31 false alarms but also missed 83 of 90 hostile replies. The refit caught 34 at the cost of 174 false alarms. Adding the two survey columns to clustering lowered overall macro-F1 by 0.0138 relative to the joint table. There is no demonstrated gain from the extra supervision here.
+
+The [aggregate record](results/vectors.json) includes fold sizes, maps, thresholds, paired intervals, confusion matrices in friendly, neutral, hostile order, and a digest of the predictions. Each method selects its own map. The comparison includes feature selection as well as coding.
+
+## Reproduce after local setup
+
+```sh
+.tone/env/bin/python -m research.vectors
+```
+
+```powershell
+.\.tone\env\Scripts\python.exe -m research.vectors
+```
