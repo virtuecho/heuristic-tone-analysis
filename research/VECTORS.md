@@ -147,6 +147,12 @@ The design draws on [model compression](https://www.cs.cornell.edu/~caruana/comp
 
 The bigram teacher changed macro-F1 by −0.00986 [−0.02305, +0.00383] versus the floor procedure. Uncertainty weighting found eight more hostile short replies with three more false alarms, but lost 0.00677 macro-F1 overall. None of the three changes entered default training.
 
+## Direct tests of word order
+
+Fix 16-bit IDs, ridge α = 256, 16 joint codes, evidence gain 0.5, the complete byte cap and the existing discussion folds. Select 40, 64 or 80 IDs and no length scaling or a denominator of word count plus 1 or 24 on each inner search split. Compare words, words with adjacent pairs, and words with each adjacent pair sorted internally. The primary comparison is ordered versus unordered pairs. Both retain adjacency. Hash collisions can still affect the contrast.
+
+In each arm, compare ranking by absolute direction coefficient with ranking by the Euclidean norm of direction and scaled evidence. Multiply both by fitting document frequency to the power 0.35. Export both scores, floor the half-width at zero and give ties to neutral. Report short replies, hostile errors and a comparison with the denominator floor procedure.
+
 ## Reproduction
 
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
