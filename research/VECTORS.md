@@ -72,16 +72,24 @@ In the third study we replayed a grid picked during local training. Counts recei
 
 Against the refit, the two-stage result changed macro-F1 by +0.0067 [−0.0013, +0.0145]. Against the direction stage it changed macro-F1 by +0.0034 [−0.0033, +0.0101]. The short-reply score was 0.3759. These estimates include model selection within folds but cannot undo earlier reuse of the data. The [release record](HISTORY.md) explains the much smaller impact of the second stage on the local split.
 
+## Reselection with the scores interface
+
+The table above preserves the original label-only API and full CLI. The current release adds 33 bytes for `scores=True`. The [replay](results/scores.json) charges those bytes before selection. All five folds retained two stages, with files of 1,019, 1,019, 1,022, 1,022 and 1,024 bytes. Two folds changed the width features and another changed only the scale.
+
+Pooled macro-F1 was **0.4412**, accuracy **50.87%** and short-reply macro-F1 0.3787. The difference was +0.0081 [−0.0002, +0.0163] against the refit and +0.0048 [−0.0021, +0.0115] against the direction stage. Reselection explains the change in performance. Reading scores from a fixed model leaves its predictions unchanged.
+
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
 
 ```sh
 .tone/env/bin/python -m research.vectors --style
 .tone/env/bin/python -m research.vectors --channels
 .tone/env/bin/python -m research.vectors --separate
+.tone/env/bin/python -m research.vectors --scores
 ```
 
 ```powershell
 .\.tone\env\Scripts\python.exe -m research.vectors --style
 .\.tone\env\Scripts\python.exe -m research.vectors --channels
 .\.tone\env\Scripts\python.exe -m research.vectors --separate
+.\.tone\env\Scripts\python.exe -m research.vectors --scores
 ```

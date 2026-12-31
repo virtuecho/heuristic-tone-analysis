@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文 · [训练与迁移](TRAINING-zh_CN.md) · [研究总结](research/HISTORY-zh_CN.md) · [双维实验](research/VECTORS-zh_CN.md)
 
-用一个 **991 字节**的 Python 文件判断一条英文回复是友善、中立还是有敌意。唯一的正式程序 [src/tone.py](src/tone.py) 内含训练所得的数值权重。预测完全离线，只用 Python 标准库，无需神经网络。
+用一个 **1,024 字节**的 Python 文件判断一条英文回复是友善、中立还是有敌意。唯一的正式程序 [src/tone.py](src/tone.py) 内含训练所得的数值权重。预测完全离线，只用 Python 标准库，无需神经网络。
 
 ## 快速开始
 
@@ -25,9 +25,14 @@ from src.tone import predict
 predict("Great job.")              # friendly
 predict("Can we meet tomorrow?")  # neutral
 predict("You are an idiot!")      # hostile
+
+predict("sounds good.", scores=True)  # (88, 82)
+predict("Sounds good.", scores=True)  # (88, 90)
 ```
 
 ## 两个维度怎样配合
+
+默认返回类别。传入 `scores=True` 会返回整数对 `(方向分, 中立半宽)`，数值不代表概率。
 
 **方向**来自连续三个字节的片段、词的散列编号以及感叹号和数字的组合。**中立范围**随首字符是否大写而变。方向落在中立范围内时返回 `neutral`，超出后分别返回 `friendly` 或 `hostile`。两部分由训练数据选出，第二个维度对结果的影响较小。
 
@@ -37,7 +42,7 @@ predict("You are an idiot!")      # hostile
 
 在反复用于选型的 2,064 条 IAC 验证回复上，准确率从 **52.37% 提高到 53.15%**，三类宏 F1 从 **0.4861 提高到 0.4933**。新版找到了 276 条敌意回复中的 108 条，另有 183 条误报。对短回复，它比旧版少识别一条敌意。
 
-按讨论分组重新训练后，双维流程的宏 F1 为 0.4399，原流程为 0.4332。差值的 95% 区间包含零。模型只读这一条回复，仍会把 `Thank you!` 判为敌意。请勿据此自动处罚用户。
+按讨论分组重新训练后，计入分数接口的双维流程宏 F1 为 0.4412，原流程为 0.4332。差值的 95% 区间包含零。模型只读这一条回复，仍会把 `Thank you!` 判为敌意。请勿据此自动处罚用户。
 
 [研究总结](research/HISTORY-zh_CN.md)解释体积上限、训练数据、误差和历史结果。[复现实验](research/VECTORS-zh_CN.md)比较单轴、双轴及不同字节预算。
 

@@ -2,7 +2,7 @@
 
 English | [简体中文](HISTORY-zh_CN.md) · [Home](../README.md) · [Training](../TRAINING.md) · [Two-axis studies](VECTORS.md)
 
-## What the 991 bytes contain
+## What the 1,024 bytes contain
 
 We measure the complete UTF-8 [source](../src/tone.py), including numeric weights, decoders, `predict(text)`, CLI and training dispatch. The 1,024-byte cap excludes Python, its standard library, the trainer, data and checkpoints. The program uses two ridge fits and a small table of conditional adjustments. No hand-picked sentiment vocabulary enters this fit.
 
@@ -12,6 +12,8 @@ We measure the complete UTF-8 [source](../src/tone.py), including numeric weight
 4. Use half-width W = 90 when the first non-space character is uppercase and 82 otherwise. Return neutral if `abs(D) <= W`, friendly above the band and hostile below. This second coordinate adjusts the neutral decision. It cannot measure friendliness and hostility simultaneously or estimate confidence.
 
 For “sounds good.”, B = 1, M = 0, S = 21 and D = 88. Capitalizing the first letter changes only W, enough to flip the output. “Thank you!” has B = −10 and M = 0. Its D = −422 is far outside either width. This illustrates why changing thresholds alone cannot repair all errors.
+
+These are diagnostic examples, all with W = 90. “I hope you fail.” scores −314 and is correctly flagged hostile. “You're not an idiot.” scores −858 and “I sincerely appreciate your kindness.” scores −338. Both are also flagged hostile. A larger absolute score does not imply a more reliable judgment.
 
 ## What improved on the local split
 
@@ -23,9 +25,9 @@ The original IAC FourForums [rating protocol](PROTOCOL.md) uses the mean nice–
 | 25,789 | 977 | 0.4728 | 51.4% | 113 | 250 |
 | 130,196 | 693 | 0.4736 | 51.6% | 100 | 209 |
 | 345,618 | 902 | 0.4861 | 52.37% | 105 | 184 |
-| 677,954 | 991 | 0.4933 | 53.15% | 108 | 183 |
+| 677,954 | 1,024 | 0.4933 | 53.15% | 108 | 183 |
 
-These figures use the same 2,064 development replies in 348 discussions. The last model came from a 720-round run on a copy of a round-677,651 checkpoint, seed 20261230. It won on validation after search macro-F1 of 0.4930. The original checkpoint was left in place. A new run now retries this proposal in round 14.
+These figures use the same 2,064 development replies in 348 discussions. The last model came from a 720-round run on a copy of a round-677,651 checkpoint, seed 20261230. It won on validation after search macro-F1 of 0.4930. The selected file was 991 bytes. Exposing both coordinates through `scores=True` adds 33 bytes without changing predictions. The training compiler counts this extra cost for new two-stage programs. The original checkpoint was left in place. A new run now retries this proposal in round 14.
 
 The update changed 84 predictions, fixing 47 and losing 31. Of the 16 net correct answers, 14 came from the direction change. Adjusting the width changed only three more predictions, fixing two. The paired 95% interval for the full macro-F1 gain of 0.0072 is [−0.0012, +0.0150] over 2,000 discussion resamples. It omits selection uncertainty. Repeated validation can overstate performance.
 

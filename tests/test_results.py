@@ -16,13 +16,17 @@ TEST = json.loads((RESULTS / "held-out.json").read_bytes())
 class ResultTests(unittest.TestCase):
     def test_vector_studies_share_refits_and_count_complete_programs(self):
         reference = None
-        for study in ("vectors", "style", "channels", "separate"):
+        for study in ("vectors", "style", "channels", "separate", "scores"):
             report = json.loads((RESULTS / (study + ".json")).read_bytes())
             self.assertEqual(len(report["folds"]), 5)
             refits = [fold["release-refit"]["sha256"] for fold in report["folds"]]
             reference = reference or refits
             self.assertEqual(refits, reference)
             for fold in report["folds"]:
+                if study == "scores":
+                    spec = fold["separate-1024"]["style"]
+                    self.assertIs(spec["scores_api"], True)
+                    self.assertTrue(set(spec["features"]).isdisjoint(spec["evidence"]["features"]))
                 for name, r in fold.items():
                     if not name.startswith("float-"):
                         self.assertLessEqual(r["bytes"], 4096 if name.endswith("-4096") else 1024)

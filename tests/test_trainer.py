@@ -63,9 +63,9 @@ class EntryTests(unittest.TestCase):
 
     def test_round_677954_numeric_predictor(self):
         import zlib
-        self.assertEqual(len(Path(tone.__file__).read_bytes()), 991)
+        self.assertEqual(len(Path(tone.__file__).read_bytes()), 1024)
         self.assertEqual(sha256(Path(tone.__file__).read_bytes()).hexdigest(),
-                         "e99748a1cd7ab6cc73aa011020ac99ce66ad16a75e1667091fd5c880edc3eac0")
+                         "ba636274d924f4aa8826cf475e80463838134022a26691d85f1f3c949726c144")
         self.assertEqual((len(tone.W), len(tone.R)), (188, 24))
         weights = [(byte >> shift & 15) - 7 for byte in tone.W for shift in (0, 4)][:375]
         self.assertEqual(sum(w != 0 for w in weights), 216)
@@ -89,11 +89,18 @@ class EntryTests(unittest.TestCase):
             if text in boundaries:
                 self.assertEqual(score, boundaries[text])
             # Use the equivalent two boundaries instead of the deployed arithmetic.
-            center = { (False, False): -23, (True, False): -3,
-                       (False, True): -39, (True, True): -11 }["!" in text, any(c.isdigit() for c in text)]
+            centers = {(False, False): -23, (True, False): -3, (False, True): -39, (True, True): -11}
+            center = centers["!" in text, any(c.isdigit() for c in text)]
             half = 45 if text.strip()[:1].isupper() else 41
             expected = "hostile" if score < center-half else "friendly" if score > center+half else "neutral"
             self.assertEqual(tone.predict(text=text), expected, text)
+            self.assertEqual(tone.predict(text=text, scores=True), (2*(score-center), 2*half))
+
+    def test_scores_show_an_independent_change_in_neutral_width(self):
+        self.assertEqual(tone.predict("sounds good.", scores=True), (88, 82))
+        self.assertEqual(tone.predict("Sounds good.", scores=True), (88, 90))
+        self.assertEqual(tone.predict("sounds good."), "friendly")
+        self.assertEqual(tone.predict("Sounds good."), "neutral")
 
     def test_published_diagnostics(self):
         pairs = contrasts.read_cases()
@@ -433,6 +440,10 @@ class TrainingTests(unittest.TestCase):
             engine.verify_winner(winner, dev)
         actual = [tone.predict(text) for text in held]
         self.assertEqual(actual, engine.validation_labels(winner["recipe"], tuple(held)))
+        for t, label in zip(held, actual):
+            d, width = tone.predict(t, scores=True)
+            self.assertGreaterEqual(width, 0)
+            self.assertEqual("neutral" if abs(d) <= width else "friendly" if d > 0 else "hostile", label)
         self.assertEqual(sum(a != b for a, b in zip(actual[n:], labels[n:])), 84)
         spec = dict(winner["recipe"]["style"])
         del spec["evidence"]

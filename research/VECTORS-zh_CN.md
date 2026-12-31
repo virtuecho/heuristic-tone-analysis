@@ -72,16 +72,24 @@
 
 两阶段法相对原参数重训的宏 F1 变化为 +0.0067 [−0.0013, +0.0145]，相对只调方向为 +0.0034 [−0.0033, +0.0101]。短回复宏 F1 为 0.3759。每折内部都重新选型，但这无法消除既往重复使用数据的影响。[正式版记录](HISTORY-zh_CN.md)说明了第二阶段在本地分区上更小的实际作用。
 
+## 计入分数接口后重新选型
+
+上表保留了当时只返回类别的 Python 接口和完整命令行。当前正式版增加了 33 字节的 `scores=True` 接口。[复验](results/scores.json)在筛选候选之前就计入这笔开销。五折都能保留两个阶段，完整程序分别为 1,019、1,019、1,022、1,022、1,024 字节。其中两折改变了中立范围所用的特征，一折只改变了倍率。
+
+汇总宏 F1 为 **0.4412**，准确率为 **50.87%**，短回复宏 F1 为 0.3787。相对原参数重训，宏 F1 变化为 +0.0081 [−0.0002, +0.0163]，相对只调方向则为 +0.0048 [−0.0021, +0.0115]。这次分数的变化来自重新选型。对同一个模型读取分数不会改变它的预测。
+
 以下命令将汇总结果输出到终端，不改动训练检查点。可加 `--workers 1` 降低内存需求。
 
 ```sh
 .tone/env/bin/python -m research.vectors --style
 .tone/env/bin/python -m research.vectors --channels
 .tone/env/bin/python -m research.vectors --separate
+.tone/env/bin/python -m research.vectors --scores
 ```
 
 ```powershell
 .\.tone\env\Scripts\python.exe -m research.vectors --style
 .\.tone\env\Scripts\python.exe -m research.vectors --channels
 .\.tone\env\Scripts\python.exe -m research.vectors --separate
+.\.tone\env\Scripts\python.exe -m research.vectors --scores
 ```

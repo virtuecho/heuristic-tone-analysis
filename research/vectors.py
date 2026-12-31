@@ -113,10 +113,11 @@ def evaluate(selected, search, score):
 
 def select_style(fit, search, study="style"):
     base = engine.refit_tables(fit, search)
-    if study == "separate":
+    if study in ("separate", "scores"):
         # Replay the proposal grid at round 677954. Each fold must relearn
         # the features, both tables, offsets and evidence on its own data.
-        fronts = engine.style_search(fit, search, base, modes=(*style.MODES, "separate"), **engine.RELEASE_GRID)
+        fronts = engine.style_search(fit, search, base, modes=(*style.MODES, "separate"),
+                                     scores_api=study == "scores", **engine.RELEASE_GRID)
     else:
         fronts = engine.style_search(fit, search, base, signals=study == "channels")
     winners = {BASELINE: base, **{f"{mode}-1024": f.at(f.limit) for mode, f in fronts.items()}}
@@ -187,5 +188,7 @@ if __name__ == "__main__":
                        help="Require at least one observation of byte or word contributions.")
     study.add_argument("--separate", dest="adjust", action="store_const", const="separate",
                        help="Replay the two-stage search settings of round 677954.")
+    study.add_argument("--scores", dest="adjust", action="store_const", const="scores",
+                       help="Charge two-stage candidates for the optional scores interface before selection.")
     args = parser.parse_args()
     print(json.dumps(run(args.data, args.workers, args.adjust), indent=2, sort_keys=True, allow_nan=False))

@@ -29,7 +29,7 @@ class DocumentationTests(unittest.TestCase):
         for suffix in (".md", "-zh_CN.md"):
             home = (ROOT / ("README" + suffix)).read_text(encoding="utf8")
             training = (ROOT / ("TRAINING" + suffix)).read_text(encoding="utf8")
-            self.assertIn(f"**{(ROOT / 'src/tone.py').stat().st_size}", home)
+            self.assertIn(f"**{(ROOT / 'src/tone.py').stat().st_size:,}", home)
             current = commands.findall(home)
             self.assertEqual(len(current), 6)
             self.assertEqual(current, commands.findall(training)[:6])

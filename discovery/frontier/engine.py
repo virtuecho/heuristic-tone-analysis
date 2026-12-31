@@ -37,10 +37,11 @@ _validation = lru_cache(maxsize=4)(Corpus)
 
 def inference(source):
     """The importable predictor, including the public keyword argument."""
-    header = "def predict(t):"
+    args = ",scores=False" if "def predict(t,scores=False):" in source else ""
+    header = f"def predict(t{args}):"
     if header not in source:
         raise ValueError("Missing inference header")
-    return source.replace(header, "def predict(text):\n t=text\n ", 1)
+    return source.replace(header, f"def predict(text{args}):\n t=text\n ", 1)
 
 
 def release(source):
@@ -76,8 +77,17 @@ def rebuild(recipe):
 
 def predict_source(source, texts):
     # Execute the generated standard-library program outside the trainer's interpreter.
-    runner = ("__name__='candidate'\n" + source +
-              "\nimport json\nfrom sys import stdin\nprint(json.dumps([predict(t) for t in json.load(stdin)]))")
+    runner = "__name__='candidate'\n" + source + "\nimport json,sys\nrows=json.load(sys.stdin)\n"
+    runner += "labels=[predict(t) for t in rows]\n"
+    if "def predict(text,scores=False):" in source:
+        runner += """for t,label in zip(rows,labels):
+ d,w=predict(t,scores=True)
+ if type(d) is not int or type(w) is not int or w<0:
+  raise ValueError('Expected integer direction and nonnegative neutral width')
+ if label!=('neutral' if abs(d)<=w else 'friendly' if d>0 else 'hostile'):
+  raise ValueError('Scores disagree with the public prediction')
+"""
+    runner += "print(json.dumps(labels))"
     output = subprocess.check_output([sys.executable, "-I", "-S", "-c", runner],
                                      input=json.dumps(texts), text=True, timeout=120)
     return json.loads(output)
@@ -406,7 +416,8 @@ def style_round(block, rng, fit, search):
     if base is not None and block == 0:
         # Give a new run a chance to reproduce the release in round 14.
         name = "style-separate"
-        frontier = style_search(fit, search, base, modes=("separate",), **RELEASE_GRID)["separate"]
+        frontier = style_search(fit, search, base, modes=("separate",), scores_api=True,
+                                **RELEASE_GRID)["separate"]
     elif base is not None:
         mode = "both" if block == 1 else rng.choice(("both", "separate", "separate", "evidence"))
         if mode == "separate":
@@ -414,7 +425,7 @@ def style_round(block, rng, fit, search):
         smooth = 10 if block < 2 else rng.randint(1, 80)
         scales = style.SCALES if block < 2 else tuple(rng.sample(range(1, 129), 6))
         frontier = style_search(fit, search, base, modes=(mode,), smooth=smooth, scales=scales,
-                                signals=signals)[mode]
+                                signals=signals, scores_api=True)[mode]
     return asdict(Map("trigram", width, False)), alpha, name, frontier
 
 

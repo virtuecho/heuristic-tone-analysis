@@ -110,9 +110,15 @@ def render(body, spec):
     else:
         data = str(table).replace(" ", "")
         code = f"d,e={data}[{mask}];d+=2*n;"
-    if abs(d) + e > 0:
-        body = body.replace("def predict(t):", "def predict(t):" + EMPTY_GUARD, 1)
-    return body + code + "return('neutral','friendly','hostile')[(abs(d)+e>0)*(1+(d<0))]\n"
+    guard = EMPTY_GUARD if abs(d) + e > 0 else ""
+    diagnostic = ""
+    header = "def predict(t):"
+    if spec.get("scores_api"):
+        header = "def predict(t,scores=False):"
+        diagnostic = "(d,-e)if scores else"
+        guard = guard.replace("return'neutral'", "return(0,0)if scores else'neutral'")
+    body = body.replace("def predict(t):", header + guard, 1)
+    return body + code + "return" + diagnostic + "('neutral','friendly','hostile')[(abs(d)+e>0)*(1+(d<0))]\n"
 
 
 def classify(scores, table, index, evidence=None):
@@ -133,7 +139,7 @@ def labels(spec, scores, texts, channels=None):
 
 
 def search(base, scores, fit, search_rows, limit, *, modes=MODES, scales=SCALES, smooth=10,
-           fit_channels=None, search_channels=None):
+           fit_channels=None, search_channels=None, scores_api=False):
     """Select small two-coordinate offsets. The base weights and cuts stay fixed."""
     separate = "separate" in modes
     initial = [mode for mode in MODES if mode in modes or (separate and mode == "direction")]
@@ -188,5 +194,8 @@ def search(base, scores, fit, search_rows, limit, *, modes=MODES, scales=SCALES,
                             continue
                         extra = dict(features=list(names), values=v.tolist(), scale=scale)
                         pred = classify(scores, table, index, v[second])
-                        add(front, dict(spec, evidence=extra), pred)
+                        candidate = dict(spec, evidence=extra)
+                        if scores_api:
+                            candidate["scores_api"] = True
+                        add(front, candidate, pred)
     return {mode: fronts[mode] for mode in modes}

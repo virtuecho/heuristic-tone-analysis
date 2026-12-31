@@ -2,7 +2,7 @@
 
 English | [简体中文](README-zh_CN.md) · [Training and migration](TRAINING.md) · [Research summary](research/HISTORY.md) · [Two-axis experiments](research/VECTORS.md)
 
-Classify the tone of one English reply in **991 bytes** of Python. The single release [src/tone.py](src/tone.py) includes the learned numeric weights. It runs offline with the standard library and uses no neural network.
+Classify the tone of one English reply in **1,024 bytes** of Python. The single release [src/tone.py](src/tone.py) includes the learned numeric weights. It runs offline with the standard library and uses no neural network.
 
 ## Quick start
 
@@ -25,9 +25,14 @@ from src.tone import predict
 predict("Great job.")              # friendly
 predict("Can we meet tomorrow?")  # neutral
 predict("You are an idiot!")      # hostile
+
+predict("sounds good.", scores=True)  # (88, 82)
+predict("Sounds good.", scores=True)  # (88, 90)
 ```
 
 ## How two coordinates work together
+
+`scores=True` returns `(direction, neutral_half_width)` as integers. These values are not probabilities. The default call returns just the label.
 
 **Direction** combines overlapping byte trigrams, hashed words and a learned adjustment for exclamation marks and digits. **Neutral width** depends on whether the first character is uppercase. Inside the band the answer is `neutral`. Outside it the sign determines `friendly` or `hostile`. Training selects both adjustments. The second has a small effect.
 
@@ -37,7 +42,7 @@ For example, `sounds good.` and `Sounds good.` both score 88. The upper limits o
 
 On 2,064 IAC validation replies used repeatedly for selection, accuracy rose from **52.37% to 53.15%** and three-class macro-F1 from **0.4861 to 0.4933**. The new program found 108 of 276 hostile replies with 183 false alarms. It missed one more hostile short reply than its predecessor.
 
-When refitted across discussion groups, the two-axis procedure scored 0.4399 macro-F1 against 0.4332 for the previous procedure. The 95% interval for the difference includes zero. The classifier sees only one reply and still labels `Thank you!` hostile. Do not use it to moderate people automatically.
+When refitted across discussion groups, the two-axis procedure including the scores interface reached 0.4412 macro-F1 against 0.4332 for the previous procedure. The 95% interval for the difference includes zero. The classifier sees only one reply and still labels `Thank you!` hostile. Do not use it to moderate people automatically.
 
 The [research summary](research/HISTORY.md) covers the byte limit, data, errors and historical results. The [reproducible comparison](research/VECTORS.md) tests one and two coordinates at different sizes.
 
