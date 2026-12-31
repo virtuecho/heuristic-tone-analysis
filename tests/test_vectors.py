@@ -119,6 +119,35 @@ class VectorTests(unittest.TestCase):
         self.assertAlmostEqual(value, max(metric(a, b) for a in {*d, 0} for b in set(abs(d-a)+e)))
         self.assertAlmostEqual(value, metric(shift, cut))
 
+    def test_short_vote_changes_cut_selection_but_reports_overall_score(self):
+        import numpy as np
+        from discovery.frontier import axes
+        d = np.array([-3, -3, -2, -1, 0, 0, 1, 1, 3, 5])
+        e = np.array([2, 2, 1, -3, 2, 2, 1, 1, 2, 3])
+        y = np.array([0, 2, 2, 1, 1, 1, 0, 0, 0, 2])
+        short = np.array([True, False]*5)
+
+        def metrics(a, b, weight):
+            pred = axes.decisions(np.column_stack((d, e)), a, b, neutral_ties=True)
+            def f1(mask):
+                m = np.bincount(3*y[mask]+pred[mask], minlength=9).reshape(3, 3)
+                return threeway.summary(m.tolist())["macro_f1"]
+            total = f1(slice(None))
+            return total, total*(1-weight) + f1(short)*weight
+
+        for weight in (.25, .5):
+            score, shift, cut = axes.calibrate(d, e, y, neutral_ties=True, short=short, short_weight=weight)
+            observed, objective = metrics(shift, cut, weight)
+            options = []
+            for a in {*d, 0}:
+                strength = abs(d-a) + e
+                strength[d == a] = min(strength) - 1
+                options.extend(metrics(a, b, weight)[1] for b in set(strength))
+            self.assertAlmostEqual(score, observed)
+            self.assertAlmostEqual(objective, max(options))
+        for mask in (np.zeros(len(y), bool), np.ones(len(y), bool)):
+            self.assertEqual(axes.calibrate(d, e, y), axes.calibrate(d, e, y, short=mask, short_weight=.5))
+
     def test_optimized_codecs_match_independent_integer_sums(self):
         from discovery.frontier import engine, features
         texts = ("", " \t", "a", "Ab", "CAFÉ!", "Hey? hey\nHEY.", "A\u00a0B", "I love you and hate Sam a lot.",

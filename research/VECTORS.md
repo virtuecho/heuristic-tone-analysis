@@ -226,6 +226,15 @@ The planned eight-state comparison changed macro F1 by −0.00053 [−0.00986, +
 
 For each candidate table and length adjustment, choose the two cuts using 75% overall macro F1 and 25% short macro F1 on the inner search split. Keep the original grid, the byte cap and selection by overall inner macro F1 between tables. Main comparison against the unadjusted `marks` model on short replies. Include the tagged model without style as a control, and also try equal weight for both scores. Do not use outer scores or validation labels in this choice.
 
+| Model | Macro F1 | Accuracy | Short F1 | Hostile TP | Hostile FP |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| marksquarter-1024 | 0.45085 | 51.42% | 0.35296 | 210 | 541 |
+| marksequal-1024 | 0.44784 | 50.72% | 0.37224 | 251 | 692 |
+| taggedquarter-1024 | 0.44699 | 50.87% | 0.37756 | 229 | 625 |
+| taggedequal-1024 | 0.44507 | 49.63% | 0.38028 | 268 | 762 |
+
+The [25% short vote](results/subgroup.json) changed short macro F1 by +0.00613 [−0.00854, +0.02009] for the marks model, still detecting 3 of 90 hostile short replies. Overall macro F1 changed by −0.00750 [−0.01441, −0.00045]. Equal weights raised short detections to 14 with 67 false alarms. We keep the overall objective for automatic search.
+
 ## Reproduction
 
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
@@ -246,6 +255,7 @@ Each command below prints an aggregate report to standard output and leaves trai
 .tone/env/bin/python -m research.vectors --short
 .tone/env/bin/python -m research.vectors --scaling
 .tone/env/bin/python -m research.vectors --states
+.tone/env/bin/python -m research.vectors --subgroup
 ```
 
 ```powershell
@@ -264,4 +274,5 @@ Each command below prints an aggregate report to standard output and leaves trai
 .\.tone\env\Scripts\python.exe -m research.vectors --short
 .\.tone\env\Scripts\python.exe -m research.vectors --scaling
 .\.tone\env\Scripts\python.exe -m research.vectors --states
+.\.tone\env\Scripts\python.exe -m research.vectors --subgroup
 ```

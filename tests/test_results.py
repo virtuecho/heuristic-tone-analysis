@@ -17,7 +17,7 @@ class ResultTests(unittest.TestCase):
     def test_vector_studies_share_refits_and_count_complete_programs(self):
         reference = None
         for study in ("vectors", "style", "channels", "separate", "scores", "releases", "joint", "ratings",
-                      "coverage", "word-band", "floors", "teachers", "order", "short", "scaling", "states"):
+                      "coverage", "word-band", "floors", "teachers", "order", "short", "scaling", "states", "subgroup"):
             report = json.loads((RESULTS / (study + ".json")).read_bytes())
             self.assertEqual(len(report["folds"]), 5)
             if study in ("vectors", "style", "channels", "separate", "scores", "releases", "joint"):
@@ -28,7 +28,7 @@ class ResultTests(unittest.TestCase):
                 old = json.loads((RESULTS / "scores.json").read_bytes())
                 self.assertEqual([f["r677954-1024"] for f in report["folds"]],
                                  [f["separate-1024"] for f in old["folds"]])
-            if study in ("teachers", "order", "short", "scaling", "states"):
+            if study in ("teachers", "order", "short", "scaling", "states", "subgroup"):
                 replay = json.loads((RESULTS / "floors.json").read_bytes())
                 for a, b in zip(replay["folds"], report["folds"]):
                     self.assertEqual(a["floor-1024"], b["floor-1024"])
@@ -42,6 +42,13 @@ class ResultTests(unittest.TestCase):
                             if name.startswith("tagged"):
                                 self.assertEqual(model["ids"]["both"], 0)
                                 self.assertEqual(model["width"], 131072)
+            if study == "subgroup":
+                control = json.loads((RESULTS / "states.json").read_bytes())
+                for orig, trial in zip(control["folds"], report["folds"]):
+                    for name in ("marks", "tagged"):
+                        self.assertEqual(orig[name + "-1024"], trial[name + "-1024"])
+                        self.assertEqual(trial[name + "quarter-1024"]["short_weight"], .25)
+                        self.assertEqual(trial[name + "equal-1024"]["short_weight"], .5)
             if study == "states":
                 control = json.loads((RESULTS / "order.json").read_bytes())
                 for orig, trial in zip(control["folds"], report["folds"]):

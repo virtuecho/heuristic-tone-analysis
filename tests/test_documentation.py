@@ -60,7 +60,7 @@ class DocumentationTests(unittest.TestCase):
                     self.assertIn(f"| {row['macro_f1']:.3f} |", line)
 
     def test_calibration_table(self):
-        for study in ("joint", "ratings", "teachers", "order", "short", "scaling", "states"):
+        for study in ("joint", "ratings", "teachers", "order", "short", "scaling", "states", "subgroup"):
             data = json.loads((ROOT / "research/results" / (study + ".json")).read_bytes())
             for name, row in data["all"]["models"].items():
                 if study == "joint" and name != "joint685742-1024":

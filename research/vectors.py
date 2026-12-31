@@ -108,6 +108,8 @@ def evaluate(selected, search, score):
                              cuts=params.get("cuts", [params.get("lo"), params.get("hi")]))
         if params.get("scores_api"):
             records[name].update(scores_api=True, joint_rank=params.get("joint_rank", False))
+        if "short_weight" in params:
+            records[name]["short_weight"] = params["short_weight"]
         if "state" in params:
             records[name].update(state=params["state"], state_codes=params["state_codes"])
         if "short_cuts" in params:
@@ -220,14 +222,20 @@ def pair_usage(fit, search, winners, records):
                                        both=int(sum(pair & word)))
 
 
-def select_states(fit, search):
+def select_states(fit, search, subgroup=False):
     winners, _ = select_order(fit, search, {"tagged": "tagged-pair"}, (False,))
     corpus = engine._corpus(tuple(r.text for r in fit + search), "tagged-pair")
-    for state in features.STATES:
+    arms = [(s, s, 0.) for s in features.STATES]
+    if subgroup:
+        arms = [("marks", "marks", 0.)]
+        for suffix, weight in (("quarter", .25), ("equal", .5)):
+            arms.extend([("marks" + suffix, "marks", weight), ("tagged" + suffix, None, weight)])
+    for name, state, weight in arms:
         grid = axes.search(corpus, fit, search, kind="tagged-pair", width=2*features.ID_SPACE,
                            alpha=256., modes=("pair",), sizes=(40, 64, 80), gains=(.5,), lengths=LENGTHS,
-                           limit=engine.BUDGET-engine.RELEASE_COST, scores_api=True, state=state)["pair"]
-        winners[state + "-1024"] = grid.at(grid.limit)
+                           limit=engine.BUDGET-engine.RELEASE_COST, scores_api=True, state=state,
+                           short_weight=weight)["pair"]
+        winners[name + "-1024"] = grid.at(grid.limit)
     return winners, {}
 
 
@@ -317,8 +325,8 @@ def fold_job(task):
     with threadpool_limits(limits=1):
         if adjust == "teachers":
             selected = select_teachers(fit, search, directory)
-        elif adjust == "states":
-            selected = select_states(fit, search)
+        elif adjust in ("states", "subgroup"):
+            selected = select_states(fit, search, adjust == "subgroup")
         elif adjust == "scaling":
             selected = select_scaling(fit, search)
         elif adjust == "short":
@@ -371,6 +379,9 @@ def summarize(rows, outputs):
             pairs.append(("bigram-1024", "unigram-1024"))
         if "strictfit-1024" in outputs:
             pairs.extend((name, "strictfit-1024") for name in outputs if name.startswith("norm"))
+        if "marksquarter-1024" in outputs:
+            pairs.extend((base + suffix + "-1024", base + "-1024")
+                         for base in ("marks", "tagged") for suffix in ("quarter", "equal"))
         if "halfboth-1024" in outputs or "surface-1024" in outputs:
             pairs.extend((name, "tagged-1024") for name in outputs if name not in (FLOOR, "tagged-1024"))
         if "ordered-1024" in outputs:
@@ -445,5 +456,7 @@ if __name__ == "__main__":
                        help="Compare length normalization during fitting at fixed weighted feature energy.")
     study.add_argument("--states", dest="adjust", action="store_const", const="states",
                        help="Share the word and phrase codebook with a writing-style observation.")
+    study.add_argument("--subgroup", dest="adjust", action="store_const", const="subgroup",
+                       help="Give short replies a separate vote in choosing the two cuts.")
     args = parser.parse_args()
     print(json.dumps(run(args.data, args.workers, args.adjust), indent=2, sort_keys=True, allow_nan=False))

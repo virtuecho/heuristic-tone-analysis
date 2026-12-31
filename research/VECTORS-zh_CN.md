@@ -226,6 +226,15 @@
 
 对每个候选表及长度调整方案，内层搜索按整体宏 F1 占 75%、短句宏 F1 占 25% 选择两个阈值。保留原网格与字节限制，表与表之间仍按内层整体宏 F1 选型。主对照是调整前后的 `marks` 模型在短句上的表现。另用不含书写特征的带标记模型做对照，也尝试两种分数等权重。不使用外折成绩或验证标签选阈值。
 
+| 模型 | 宏 F1 | 准确率 | 短句宏 F1 | 敌意命中 | 敌意误报 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| marksquarter-1024 | 0.45085 | 51.42% | 0.35296 | 210 | 541 |
+| marksequal-1024 | 0.44784 | 50.72% | 0.37224 | 251 | 692 |
+| taggedquarter-1024 | 0.44699 | 50.87% | 0.37756 | 229 | 625 |
+| taggedequal-1024 | 0.44507 | 49.63% | 0.38028 | 268 | 762 |
+
+[短句占 25%](results/subgroup.json) 时，标点模型的短句宏 F1 变化为 +0.00613 [−0.00854, +0.02009]，90 条短句敌意回复仍只检出 3 条。整体宏 F1 变化为 −0.00750 [−0.01441, −0.00045]。等权时短句命中升到 14 条，误报 67 次。自动搜索仍按整体宏 F1 选择阈值。
+
 ## 复现实验
 
 以下命令将汇总结果输出到终端，不改动训练检查点。可加 `--workers 1` 降低内存需求。
@@ -246,6 +255,7 @@
 .tone/env/bin/python -m research.vectors --short
 .tone/env/bin/python -m research.vectors --scaling
 .tone/env/bin/python -m research.vectors --states
+.tone/env/bin/python -m research.vectors --subgroup
 ```
 
 ```powershell
@@ -264,4 +274,5 @@
 .\.tone\env\Scripts\python.exe -m research.vectors --short
 .\.tone\env\Scripts\python.exe -m research.vectors --scaling
 .\.tone\env\Scripts\python.exe -m research.vectors --states
+.\.tone\env\Scripts\python.exe -m research.vectors --subgroup
 ```

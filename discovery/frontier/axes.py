@@ -88,7 +88,7 @@ def quantized(weights, frequency, mode, gain):
     return codes, book
 
 
-def calibrate(direction, evidence, y, *, neutral_ties=False):
+def calibrate(direction, evidence, y, *, neutral_ties=False, short=None, short_weight=0.):
     """Choose a direction shift and an evidence threshold on search rows only."""
     n = len(y)
     grid = np.sort(direction)[np.linspace(0, n-1, 21, dtype=int)]
@@ -110,17 +110,33 @@ def calibrate(direction, evidence, y, *, neutral_ties=False):
         counts = left(mask)
         return counts[:, [-1]] - counts
 
-    # Each column counts all replies up to a common strength as neutral.
-    total = np.bincount(y, minlength=3)
-    neutral = np.arange(1, n + 1)
-    friendly = right(d >= 0)
-    hostile = n - neutral - friendly
-    score = (right((d >= 0) & (y == 0)) / np.maximum(total[0] + friendly, 1)
-             + left(y == 1) / (total[1] + neutral)
-             + right((d < 0) & (y == 2)) / np.maximum(total[2] + hostile, 1)) * (2 / 3)
-    # A threshold must keep equal scores together.
-    score[:, :-1][ordered[:, :-1] == ordered[:, 1:]] = -1
-    i, j = np.unravel_index(score.argmax(), score.shape)
+    def macro(mask):
+        # Each column treats all replies up to the common strength as neutral.
+        if mask is None:
+            total = np.bincount(y, minlength=3)
+            neutral = np.arange(1, n + 1)
+            friendly = right(d >= 0)
+            active = True
+        else:
+            total = np.bincount(y[mask], minlength=3)
+            neutral = left(mask)
+            friendly = right(mask & (d >= 0))
+            active = mask
+        hostile = total.sum() - neutral - friendly
+        return (right(active & (d >= 0) & (y == 0)) / np.maximum(total[0] + friendly, 1)
+                + left(active & (y == 1)) / np.maximum(total[1] + neutral, 1)
+                + right(active & (d < 0) & (y == 2)) / np.maximum(total[2] + hostile, 1)) * (2 / 3)
+
+    score = macro(None)
+    objective = score.copy()
+    if short_weight:
+        if not 0 < short_weight <= 1 or short is None or short.shape != y.shape or short.dtype != bool:
+            raise ValueError("Expected a short-reply mask and a weight in [0, 1]")
+        if short.any() and not short.all():
+            objective = (1 - short_weight)*score + short_weight*macro(short)
+    # Keep equal scores together. Only the cuts use the blended objective.
+    objective[:, :-1][ordered[:, :-1] == ordered[:, 1:]] = -1
+    i, j = np.unravel_index(objective.argmax(), objective.shape)
     return float(score[i, j]), shifts[i].item(), ordered[i, j].item()
 
 
@@ -181,7 +197,7 @@ def projection(corpus, train, kind, width, alpha, balance, auxiliary, *, states=
 
 
 def search(corpus, train, search_rows, *, kind, width, alpha, modes, sizes, gains, lengths,
-           balance=1., power=.35, limit, scores_api=False, joint_rank=False, state=None):
+           balance=1., power=.35, limit, scores_api=False, joint_rank=False, state=None, short_weight=0.):
     """Fit once, then measure complete candidates at multiple table sizes."""
     results = {mode: Frontier(limit) for mode in modes}
     states = None
@@ -208,6 +224,7 @@ def search(corpus, train, search_rows, *, kind, width, alpha, modes, sizes, gain
         order = order[keep[order] < width]
     truth = targets(search_rows)
     counts = np.array([len(r.text.split()) for r in search_rows])
+    short = counts <= 10 if short_weight else None
     for size in ((width,) if dense else sizes):
         top = np.arange(width) if dense else np.sort(order[:size])
         if len(reserved):
@@ -227,12 +244,15 @@ def search(corpus, train, search_rows, *, kind, width, alpha, modes, sizes, gain
                     recipe.update(state=state, state_codes=codes[-len(reserved):].tolist())
                 if scores_api:
                     recipe["scores_api"] = True
+                if short_weight:
+                    recipe["short_weight"] = short_weight
                 if joint_rank:
                     recipe["joint_rank"] = True
                 for offset in lengths:
                     values = normalize(scores, counts, offset)
                     e = values[:, 1] if mode != "line" else 0
-                    f1, shift, cut = calibrate(values[:, 0], e, truth, neutral_ties=scores_api)
+                    f1, shift, cut = calibrate(values[:, 0], e, truth, neutral_ties=scores_api,
+                                               short=short, short_weight=short_weight)
                     params = dict(recipe, length=offset, cuts=[shift, cut])
                     results[mode].add(Program(render(params), f1, params))
         if size >= len(order):
