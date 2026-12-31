@@ -17,7 +17,7 @@ class ResultTests(unittest.TestCase):
     def test_vector_studies_share_refits_and_count_complete_programs(self):
         reference = None
         for study in ("vectors", "style", "channels", "separate", "scores", "releases", "joint", "ratings",
-                      "coverage", "word-band", "floors", "teachers"):
+                      "coverage", "word-band", "floors", "teachers", "order"):
             report = json.loads((RESULTS / (study + ".json")).read_bytes())
             self.assertEqual(len(report["folds"]), 5)
             if study in ("vectors", "style", "channels", "separate", "scores", "releases", "joint"):
@@ -28,12 +28,17 @@ class ResultTests(unittest.TestCase):
                 old = json.loads((RESULTS / "scores.json").read_bytes())
                 self.assertEqual([f["r677954-1024"] for f in report["folds"]],
                                  [f["separate-1024"] for f in old["folds"]])
-            if study == "teachers":
+            if study in ("teachers", "order"):
                 replay = json.loads((RESULTS / "floors.json").read_bytes())
                 for a, b in zip(replay["folds"], report["folds"]):
                     self.assertEqual(a["floor-1024"], b["floor-1024"])
-                    for model in b.values():
-                        self.assertIs(model["style"]["scores_api"], True)
+                    for name, model in b.items():
+                        self.assertIs(model.get("style", model)["scores_api"], True)
+                        if "ids" in model:
+                            self.assertEqual(model["joint_rank"], name.endswith("both-1024"))
+                            self.assertLessEqual(sum(model["ids"].values()), model["size"])
+                            if name.startswith("words"):
+                                self.assertEqual(model["ids"]["pairs"] + model["ids"]["both"], 0)
             if study in ("joint", "ratings", "coverage", "word-band", "floors"):
                 replay = json.loads((RESULTS / "releases.json").read_bytes())
                 for a, b in zip(replay["folds"], report["folds"]):

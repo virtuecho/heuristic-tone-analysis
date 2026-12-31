@@ -31,6 +31,7 @@ FLOOR = "floor-1024"
 JOINT = {PREVIOUS: "joint677954-1024", CURRENT: "joint685742-1024"}
 SMOOTHED = ("ridge-1024", "style-1024", "bothsoft-1024")
 COVERAGE = {"sqrt-1024": .5, "quarter-1024": .25}
+ORDER_MAPS = {"words": "word-trim", "ordered": "word-pair", "unordered": "unordered-pair"}
 
 
 def configurations():
@@ -104,6 +105,8 @@ def evaluate(selected, search, score):
         records[name] = dict(bytes=size, sha256=sha256(source.encode()).hexdigest(), search=p.score,
                              **params["mapping"], size=params.get("size"), length=params.get("length"),
                              cuts=params.get("cuts", [params.get("lo"), params.get("hi")]))
+        if params.get("scores_api"):
+            records[name].update(scores_api=True, joint_rank=params.get("joint_rank", False))
         if "style" in params:
             records[name]["style"] = params["style"]
         if is_band:
@@ -159,6 +162,42 @@ def select_teachers(fit, search, directory):
             "uncertainty-1024": refit(factors=teachers.uncertainty(fit, directory))}, {}
 
 
+def select_order(fit, search):
+    """Control adjacency and word order while measuring both integer score axes."""
+    base = engine.refit_tables(fit, search)
+    winners = {FLOOR: with_floor(sequential(fit, search, base), search)}
+    texts = tuple(row.text for row in fit + search)
+    for name, kind in ORDER_MAPS.items():
+        corpus = engine._corpus(texts, kind)
+        for joint_rank in (False, True):
+            front = axes.search(corpus, fit, search, kind=kind, width=65536, alpha=256.,
+                                modes=("pair",), sizes=(40, 64, 80), gains=(.5,), lengths=LENGTHS,
+                                limit=engine.BUDGET-engine.RELEASE_COST,
+                                scores_api=True, joint_rank=joint_rank)["pair"]
+            key = name + ("both" if joint_rank else "") + "-1024"
+            winners[key] = front.at(front.limit)
+    return winners, {}
+
+
+def pair_usage(fit, search, winners, records):
+    """Count ID collisions and coverage on the fitting rows, without retaining strings."""
+    texts = tuple(row.text for row in fit + search)
+
+    def counts(kind):
+        corpus = engine._corpus(texts, kind)
+        return np.bincount(corpus.ids[:corpus.offsets[len(fit)]] % 65536, minlength=65536)
+
+    words = counts("word-trim")
+    for name, kind in ORDER_MAPS.items():
+        pairs = counts(kind) - words
+        for suffix in ("-1024", "both-1024"):
+            key = name + suffix
+            ids = [i for i, code in winners[key].params["codes"]]
+            word, pair = words[ids] > 0, pairs[ids] > 0
+            records[key]["ids"] = dict(words=int(sum(word & ~pair)), pairs=int(sum(pair & ~word)),
+                                       both=int(sum(pair & word)))
+
+
 def select_style(fit, search, study="style"):
     base = engine.refit_tables(fit, search)
     if study in ("ratings", "coverage", "word-band", "floors"):
@@ -201,11 +240,15 @@ def fold_job(task):
     with threadpool_limits(limits=1):
         if adjust == "teachers":
             selected = select_teachers(fit, search, directory)
+        elif adjust == "order":
+            selected = select_order(fit, search)
         elif adjust:
             selected = select_style(fit, search, adjust)
         else:
             selected = select(axes.annotate(fit, directory), search)
         result = evaluate(selected, search, score)
+        if adjust == "order":
+            pair_usage(fit, search, selected[0], result[1])
         if adjust == "coverage":
             texts = tuple(row.text for row in score)
             short = np.array([len(t.split()) <= 10 for t in texts])
@@ -239,7 +282,12 @@ def summarize(rows, outputs):
         pairs = [(name, CURRENT) for name in outputs if name != CURRENT]
     elif FLOOR in outputs:
         pairs = [(name, FLOOR) for name in outputs if name != FLOOR]
-        pairs.append(("bigram-1024", "unigram-1024"))
+        if "bigram-1024" in outputs:
+            pairs.append(("bigram-1024", "unigram-1024"))
+        if "ordered-1024" in outputs:
+            for suffix in ("-1024", "both-1024"):
+                pairs.extend(("ordered" + suffix, control + suffix) for control in ("words", "unordered"))
+            pairs.extend((name + "both-1024", name + "-1024") for name in ORDER_MAPS)
     else:
         pairs = [("pair-1024", "line-1024"), ("pair-1024", "grid-1024"), ("multi-1024", "pair-1024"),
                  ("pair-1024", BASELINE), ("multi-1024", BASELINE), ("float-pair", "float-line")]
@@ -297,5 +345,7 @@ if __name__ == "__main__":
                        help="Learn a minimum length denominator after both style adjustments.")
     study.add_argument("--teachers", dest="adjust", action="store_const", const="teachers",
                        help="Compare cross-fitted teachers and uncertainty weights to the floor procedure.")
+    study.add_argument("--order", dest="adjust", action="store_const", const="order",
+                       help="Compare ordered and unordered pairs with two-axis ID ranking.")
     args = parser.parse_args()
     print(json.dumps(run(args.data, args.workers, args.adjust), indent=2, sort_keys=True, allow_nan=False))

@@ -37,9 +37,12 @@ def hashes(text, kind):
     if kind in ("prefix3", "prefix4"):
         size = int(kind[-1])
         return (zlib.crc32(w.strip(PUNCTUATION)[:size].encode()) for w in text.split())
-    if kind == "word-pair":
+    if kind in ("word-pair", "unordered-pair"):
         words = [w.strip(PUNCTUATION) for w in text.split()]
-        pairs = (a + " " + b for a, b in zip(words, words[1:]))
+        adjacent = zip(words, words[1:])
+        if kind == "unordered-pair":
+            adjacent = map(sorted, adjacent)
+        pairs = (" ".join(pair) for pair in adjacent)
         return (zlib.crc32(w.encode()) for w in chain(words, pairs))
     if kind == "word-sum":
         return (sum(w.encode()) for w in text.split())

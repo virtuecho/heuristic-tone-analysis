@@ -86,13 +86,17 @@ def quantized(weights, frequency, mode, gain):
     return codes, book
 
 
-def calibrate(direction, evidence, y):
+def calibrate(direction, evidence, y, *, neutral_ties=False):
     """Choose a direction shift and an evidence threshold on search rows only."""
     n = len(y)
     grid = np.sort(direction)[np.linspace(0, n-1, 21, dtype=int)]
     shifts = np.unique(np.r_[grid, 0])
     d = direction - shifts[:, None]
     strength = np.abs(d) + evidence
+    if neutral_ties:
+        # With a nonnegative half-width, a zero direction always stays neutral.
+        # Put all ties below every legal nonzero decision in the cut search.
+        strength[d == 0] = strength.min() - 1
     order = np.argsort(strength, axis=1, kind="stable")
     ordered = np.take_along_axis(strength, order, axis=1)
 
@@ -124,10 +128,13 @@ def normalize(values, lengths, offset):
     return values * 16 // (lengths[:, None] + offset)
 
 
-def decisions(values, shift, cut):
+def decisions(values, shift, cut, *, neutral_ties=False):
     d = values[:, 0] - shift
     e = values[:, 1] if values.shape[1] > 1 else 0
-    return np.where(np.abs(d) + e <= cut, 1, np.where(d < 0, 2, 0))
+    neutral = np.abs(d) + e <= cut
+    if neutral_ties:
+        neutral |= d == 0
+    return np.where(neutral, 1, np.where(d < 0, 2, 0))
 
 
 def labels(recipe, corpus, texts):
@@ -141,7 +148,8 @@ def labels(recipe, corpus, texts):
     weights = np.asarray(recipe["book"]).T[codes]
     values = (corpus.counts(width) @ weights).astype(np.int64)
     lengths = np.array([len(t.split()) for t in texts])
-    idx = decisions(normalize(values, lengths, recipe["length"]), *recipe["cuts"])
+    idx = decisions(normalize(values, lengths, recipe["length"]), *recipe["cuts"],
+                    neutral_ties=recipe.get("scores_api", False))
     return [LABELS[i] if t.strip() else "neutral" for t, i in zip(texts, idx)]
 
 
@@ -156,15 +164,21 @@ def projection(corpus, train, kind, width, alpha, balance, auxiliary):
 
 
 def search(corpus, train, search_rows, *, kind, width, alpha, modes, sizes, gains, lengths,
-           balance=1., power=.35, limit):
+           balance=1., power=.35, limit, scores_api=False, joint_rank=False):
     """Fit once, then measure complete candidates at multiple table sizes."""
     results = {mode: Frontier(limit) for mode in modes}
     keep, freq, w, b = projection(corpus, train, kind, width, alpha, balance, "multi" in modes)
     if not len(keep):
         return results
     dense = kind == "trigram"
-    # Rank by direction alone so the control sees exactly the same coordinates.
-    order = np.argsort(-np.abs(w[:, 0]) * freq[keep]**power, kind="stable")
+    # Historical comparisons ranked by direction alone. For the joint rank
+    # use the same gain in screening and quantization.
+    importance = np.abs(w[:, 0])
+    if joint_rank:
+        if len(gains) != 1 or "line" in modes:
+            raise ValueError("Joint ranking needs two axes and a single evidence gain")
+        importance = np.hypot(w[:, 0], w[:, 1] * gains[0])
+    order = np.argsort(-importance * freq[keep]**power, kind="stable")
     truth = targets(search_rows)
     counts = np.array([len(r.text.split()) for r in search_rows])
     for size in ((width,) if dense else sizes):
@@ -180,10 +194,14 @@ def search(corpus, train, search_rows, *, kind, width, alpha, modes, sizes, gain
                 scores = (valid @ book.T[codes]).astype(np.int64)
                 recipe = dict(mapping=dict(kind=kind, width=width, presence=False), axes=mode, alpha=alpha,
                               power=power, balance=balance, gain=gain, size=size, codes=stored, book=book.tolist())
+                if scores_api:
+                    recipe["scores_api"] = True
+                if joint_rank:
+                    recipe["joint_rank"] = True
                 for offset in lengths:
                     values = normalize(scores, counts, offset)
                     e = values[:, 1] if mode != "line" else 0
-                    f1, shift, cut = calibrate(values[:, 0], e, truth)
+                    f1, shift, cut = calibrate(values[:, 0], e, truth, neutral_ties=scores_api)
                     params = dict(recipe, length=offset, cuts=[shift, cut])
                     results[mode].add(Program(render(params), f1, params))
         if size >= len(keep):

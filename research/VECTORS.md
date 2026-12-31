@@ -153,6 +153,22 @@ Fix 16-bit IDs, ridge α = 256, 16 joint codes, evidence gain 0.5, the complete 
 
 In each arm, compare ranking by absolute direction coefficient with ranking by the Euclidean norm of direction and scaled evidence. Multiply both by fitting document frequency to the power 0.35. Export both scores, floor the half-width at zero and give ties to neutral. Report short replies, hostile errors and a comparison with the denominator floor procedure.
 
+In the [grouped results](results/order.json), `both` means both axes influence ID selection. `words` uses individual words, `ordered` adds adjacent word pairs and `unordered` adds pairs sorted internally. Hits and false alarms cover all replies.
+
+| Procedure | Macro-F1 | Accuracy | Short macro-F1 | Hostile hits | False alarms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| floor-1024 | 0.44447 | 51.03% | 0.39703 | 208 | 555 |
+| words-1024 | 0.44064 | 50.80% | 0.36195 | 190 | 499 |
+| ordered-1024 | 0.44728 | 50.22% | 0.34974 | 222 | 565 |
+| unordered-1024 | 0.44294 | 50.09% | 0.33176 | 211 | 558 |
+| wordsboth-1024 | 0.44505 | 50.01% | 0.40945 | 228 | 595 |
+| orderedboth-1024 | 0.44236 | 50.87% | 0.36226 | 195 | 528 |
+| unorderedboth-1024 | 0.45047 | 51.16% | 0.33709 | 204 | 505 |
+
+With direction ranking, ordered minus unordered gave +0.00434 [−0.00531, +0.01395]. With two-axis ranking the difference was −0.00811 [−0.01827, +0.00148]. Neither contrast shows a reliable order advantage. The highest overall score came with just four detections among 90 hostile short replies, compared with 28 for the baseline.
+
+The ordered control kept 304 IDs counted across folds. In the fitting data, 221 occurred as both words and pairs. Just 37 occurred exclusively as pairs. The counts do not show whether a collision helps or hurts.
+
 ## Reproduction
 
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
@@ -169,6 +185,7 @@ Each command below prints an aggregate report to standard output and leaves trai
 .tone/env/bin/python -m research.vectors --word-band
 .tone/env/bin/python -m research.vectors --floors
 .tone/env/bin/python -m research.vectors --teachers
+.tone/env/bin/python -m research.vectors --order
 ```
 
 ```powershell
@@ -183,4 +200,5 @@ Each command below prints an aggregate report to standard output and leaves trai
 .\.tone\env\Scripts\python.exe -m research.vectors --word-band
 .\.tone\env\Scripts\python.exe -m research.vectors --floors
 .\.tone\env\Scripts\python.exe -m research.vectors --teachers
+.\.tone\env\Scripts\python.exe -m research.vectors --order
 ```

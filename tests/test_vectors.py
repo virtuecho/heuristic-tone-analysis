@@ -124,7 +124,7 @@ class VectorTests(unittest.TestCase):
         texts = ("", " \t", "a", "Ab", "CAFÉ!", "Hey? hey\nHEY.", "A\u00a0B", "I love you and hate Sam a lot.",
                  "I love Sam and hate you a lot.", "long " * 1600)
         for kind, width in (("trigram", 375), ("word-trim", 4096), ("prefix3", 4095),
-                            ("prefix4", 65536), ("word-pair", 65536)):
+                            ("prefix4", 65536), ("word-pair", 65536), ("unordered-pair", 65536)):
             ids = [[v % width for v in features.hashes(t, kind)] for t in texts]
             table = [0] * width
             for i, key in enumerate(sorted(set(k for row in ids for k in row))):
@@ -134,18 +134,40 @@ class VectorTests(unittest.TestCase):
                 book = [[0] + list(range(-7, 8)), [0] + list(range(7, -8, -1))][:1 if mode == "line" else 2]
                 recipe = dict(axes=mode, mapping=dict(kind=kind, width=width, presence=False),
                               length=length, cuts=[-5, 2], book=book, codes=coded)
-                expected = []
+                expected, pairs = [], []
                 for t, keys in zip(texts, ids):
                     def value(i):
                         v = sum(book[i][table[key]] for key in keys)
                         return v * 16 // (len(t.split()) + length) if length else v
                     d = value(0) + 5
                     e = value(1) if mode == "pair" else 0
+                    pairs.append([d, max(0, 2-e)] if t.strip() else [0, 0])
                     expected.append("neutral" if not t.strip() or abs(d)+e <= 2 else
                                     "friendly" if d >= 0 else "hostile")
                 source = engine.rebuild(json.loads(json.dumps(recipe)))
                 self.assertEqual(engine.predict_source(source, texts), expected)
                 self.assertEqual(engine.validation_labels(recipe, texts), expected)
+                if mode == "pair":
+                    scored = dict(recipe, scores_api=True)
+                    labels, observed = engine.predict_source(engine.rebuild(scored), texts, with_scores=True)
+                    self.assertEqual(observed, pairs)
+                    self.assertEqual(labels, engine.validation_labels(scored, texts))
+
+    def test_order_control_and_zero_direction_neutrality(self):
+        import numpy as np
+        from discovery.frontier import features, axes
+        for kind, same in (("word-pair", False), ("unordered-pair", True)):
+            left = list(features.hashes("like you", kind))
+            right = list(features.hashes("you like", kind))
+            self.assertEqual(left[:2], right[:2][::-1])
+            self.assertEqual(left[2] == right[2], same)
+        d = np.array([0, 1, -1, 0, 1, -1])
+        e = np.array([25, -9, -9, 42, -9, -9])
+        y = np.array([1, 0, 2, 1, 0, 2])
+        score, shift, cut = axes.calibrate(d, e, y, neutral_ties=True)
+        self.assertEqual(score, 1.)
+        pred = axes.decisions(np.column_stack((d, e)), shift, cut, neutral_ties=True)
+        np.testing.assert_array_equal(pred, y)
 
     def test_joint_quantizer_learns_two_outputs_without_survey_at_inference(self):
         from discovery.frontier import axes, engine, features, vector_codec

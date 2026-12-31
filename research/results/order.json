@@ -1,0 +1,1387 @@
+{
+  "all": {
+    "discussions": 1127,
+    "models": {
+      "floor-1024": {
+        "accuracy": 0.5103134643495209,
+        "macro_f1": 0.4444709315315394,
+        "matrix": [
+          [
+            1938,
+            933,
+            219
+          ],
+          [
+            990,
+            996,
+            336
+          ],
+          [
+            196,
+            341,
+            208
+          ]
+        ]
+      },
+      "ordered-1024": {
+        "accuracy": 0.502192626279032,
+        "macro_f1": 0.44727790778202153,
+        "matrix": [
+          [
+            1753,
+            1115,
+            222
+          ],
+          [
+            862,
+            1117,
+            343
+          ],
+          [
+            172,
+            351,
+            222
+          ]
+        ]
+      },
+      "orderedboth-1024": {
+        "accuracy": 0.5086892967354231,
+        "macro_f1": 0.4423588073870727,
+        "matrix": [
+          [
+            1883,
+            992,
+            215
+          ],
+          [
+            955,
+            1054,
+            313
+          ],
+          [
+            191,
+            359,
+            195
+          ]
+        ]
+      },
+      "unordered-1024": {
+        "accuracy": 0.5008932921877538,
+        "macro_f1": 0.442941101062923,
+        "matrix": [
+          [
+            1770,
+            1096,
+            224
+          ],
+          [
+            885,
+            1103,
+            334
+          ],
+          [
+            167,
+            367,
+            211
+          ]
+        ]
+      },
+      "unorderedboth-1024": {
+        "accuracy": 0.5116127984407991,
+        "macro_f1": 0.45046979895876565,
+        "matrix": [
+          [
+            1811,
+            1066,
+            213
+          ],
+          [
+            895,
+            1135,
+            292
+          ],
+          [
+            192,
+            349,
+            204
+          ]
+        ]
+      },
+      "words-1024": {
+        "accuracy": 0.508039629689784,
+        "macro_f1": 0.4406394169501533,
+        "matrix": [
+          [
+            1898,
+            999,
+            193
+          ],
+          [
+            976,
+            1040,
+            306
+          ],
+          [
+            194,
+            361,
+            190
+          ]
+        ]
+      },
+      "wordsboth-1024": {
+        "accuracy": 0.5000812083807049,
+        "macro_f1": 0.4450545158184975,
+        "matrix": [
+          [
+            1786,
+            1064,
+            240
+          ],
+          [
+            902,
+            1065,
+            355
+          ],
+          [
+            186,
+            331,
+            228
+          ]
+        ]
+      }
+    },
+    "n": 6157,
+    "paired": {
+      "ordered-1024 - floor-1024": {
+        "ci95": [
+          -0.014332818119129018,
+          0.018614175071404785
+        ],
+        "delta": 0.0028069762504821516
+      },
+      "ordered-1024 - unordered-1024": {
+        "ci95": [
+          -0.005310089622790304,
+          0.013952077124724273
+        ],
+        "delta": 0.004336806719098529
+      },
+      "ordered-1024 - words-1024": {
+        "ci95": [
+          -0.0044560636268348814,
+          0.018202438585993547
+        ],
+        "delta": 0.006638490831868238
+      },
+      "orderedboth-1024 - floor-1024": {
+        "ci95": [
+          -0.01975911673043404,
+          0.014637339715416232
+        ],
+        "delta": -0.002112124144466654
+      },
+      "orderedboth-1024 - ordered-1024": {
+        "ci95": [
+          -0.014704761088435134,
+          0.004427076488804573
+        ],
+        "delta": -0.0049191003949488055
+      },
+      "orderedboth-1024 - unorderedboth-1024": {
+        "ci95": [
+          -0.018271301481254446,
+          0.001484251694383549
+        ],
+        "delta": -0.008110991571692927
+      },
+      "orderedboth-1024 - wordsboth-1024": {
+        "ci95": [
+          -0.01466862403170907,
+          0.008293752256289453
+        ],
+        "delta": -0.002695708431424748
+      },
+      "unordered-1024 - floor-1024": {
+        "ci95": [
+          -0.01845776472978697,
+          0.014681902349826362
+        ],
+        "delta": -0.0015298304686163777
+      },
+      "unorderedboth-1024 - floor-1024": {
+        "ci95": [
+          -0.01116319232815389,
+          0.022288807592010598
+        ],
+        "delta": 0.005998867427226273
+      },
+      "unorderedboth-1024 - unordered-1024": {
+        "ci95": [
+          -0.0013636840127249556,
+          0.016829955550686004
+        ],
+        "delta": 0.007528697895842651
+      },
+      "words-1024 - floor-1024": {
+        "ci95": [
+          -0.022074028481513738,
+          0.012814795645770663
+        ],
+        "delta": -0.0038315145813860862
+      },
+      "wordsboth-1024 - floor-1024": {
+        "ci95": [
+          -0.016439331182827026,
+          0.016233858568340913
+        ],
+        "delta": 0.0005835842869580943
+      },
+      "wordsboth-1024 - words-1024": {
+        "ci95": [
+          -0.00648893504107236,
+          0.01568430724587796
+        ],
+        "delta": 0.0044150988683441805
+      }
+    }
+  },
+  "bootstrap": {
+    "draws": 2000,
+    "seed": 20261229,
+    "unit": "discussion"
+  },
+  "folds": [
+    {
+      "floor-1024": {
+        "bytes": 1016,
+        "cuts": [
+          -85,
+          8
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.46606067270559076,
+        "sha256": "9996bfc454873aea034813df940ca2c004813d71c61b5e8146fb5487b6e56c53",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "medium"
+            ],
+            "scale": 123,
+            "values": [
+              -68,
+              -120
+            ]
+          },
+          "features": [
+            "bang",
+            "colon"
+          ],
+          "minimum": 3,
+          "mode": "direction",
+          "points": [
+            [
+              80,
+              -92
+            ],
+            [
+              12,
+              -92
+            ],
+            [
+              120,
+              -92
+            ],
+            [
+              42,
+              -92
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "ordered-1024": {
+        "bytes": 950,
+        "cuts": [
+          -20,
+          50
+        ],
+        "ids": {
+          "both": 58,
+          "pairs": 9,
+          "words": 13
+        },
+        "joint_rank": false,
+        "kind": "word-pair",
+        "length": 24,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.46816956224218054,
+        "sha256": "b5527756c6f5d0127a5030db7f6dbd110ca92c36ef8ece86282ffce88701abd5",
+        "size": 80,
+        "width": 65536
+      },
+      "orderedboth-1024": {
+        "bytes": 932,
+        "cuts": [
+          -123,
+          136
+        ],
+        "ids": {
+          "both": 61,
+          "pairs": 7,
+          "words": 12
+        },
+        "joint_rank": true,
+        "kind": "word-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.47917556881722223,
+        "sha256": "b8b2f0eff750ef41fc2c1e683f7e594a77c7b949311704da3ac7441e863b0a1e",
+        "size": 80,
+        "width": 65536
+      },
+      "unordered-1024": {
+        "bytes": 792,
+        "cuts": [
+          -117,
+          129
+        ],
+        "ids": {
+          "both": 29,
+          "pairs": 3,
+          "words": 8
+        },
+        "joint_rank": false,
+        "kind": "unordered-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4682946294605022,
+        "sha256": "efb61e4a11bb4a31d378958b4d1ba22dac131f6cd79c4266103d6ec779a0cc26",
+        "size": 40,
+        "width": 65536
+      },
+      "unorderedboth-1024": {
+        "bytes": 792,
+        "cuts": [
+          -119,
+          144
+        ],
+        "ids": {
+          "both": 30,
+          "pairs": 4,
+          "words": 6
+        },
+        "joint_rank": true,
+        "kind": "unordered-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.48875308620458463,
+        "sha256": "7bb9571e9466892af477b571b1798ad133b1cdf98a78b0608e7a8016699e202c",
+        "size": 40,
+        "width": 65536
+      },
+      "words-1024": {
+        "bytes": 898,
+        "cuts": [
+          -152,
+          193
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 0,
+          "words": 80
+        },
+        "joint_rank": false,
+        "kind": "word-trim",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4628307455941191,
+        "sha256": "fa7e9710f58c25d3eb4f14377cb3a79dcad0de71df7a28865c183b5b95a5b7a8",
+        "size": 80,
+        "width": 65536
+      },
+      "wordsboth-1024": {
+        "bytes": 910,
+        "cuts": [
+          -81,
+          61
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 0,
+          "words": 64
+        },
+        "joint_rank": true,
+        "kind": "word-trim",
+        "length": 1,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.47242217385369073,
+        "sha256": "0febba0d0212962d5238b2d7d2cf8b21d0f02b38df4c7f7acf0dc61ad51a86bb",
+        "size": 64,
+        "width": 65536
+      }
+    },
+    {
+      "floor-1024": {
+        "bytes": 1017,
+        "cuts": [
+          -88,
+          13
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4412634300565335,
+        "sha256": "4f20d143929f78a18798d4766aab75319a04647552c9cc40b98fc1e687662b88",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "quote"
+            ],
+            "scale": 123,
+            "values": [
+              -96,
+              -116
+            ]
+          },
+          "features": [
+            "question",
+            "digits"
+          ],
+          "minimum": 10,
+          "mode": "direction",
+          "points": [
+            [
+              90,
+              -100
+            ],
+            [
+              14,
+              -100
+            ],
+            [
+              156,
+              -100
+            ],
+            [
+              78,
+              -100
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "ordered-1024": {
+        "bytes": 871,
+        "cuts": [
+          -61,
+          129
+        ],
+        "ids": {
+          "both": 48,
+          "pairs": 8,
+          "words": 8
+        },
+        "joint_rank": false,
+        "kind": "word-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.44316934780345896,
+        "sha256": "67b5347894d3ef94cc5e41220799d311b396fad2734ca4efd6999af77d5b2f3e",
+        "size": 64,
+        "width": 65536
+      },
+      "orderedboth-1024": {
+        "bytes": 780,
+        "cuts": [
+          -60,
+          82
+        ],
+        "ids": {
+          "both": 30,
+          "pairs": 2,
+          "words": 8
+        },
+        "joint_rank": true,
+        "kind": "word-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.44572020302785986,
+        "sha256": "16d52ec7fcb531d20d573fa494894ff5ffae37e00ab25bfac3d2d13714d7cdcb",
+        "size": 40,
+        "width": 65536
+      },
+      "unordered-1024": {
+        "bytes": 881,
+        "cuts": [
+          -96,
+          126
+        ],
+        "ids": {
+          "both": 48,
+          "pairs": 8,
+          "words": 8
+        },
+        "joint_rank": false,
+        "kind": "unordered-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4476601020525169,
+        "sha256": "25b2518b4f9aa5fd60f2c7de871bf3b4ad0b9ce7944b302ba5cf5ddffcd9845e",
+        "size": 64,
+        "width": 65536
+      },
+      "unorderedboth-1024": {
+        "bytes": 942,
+        "cuts": [
+          -106,
+          113
+        ],
+        "ids": {
+          "both": 60,
+          "pairs": 10,
+          "words": 10
+        },
+        "joint_rank": true,
+        "kind": "unordered-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.44337571848323576,
+        "sha256": "2930ef02216764da138d716d0737ae0a6451647e5636afa503cf59cade08a2d8",
+        "size": 80,
+        "width": 65536
+      },
+      "words-1024": {
+        "bytes": 896,
+        "cuts": [
+          -59,
+          84
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 0,
+          "words": 80
+        },
+        "joint_rank": false,
+        "kind": "word-trim",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.42970628784785136,
+        "sha256": "0dd61cb107532bac94811d6e34a26cfb3c602c9d63d159d8be696e59e4f2bba2",
+        "size": 80,
+        "width": 65536
+      },
+      "wordsboth-1024": {
+        "bytes": 891,
+        "cuts": [
+          -97,
+          96
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 0,
+          "words": 64
+        },
+        "joint_rank": true,
+        "kind": "word-trim",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.42249354897373675,
+        "sha256": "b2ed06b441093652438e73ab9a31da25270c87006b8e68c76563eb96f87d8eb9",
+        "size": 64,
+        "width": 65536
+      }
+    },
+    {
+      "floor-1024": {
+        "bytes": 970,
+        "cuts": [
+          -55,
+          3
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4545312113402204,
+        "sha256": "d84c2fb01ba082f936d4549acbb12c86f98aba9ad59ba3fb43e0d0665d3cd03b",
+        "size": null,
+        "style": {
+          "features": [
+            "short"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              51,
+              -57
+            ],
+            [
+              53,
+              -57
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "ordered-1024": {
+        "bytes": 781,
+        "cuts": [
+          -93,
+          114
+        ],
+        "ids": {
+          "both": 28,
+          "pairs": 7,
+          "words": 5
+        },
+        "joint_rank": false,
+        "kind": "word-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4718742478516034,
+        "sha256": "c43c8e600ea84a8835b2bcc4e891ae0dac67ec4f84c08d0129ed010ec9d79164",
+        "size": 40,
+        "width": 65536
+      },
+      "orderedboth-1024": {
+        "bytes": 932,
+        "cuts": [
+          -101,
+          128
+        ],
+        "ids": {
+          "both": 60,
+          "pairs": 9,
+          "words": 11
+        },
+        "joint_rank": true,
+        "kind": "word-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.46363383294434796,
+        "sha256": "4108c3043754b5848c6c9c62073ef2100b88e05d6201ac6bb63f560ffe4fa360",
+        "size": 80,
+        "width": 65536
+      },
+      "unordered-1024": {
+        "bytes": 791,
+        "cuts": [
+          -73,
+          133
+        ],
+        "ids": {
+          "both": 27,
+          "pairs": 7,
+          "words": 6
+        },
+        "joint_rank": false,
+        "kind": "unordered-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4659354658037425,
+        "sha256": "50749643f36d4d71619bb3821998d0eed550c19df89c8380c69e9541dc5ab686",
+        "size": 40,
+        "width": 65536
+      },
+      "unorderedboth-1024": {
+        "bytes": 882,
+        "cuts": [
+          -114,
+          142
+        ],
+        "ids": {
+          "both": 46,
+          "pairs": 10,
+          "words": 8
+        },
+        "joint_rank": true,
+        "kind": "unordered-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4649720676109331,
+        "sha256": "1745ae1c03362075790c6ed6de3e20213f03e39e6d86eb8b8af13a0d53516957",
+        "size": 64,
+        "width": 65536
+      },
+      "words-1024": {
+        "bytes": 898,
+        "cuts": [
+          -121,
+          145
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 0,
+          "words": 80
+        },
+        "joint_rank": false,
+        "kind": "word-trim",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.46865323237106954,
+        "sha256": "f072b1ca35f2857c7a1c64da9f5d93869cf0314a5023e544e4be982890768742",
+        "size": 80,
+        "width": 65536
+      },
+      "wordsboth-1024": {
+        "bytes": 837,
+        "cuts": [
+          -71,
+          110
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 0,
+          "words": 64
+        },
+        "joint_rank": true,
+        "kind": "word-trim",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4660430230155087,
+        "sha256": "ab9eaacee376719af6875f7153f433ec6f3a19cdf1bdae236f6f033b6b728d33",
+        "size": 64,
+        "width": 65536
+      }
+    },
+    {
+      "floor-1024": {
+        "bytes": 1004,
+        "cuts": [
+          -79,
+          -5
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4516509467077247,
+        "sha256": "fe2ec3067ca7bc27fdf9f69372150721b65692bf5cb5c90b230af34304046147",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "period"
+            ],
+            "scale": 69,
+            "values": [
+              -105,
+              -55
+            ]
+          },
+          "features": [
+            "question",
+            "medium"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              149,
+              -73
+            ],
+            [
+              55,
+              -73
+            ],
+            [
+              73,
+              -73
+            ],
+            [
+              9,
+              -73
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "ordered-1024": {
+        "bytes": 782,
+        "cuts": [
+          -133,
+          174
+        ],
+        "ids": {
+          "both": 29,
+          "pairs": 6,
+          "words": 5
+        },
+        "joint_rank": false,
+        "kind": "word-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4493394511462675,
+        "sha256": "dd47a5d7983d59b38651331f938712efb977c7d451512f15bc66a91185a420b2",
+        "size": 40,
+        "width": 65536
+      },
+      "orderedboth-1024": {
+        "bytes": 872,
+        "cuts": [
+          -176,
+          178
+        ],
+        "ids": {
+          "both": 45,
+          "pairs": 8,
+          "words": 11
+        },
+        "joint_rank": true,
+        "kind": "word-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4588179549249603,
+        "sha256": "943e2398705ff6d0aaf4bd4d4646c2309cf255a551b3db539d5f9bbd63a9c10e",
+        "size": 64,
+        "width": 65536
+      },
+      "unordered-1024": {
+        "bytes": 792,
+        "cuts": [
+          -148,
+          194
+        ],
+        "ids": {
+          "both": 27,
+          "pairs": 4,
+          "words": 9
+        },
+        "joint_rank": false,
+        "kind": "unordered-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.45213389428695444,
+        "sha256": "f9a1f85978064c4b21cedea0c6747ce5cd8833f6b39f460541625bedb390174a",
+        "size": 40,
+        "width": 65536
+      },
+      "unorderedboth-1024": {
+        "bytes": 792,
+        "cuts": [
+          -183,
+          226
+        ],
+        "ids": {
+          "both": 27,
+          "pairs": 4,
+          "words": 9
+        },
+        "joint_rank": true,
+        "kind": "unordered-pair",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4465423516470142,
+        "sha256": "1b7c0d50e26e8e6910ab3b766c872cece63c0c4b18face1af8bb518364010c01",
+        "size": 40,
+        "width": 65536
+      },
+      "words-1024": {
+        "bytes": 838,
+        "cuts": [
+          -136,
+          163
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 0,
+          "words": 64
+        },
+        "joint_rank": false,
+        "kind": "word-trim",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.45744045619695717,
+        "sha256": "72083af3ea24fd8f37c61eed34c9ed8471bdcce26272fb8a9fc1b0f396b445d8",
+        "size": 64,
+        "width": 65536
+      },
+      "wordsboth-1024": {
+        "bytes": 837,
+        "cuts": [
+          -77,
+          104
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 0,
+          "words": 64
+        },
+        "joint_rank": true,
+        "kind": "word-trim",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.44697828212303636,
+        "sha256": "685f0294245a286e3c3ed0e41f136479b393f515eb9b215bfa63b794a32af351",
+        "size": 64,
+        "width": 65536
+      }
+    },
+    {
+      "floor-1024": {
+        "bytes": 1012,
+        "cuts": [
+          -71,
+          19
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.47601897088491,
+        "sha256": "a909df42fbba1e8e8b0905ea00380307acab44e12b599c5185ba7a48154d1ef2",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "question",
+              "bang"
+            ],
+            "scale": 123,
+            "values": [
+              -63,
+              -149,
+              -93,
+              -79
+            ]
+          },
+          "features": [
+            "short"
+          ],
+          "minimum": 10,
+          "mode": "direction",
+          "points": [
+            [
+              51,
+              -89
+            ],
+            [
+              49,
+              -89
+            ]
+          ],
+          "scale": 28,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "ordered-1024": {
+        "bytes": 950,
+        "cuts": [
+          -22,
+          33
+        ],
+        "ids": {
+          "both": 58,
+          "pairs": 7,
+          "words": 15
+        },
+        "joint_rank": false,
+        "kind": "word-pair",
+        "length": 24,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.48855124424261437,
+        "sha256": "742949c39dae24be551f3c834bde612bb5608a1215cfc640db92cf60f9f34e9f",
+        "size": 80,
+        "width": 65536
+      },
+      "orderedboth-1024": {
+        "bytes": 800,
+        "cuts": [
+          -30,
+          39
+        ],
+        "ids": {
+          "both": 31,
+          "pairs": 3,
+          "words": 6
+        },
+        "joint_rank": true,
+        "kind": "word-pair",
+        "length": 24,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4840956556811922,
+        "sha256": "3b111f89162fba66404e551dc9ad8986743b0da58c61d7c537ca40efaaa89ac6",
+        "size": 40,
+        "width": 65536
+      },
+      "unordered-1024": {
+        "bytes": 960,
+        "cuts": [
+          -19,
+          33
+        ],
+        "ids": {
+          "both": 51,
+          "pairs": 7,
+          "words": 22
+        },
+        "joint_rank": false,
+        "kind": "unordered-pair",
+        "length": 24,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4863337363399407,
+        "sha256": "1c78b6c31d18ccc9cdfd788bac1838361dec5611f7666292e98422f1ffdda03a",
+        "size": 80,
+        "width": 65536
+      },
+      "unorderedboth-1024": {
+        "bytes": 960,
+        "cuts": [
+          -24,
+          42
+        ],
+        "ids": {
+          "both": 53,
+          "pairs": 5,
+          "words": 22
+        },
+        "joint_rank": true,
+        "kind": "unordered-pair",
+        "length": 24,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.49348073141107485,
+        "sha256": "00a62528ed61363db2b53de16489015e75dadc8f9cd849b0bd033c5d222f4098",
+        "size": 80,
+        "width": 65536
+      },
+      "words-1024": {
+        "bytes": 856,
+        "cuts": [
+          -29,
+          35
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 0,
+          "words": 64
+        },
+        "joint_rank": false,
+        "kind": "word-trim",
+        "length": 24,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.47474973629398454,
+        "sha256": "16f687cec8d8c4d02ee3519307f7aced44a09b2d2969112499094674d9ed0095",
+        "size": 64,
+        "width": 65536
+      },
+      "wordsboth-1024": {
+        "bytes": 856,
+        "cuts": [
+          -31,
+          38
+        ],
+        "ids": {
+          "both": 0,
+          "pairs": 0,
+          "words": 64
+        },
+        "joint_rank": true,
+        "kind": "word-trim",
+        "length": 24,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.47289899263739166,
+        "sha256": "35b16e1b7fd33ec69677625ce18108766b92a01f6180a7e4a9f9775423d11d81",
+        "size": 64,
+        "width": 65536
+      }
+    }
+  ],
+  "labels": [
+    "friendly",
+    "neutral",
+    "hostile"
+  ],
+  "predictions_sha256": "b35d11c050065d31c463944b201446eaa31caad6416ed50b010e7ccd925e535b",
+  "short": {
+    "discussions": 409,
+    "models": {
+      "floor-1024": {
+        "accuracy": 0.4454203262233375,
+        "macro_f1": 0.3970310958658416,
+        "matrix": [
+          [
+            188,
+            127,
+            59
+          ],
+          [
+            115,
+            139,
+            79
+          ],
+          [
+            31,
+            31,
+            28
+          ]
+        ]
+      },
+      "ordered-1024": {
+        "accuracy": 0.45420326223337515,
+        "macro_f1": 0.3497360630047755,
+        "matrix": [
+          [
+            90,
+            265,
+            19
+          ],
+          [
+            49,
+            262,
+            22
+          ],
+          [
+            16,
+            64,
+            10
+          ]
+        ]
+      },
+      "orderedboth-1024": {
+        "accuracy": 0.46925972396486826,
+        "macro_f1": 0.3622638646233714,
+        "matrix": [
+          [
+            126,
+            237,
+            11
+          ],
+          [
+            75,
+            241,
+            17
+          ],
+          [
+            23,
+            60,
+            7
+          ]
+        ]
+      },
+      "unordered-1024": {
+        "accuracy": 0.4504391468005019,
+        "macro_f1": 0.33176123984947514,
+        "matrix": [
+          [
+            99,
+            260,
+            15
+          ],
+          [
+            56,
+            255,
+            22
+          ],
+          [
+            15,
+            70,
+            5
+          ]
+        ]
+      },
+      "unorderedboth-1024": {
+        "accuracy": 0.4604767879548306,
+        "macro_f1": 0.33709042649288024,
+        "matrix": [
+          [
+            109,
+            254,
+            11
+          ],
+          [
+            62,
+            254,
+            17
+          ],
+          [
+            24,
+            62,
+            4
+          ]
+        ]
+      },
+      "words-1024": {
+        "accuracy": 0.47051442910915936,
+        "macro_f1": 0.3619509995789218,
+        "matrix": [
+          [
+            121,
+            243,
+            10
+          ],
+          [
+            72,
+            247,
+            14
+          ],
+          [
+            16,
+            67,
+            7
+          ]
+        ]
+      },
+      "wordsboth-1024": {
+        "accuracy": 0.479297365119197,
+        "macro_f1": 0.40944977469491545,
+        "matrix": [
+          [
+            167,
+            187,
+            20
+          ],
+          [
+            100,
+            198,
+            35
+          ],
+          [
+            25,
+            48,
+            17
+          ]
+        ]
+      }
+    },
+    "n": 797,
+    "paired": {
+      "ordered-1024 - floor-1024": {
+        "ci95": [
+          -0.09097267815302154,
+          -0.003315689083745188
+        ],
+        "delta": -0.04729503286106612
+      },
+      "ordered-1024 - unordered-1024": {
+        "ci95": [
+          -0.013205661146276618,
+          0.0452998665134056
+        ],
+        "delta": 0.017974823155300357
+      },
+      "ordered-1024 - words-1024": {
+        "ci95": [
+          -0.046528000441735294,
+          0.020459828937368318
+        ],
+        "delta": -0.012214936574146296
+      },
+      "orderedboth-1024 - floor-1024": {
+        "ci95": [
+          -0.07428259179953539,
+          0.007429350998895525
+        ],
+        "delta": -0.03476723124247022
+      },
+      "orderedboth-1024 - ordered-1024": {
+        "ci95": [
+          -0.021458778082683913,
+          0.04831654459218853
+        ],
+        "delta": 0.012527801618595902
+      },
+      "orderedboth-1024 - unorderedboth-1024": {
+        "ci95": [
+          -0.0008992368453453399,
+          0.053408452437024787
+        ],
+        "delta": 0.025173438130491166
+      },
+      "orderedboth-1024 - wordsboth-1024": {
+        "ci95": [
+          -0.08290307211582794,
+          -0.009474555068312827
+        ],
+        "delta": -0.047185910071544046
+      },
+      "unordered-1024 - floor-1024": {
+        "ci95": [
+          -0.10783153069114525,
+          -0.01957258657134802
+        ],
+        "delta": -0.06526985601636648
+      },
+      "unorderedboth-1024 - floor-1024": {
+        "ci95": [
+          -0.10274660519441037,
+          -0.017197080093251535
+        ],
+        "delta": -0.059940669372961386
+      },
+      "unorderedboth-1024 - unordered-1024": {
+        "ci95": [
+          -0.020760401925379875,
+          0.02955623805314044
+        ],
+        "delta": 0.005329186643405093
+      },
+      "words-1024 - floor-1024": {
+        "ci95": [
+          -0.07848774141246762,
+          0.009677741255733821
+        ],
+        "delta": -0.035080096286919826
+      },
+      "wordsboth-1024 - floor-1024": {
+        "ci95": [
+          -0.02924133147514902,
+          0.05372177377514334
+        ],
+        "delta": 0.012418678829073826
+      },
+      "wordsboth-1024 - words-1024": {
+        "ci95": [
+          0.008696130350415623,
+          0.09016932689731315
+        ],
+        "delta": 0.04749877511599365
+      }
+    }
+  }
+}

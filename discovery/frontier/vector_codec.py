@@ -21,7 +21,7 @@ def render(recipe):
     kind = recipe["mapping"]["kind"]
     width = integer(recipe["mapping"]["width"], 1, 65536)
     mode = recipe["axes"]
-    if kind not in KINDS or mode not in MODES or recipe["mapping"]["presence"] is not False:
+    if kind not in (*KINDS, "unordered-pair") or mode not in MODES or recipe["mapping"]["presence"] is not False:
         raise ValueError("Unknown vector model")
     length = integer(recipe["length"], 0, 1024)
     shift, cut = (integer(k, -2**31, 2**31 - 1) for k in recipe["cuts"])
@@ -59,13 +59,24 @@ def render(recipe):
             trim += f"[:{kind[-1]}]"
         prefix = f"s=[{trim} for w in t.lower().split()];"
         lengths = "" if not length else "l=len(s);"
-        words = "s+[a+' '+b for a,b in zip(s,s[1:])]" if kind == "word-pair" else "s"
+        words = "s"
+        if kind == "word-pair":
+            words += "+[a+' '+b for a,b in zip(s,s[1:])]"
+        elif kind == "unordered-pair":
+            words += "+[' '.join(sorted(x)) for x in zip(s,s[1:])]"
         inputs = f"[R.get(zlib.crc32(w.encode())%{width},0) for w in {words}]"
     data = b85encode(payload).decode("ascii")
     start = f"import base64{imports}\nW=base64.b85decode('{data}')\n" + declaration
     guard = EMPTY_GUARD if abs(shift) > cut else ""
     body = (lengths + prefix if kind == "trigram" else prefix + lengths) + "p=" + inputs + ";"
     scale = f"*16//(l+{length})" if length else ""
+    if recipe.get("scores_api"):
+        if mode == "line":
+            raise ValueError("Expected two axes for the vector scores interface")
+        guard = guard.replace("return'neutral'", "return(0,0)if scores else'neutral'")
+        score = f"d,e=(sum(W[i+j]-128 for i in p){scale} for j in (0,16));d-={shift};w=max(0,{cut}-e);"
+        return start + "def predict(t,scores=False):" + guard + body + score + (
+            "return(d,w)if scores else('neutral','friendly','hostile')[(abs(d)>w)*(1+(d<0))]\n")
     if mode == "line":
         score = f"d=sum(W[i]-128 for i in p){scale}-{shift};"
         test = f"abs(d)>{cut}"

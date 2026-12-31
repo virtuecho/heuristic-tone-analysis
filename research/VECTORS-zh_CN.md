@@ -153,6 +153,22 @@
 
 每组同时比较两种保留特征的排序方法。一种只看方向系数，另一种看方向与缩放后证据系数的欧氏长度。两者都乘以拟合文档频率的 0.35 次方。输出两个分数，方向为零时归中立，半宽最低为零。报告短回复和敌意错误，并与分母下限方案比较。
 
+[分组结果](results/order.json)中，`both` 表示两个维度一起参与编号筛选。`words` 只用单词，`ordered` 增加有序词对，`unordered` 增加无序词对。命中和误报两列统计全部回复。
+
+| 方法 | 宏 F1 | 准确率 | 短回复宏 F1 | 敌意命中 | 误报 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| floor-1024 | 0.44447 | 51.03% | 0.39703 | 208 | 555 |
+| words-1024 | 0.44064 | 50.80% | 0.36195 | 190 | 499 |
+| ordered-1024 | 0.44728 | 50.22% | 0.34974 | 222 | 565 |
+| unordered-1024 | 0.44294 | 50.09% | 0.33176 | 211 | 558 |
+| wordsboth-1024 | 0.44505 | 50.01% | 0.40945 | 228 | 595 |
+| orderedboth-1024 | 0.44236 | 50.87% | 0.36226 | 195 | 528 |
+| unorderedboth-1024 | 0.45047 | 51.16% | 0.33709 | 204 | 505 |
+
+只按方向排序时，有序词对相对无序词对变化 +0.00434 [−0.00531, +0.01395]。两个维度共同排序时，差值为 −0.00811 [−0.01827, +0.00148]。两种差值都没有显示出稳定的顺序优势。总体宏 F1 最高的方案在 90 条敌意短回复中仅命中 4 条，低于基准的 28 条。
+
+五折有序词对对照共保留了 304 个编号（每折单独计数）。拟合语料中有 221 个既对应单词又对应词对，只有 37 个只对应词对。计数无法说明某次碰撞对结果是好是坏。
+
 ## 复现实验
 
 以下命令将汇总结果输出到终端，不改动训练检查点。可加 `--workers 1` 降低内存需求。
@@ -169,6 +185,7 @@
 .tone/env/bin/python -m research.vectors --word-band
 .tone/env/bin/python -m research.vectors --floors
 .tone/env/bin/python -m research.vectors --teachers
+.tone/env/bin/python -m research.vectors --order
 ```
 
 ```powershell
@@ -183,4 +200,5 @@
 .\.tone\env\Scripts\python.exe -m research.vectors --word-band
 .\.tone\env\Scripts\python.exe -m research.vectors --floors
 .\.tone\env\Scripts\python.exe -m research.vectors --teachers
+.\.tone\env\Scripts\python.exe -m research.vectors --order
 ```
