@@ -1,0 +1,180 @@
+"""Matched, discussion-grouped comparison of scalar and vector codebooks."""
+import argparse
+from concurrent.futures import ProcessPoolExecutor
+from hashlib import sha256
+import json
+import multiprocessing
+from pathlib import Path
+import sys
+
+import numpy as np
+from threadpoolctl import threadpool_limits
+
+from benchmarks import iac, threeway
+from benchmarks.evaluate import LABELS
+from discovery import train
+from discovery.frontier import axes, engine, features, linear, pareto, vector_codec
+from research import estimates
+from research.frontier import partition
+
+CAPS = (1024, 4096)
+LENGTHS = (0, 1, 24)
+SIZES = (48, 80, 112, 144, 256, 768)
+MODES = vector_codec.MODES
+BASELINE = "release-refit"
+
+
+def configurations():
+    for kind in vector_codec.KINDS:
+        if kind == "trigram":
+            for width in (375, 509, 1021, 2039):
+                yield kind, width, 2048.
+        else:
+            for width in (4096, 65536):
+                yield kind, width, 256.
+
+
+def release_refit(fit, search):
+    """Fix round 345618's settings. Refit both sets of weights and the cuts."""
+    texts = tuple(r.text for r in fit + search)
+    y, n = linear.targets(fit), len(fit)
+    x = features.Corpus(texts, "trigram").counts(375)
+    w = engine.quantize(linear.fit_ridge(x[:n], y, False, 3579.93415), 4, 1.)
+    z = features.Corpus(texts, "word-trim").counts(features.ID_SPACE)
+    words, = linear.indexed_tables(z[:n], y, False, 42.56561, sizes=(24,))
+    extra = dict(weights=words, alpha=42.56561, residual=False, scale=4)
+    signal = x[n:] @ w * 4 + z[n:] @ engine.weight_vector(features.WORD_COUNTS, words)
+    lengths = np.array([len(r.text.split()) for r in search])
+    programs = engine.additive_programs(features.Map("trigram", 375, False), w.tolist(), 4, 3579.93415,
+                                        signal.astype(np.int64), linear.targets(search), lengths, extra)
+    return min((p for p in programs if p.params["tree"] != "score"), key=engine.rank)
+
+
+def select(fit, search):
+    """Outer replies and the original development group are unavailable here."""
+    limit = max(CAPS) - engine.RELEASE_COST
+    fronts = {mode: pareto.Frontier(limit) for mode in MODES}
+    texts = tuple(r.text for r in fit + search)
+    lengths = np.array([len(r.text.split()) for r in search])
+    truth = linear.targets(search)
+    floating = {}
+    for kind, width, alpha in configurations():
+        corpus = engine._corpus(texts, kind)
+        batches = axes.search(corpus, fit, search, kind=kind, width=width, alpha=alpha, modes=MODES,
+                              sizes=SIZES, gains=(.5,), lengths=LENGTHS, limit=limit)
+        for mode, batch in batches.items():
+            fronts[mode].extend(batch.points())
+        # Unbounded controls retain all eligible coordinates at float precision.
+        keep, _, w, b = axes.projection(corpus, fit, kind, width, alpha, 1., False)
+        w[:, 1] *= .5
+        sums = b[:, keep] @ w
+        for mode, cols in (("float-line", 1), ("float-pair", 2)):
+            for length in LENGTHS:
+                values = sums[:, :cols]
+                if length:
+                    values = 16 * values / (lengths[:, None] + length)
+                evidence = values[:, 1] if cols == 2 else 0
+                f1, shift, cut = axes.calibrate(values[:, 0], evidence, truth)
+                if mode not in floating or floating[mode][0]["search"] < f1:
+                    record = dict(kind=kind, width=width, alpha=alpha, length=length, search=f1,
+                                  cuts=[shift, cut], coordinates=len(keep))
+                    floating[mode] = record, keep, w[:, :cols]
+    winners = {BASELINE: release_refit(fit, search)}
+    for cap in CAPS:
+        for mode in MODES:
+            winners[f"{mode}-{cap}"] = fronts[mode].at(cap-engine.RELEASE_COST)
+    return winners, floating
+
+
+def evaluate(selected, search, score):
+    """Verify every selected release in isolated Python before counting its decisions."""
+    winners, floating = selected
+    texts = tuple(r.text for r in search + score)
+    actual = [r.label() for r in search]
+    outputs, records = {}, {}
+    cache = {}
+    for name, p in winners.items():
+        source = engine.rebuild(p.params)
+        size = len(source.encode())
+        cap = 1024 if name == BASELINE else int(name.split("-")[1])
+        if size > cap or source != engine.release(p.source):
+            raise ValueError("Unreproducible candidate or unexpected size")
+        if source not in cache:
+            labels = engine.predict_source(source, (*texts, "", "  "))
+            if labels[-2:] != ["neutral", "neutral"] or labels[:-2] != engine.validation_labels(p.params, texts):
+                raise ValueError("Standalone and batch predictions differ")
+            cache[source] = labels[:-2]
+        labels = cache[source]
+        params = p.params
+        records[name] = dict(bytes=size, sha256=sha256(source.encode()).hexdigest(), search=p.score,
+                             **params["mapping"], size=params.get("size"), length=params.get("length"),
+                             cuts=params.get("cuts", [params.get("lo"), params.get("hi")]))
+        outputs[name] = labels
+    for name, (record, keep, w) in floating.items():
+        x = features.Corpus(texts, record["kind"]).counts(record["width"])
+        values = x[:, keep] @ w
+        if record["length"]:
+            values = 16 * values / (np.array([len(t.split()) for t in texts])[:, None] + record["length"])
+        outputs[name] = [LABELS[i] for i in axes.decisions(values, *record["cuts"])]
+        records[name] = record
+    for name, labels in outputs.items():
+        observed = threeway.summary(threeway.confusion(actual, labels[:len(search)]))["macro_f1"]
+        if abs(observed - records[name]["search"]) > 1e-12:
+            raise ValueError(f"Inner score mismatch for {name}")
+        outputs[name] = labels[len(search):]
+    return outputs, records
+
+
+def fold_job(task):
+    i, directory, rows = task
+    fit, search, score = partition(rows, i)
+    with threadpool_limits(limits=1):
+        selected = select(axes.annotate(fit, directory), search)
+        result = evaluate(selected, search, score)
+    print(f"Completed fold {i}", file=sys.stderr, flush=True)
+    return result
+
+
+def summarize(rows, outputs):
+    truth = [r.label() for r in rows]
+    groups = [r.discussion for r in rows]
+    draws = estimates.bootstrap(groups, truth, outputs)
+    models = {}
+    for name, predictions in outputs.items():
+        result = threeway.summary(threeway.confusion(truth, predictions))
+        models[name] = dict(matrix=result["matrix"], macro_f1=result["macro_f1"], accuracy=result["accuracy"])
+    pairs = [("pair-1024", "line-1024"), ("pair-1024", "grid-1024"), ("multi-1024", "pair-1024"),
+             ("pair-1024", BASELINE), ("multi-1024", BASELINE), ("float-pair", "float-line")]
+    pairs.extend((f"{m}-4096", f"{m}-1024") for m in MODES)
+    diffs = {}
+    for a, b in pairs:
+        diffs[f"{a} - {b}"] = dict(delta=models[a]["macro_f1"] - models[b]["macro_f1"],
+                                    ci95=np.percentile(draws[a]-draws[b], [2.5, 97.5]).tolist())
+    return dict(n=len(rows), discussions=len(set(groups)), models=models, paired=diffs)
+
+
+def run(directory, workers):
+    rows = iac.load(directory)[0]["train"]
+    if len(rows) != 6157:
+        raise ValueError("Expected the pinned IAC training partition")
+    tasks = [(i, directory, rows) for i in range(5)]
+    if workers == 1:
+        folds = list(map(fold_job, tasks))
+    else:
+        with ProcessPoolExecutor(max_workers=min(workers, 5), mp_context=multiprocessing.get_context("spawn")) as pool:
+            folds = list(pool.map(fold_job, tasks))
+    ordered = [r for i in range(5) for r in partition(rows, i)[2]]
+    outputs = {name: [v for predictions, _ in folds for v in predictions[name]] for name in folds[0][0]}
+    short = [i for i, r in enumerate(ordered) if len(r.text.split()) <= 10]
+    return dict(folds=[record for _, record in folds], all=summarize(ordered, outputs),
+                short=summarize([ordered[i] for i in short], {k: [v[i] for i in short] for k, v in outputs.items()}),
+                bootstrap=dict(unit="discussion", draws=estimates.DRAWS, seed=estimates.SEED),
+                labels=LABELS, predictions_sha256=sha256(json.dumps(outputs, sort_keys=True).encode()).hexdigest())
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data", type=Path, default=train.HOME / "data")
+    parser.add_argument("--workers", type=train.positive, default=min(5, train.available_cpus()))
+    args = parser.parse_args()
+    print(json.dumps(run(args.data, args.workers), indent=2, sort_keys=True, allow_nan=False))

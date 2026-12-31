@@ -11,7 +11,7 @@ import numpy as np
 
 from benchmarks.evaluate import LABELS
 from benchmarks.threeway import confusion, summary
-from discovery.frontier import formulas
+from discovery.frontier import axes, formulas, vector_codec
 from discovery.frontier.encoding import complete, quantize, shortest
 from discovery.frontier.features import Corpus, ID_SPACE, INDEXED, KINDS, Map, WORD_COUNTS
 from discovery.frontier.linear import BITS, CLIPPING, fit_ridge, indexed_tables, targets
@@ -28,7 +28,7 @@ INITIAL = (("bigram", 383, False), ("char3", 509, True), ("letter", 97, False),
 
 # Each process sees the same texts over many rounds. Cache only input-derived
 # features, never fitted weights, validation scores or mutable count matrices.
-_corpus = lru_cache(maxsize=len(set(KINDS + INDEXED)))(Corpus)
+_corpus = lru_cache(maxsize=len(set(KINDS + INDEXED + vector_codec.KINDS)))(Corpus)
 _columns = lru_cache(maxsize=2)(formulas.columns)
 _validation = lru_cache(maxsize=4)(Corpus)
 
@@ -59,6 +59,8 @@ def expression(prefix, tree):
 
 def rebuild(recipe):
     """Reconstruct only from numeric data and whitelisted grammar tokens."""
+    if "axes" in recipe:
+        return release(vector_codec.render(recipe))
     mapping = Map(**recipe["mapping"])
     if "rate" in recipe.get("correction", {}) and recipe["tree"] != formulas.ROOT:
         raise ValueError("Rate normalization requires an additive margin")
@@ -323,6 +325,8 @@ def fit_length_budget(bases, search, rate):
 
 def validation_labels(recipe, texts):
     """Reuse the same tokenization for all validation passes on a map."""
+    if "axes" in recipe:
+        return axes.labels(recipe, _validation(texts, recipe["mapping"]["kind"]), texts)
     sums = margin(recipe, texts)
     try:
         values = formulas.values(recipe["tree"], dict(_columns(texts), score=sums))

@@ -1,5 +1,6 @@
 """Deterministic, data-independent feature maps shared by fitting and one-file export."""
 from dataclasses import dataclass
+from itertools import chain
 import zlib
 
 import numpy as np
@@ -33,6 +34,13 @@ def hashes(text, kind):
         return (zlib.crc32(w.encode()) for w in text.split())
     if kind == "word-trim":
         return (zlib.crc32(w.strip(PUNCTUATION).encode()) for w in text.split())
+    if kind in ("prefix3", "prefix4"):
+        size = int(kind[-1])
+        return (zlib.crc32(w.strip(PUNCTUATION)[:size].encode()) for w in text.split())
+    if kind == "word-pair":
+        words = [w.strip(PUNCTUATION) for w in text.split()]
+        pairs = (a + " " + b for a, b in zip(words, words[1:]))
+        return (zlib.crc32(w.encode()) for w in chain(words, pairs))
     if kind == "word-sum":
         return (sum(w.encode()) for w in text.split())
     raise ValueError(f"Unknown feature family: {kind}")

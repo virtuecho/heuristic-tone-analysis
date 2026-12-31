@@ -1,0 +1,191 @@
+"""Learn direction and non-neutral evidence with a shared four-bit feature index."""
+from dataclasses import dataclass
+
+import numpy as np
+from sklearn.linear_model import Ridge
+
+from benchmarks import iac
+from benchmarks.evaluate import LABELS
+from discovery.frontier.linear import balanced, targets
+from discovery.frontier.pareto import Frontier, Program
+from discovery.frontier.vector_codec import render
+
+
+@dataclass(frozen=True)
+class RatedReply(iac.Response):
+    auxiliary: tuple
+
+
+def annotate(rows, directory):
+    """Join two pinned survey columns only to rows assigned to fitting."""
+    columns = [iac.table(directory, "qr_averages.csv", name) for name in ("agreement", "attack")]
+    return [RatedReply(**vars(r), auxiliary=tuple(float(col[r.discussion, r.key]) for col in columns))
+            for r in rows]
+
+
+def fit(x, rows, alpha, balance, auxiliary):
+    y = targets(rows)
+    # For class indicators F,N,H, D = F-H and E = F+H-2N. Then E+D
+    # and E-D are twice the two class margins relative to neutral.
+    response = np.column_stack((1 - y, 1 - 3 * (y == 1)))
+    if auxiliary:
+        survey = np.array([r.auxiliary for r in rows])
+        survey = (survey - survey.mean(axis=0)) / np.maximum(survey.std(axis=0), 1e-9)
+        response = np.column_stack((response, survey))
+    counts = np.asarray(x.sum(axis=1)).ravel()
+    weight = balanced(y)**balance * np.minimum(1., 100 / np.maximum(counts, 1))
+    model = Ridge(alpha=alpha, solver="lsqr", tol=1e-5, max_iter=200)
+    return model.fit(x, response, sample_weight=weight).coef_.T
+
+
+def cluster(points, importance, size):
+    """Deterministic weighted Lloyd iterations, with code zero fixed at the origin."""
+    centers = np.zeros((size, points.shape[1]))
+    distances = (points**2).sum(axis=1)
+    for i in range(1, size):
+        centers[i] = points[np.argmax(importance * distances)]
+        distances = np.minimum(distances, ((points - centers[i])**2).sum(axis=1))
+    previous = None
+    for _ in range(12):
+        errors = (points[:, None] - centers[None, :])**2
+        codes = errors.sum(axis=2).argmin(axis=1)
+        if np.array_equal(previous, codes):
+            break
+        previous = codes
+        mass = np.bincount(codes, importance, minlength=size)
+        sums = np.zeros_like(centers)
+        np.add.at(sums, codes, points * importance[:, None])
+        live = mass > 0
+        live[0] = False
+        centers[live] = sums[live] / mass[live, None]
+    return codes, centers
+
+
+def quantized(weights, frequency, mode, gain):
+    """Compare scalar, split 2+2-bit and joint 4-bit assignments on the same IDs."""
+    dims = {"line": 1, "grid": 2, "pair": 2, "multi": 4}[mode]
+    if weights.shape[1] < dims:
+        raise ValueError("Missing auxiliary targets")
+    points = weights[:, :dims].copy()
+    if dims > 1:
+        points[:, 1] *= gain
+    if dims > 2:
+        points[:, 2:] *= 0.5
+    importance = np.sqrt(frequency)
+    if mode == "grid":
+        a, x = cluster(points[:, :1], importance, 4)
+        b, y = cluster(points[:, 1:], importance, 4)
+        codes = a * 4 + b
+        centers = np.column_stack((np.repeat(x, 4), np.tile(y.ravel(), 4)))
+    else:
+        codes, centers = cluster(points, importance, 16)
+    # The auxiliary axes affect which features share a code. No survey response
+    # or auxiliary prediction is required in the exported two-dimensional model.
+    active = centers[:, :2]
+    book = np.rint(active.T * (127 / max(np.abs(active).max(), 1e-12))).astype(np.int64)
+    return codes, book
+
+
+def calibrate(direction, evidence, y):
+    """Choose a direction shift and an evidence threshold on search rows only."""
+    n = len(y)
+    grid = np.sort(direction)[np.linspace(0, n-1, 21, dtype=int)]
+    shifts = np.unique(np.r_[grid, 0])
+    d = direction - shifts[:, None]
+    strength = np.abs(d) + evidence
+    order = np.argsort(strength, axis=1, kind="stable")
+    ordered = np.take_along_axis(strength, order, axis=1)
+
+    def left(mask):
+        values = np.take_along_axis(np.broadcast_to(mask, order.shape), order, axis=1)
+        return np.cumsum(values, axis=1)
+
+    def right(mask):
+        counts = left(mask)
+        return counts[:, [-1]] - counts
+
+    # Each column counts all replies up to a common strength as neutral.
+    total = np.bincount(y, minlength=3)
+    neutral = np.arange(1, n + 1)
+    friendly = right(d >= 0)
+    hostile = n - neutral - friendly
+    score = (right((d >= 0) & (y == 0)) / np.maximum(total[0] + friendly, 1)
+             + left(y == 1) / (total[1] + neutral)
+             + right((d < 0) & (y == 2)) / np.maximum(total[2] + hostile, 1)) * (2 / 3)
+    # A threshold must keep equal scores together.
+    score[:, :-1][ordered[:, :-1] == ordered[:, 1:]] = -1
+    i, j = np.unravel_index(score.argmax(), score.shape)
+    return float(score[i, j]), shifts[i].item(), ordered[i, j].item()
+
+
+def normalize(values, lengths, offset):
+    if not offset:
+        return values
+    return values * 16 // (lengths[:, None] + offset)
+
+
+def decisions(values, shift, cut):
+    d = values[:, 0] - shift
+    e = values[:, 1] if values.shape[1] > 1 else 0
+    return np.where(np.abs(d) + e <= cut, 1, np.where(d < 0, 2, 0))
+
+
+def labels(recipe, corpus, texts):
+    width = recipe["mapping"]["width"]
+    if recipe["mapping"]["kind"] == "trigram":
+        codes = np.asarray(recipe["codes"])
+    else:
+        codes = np.zeros(width, dtype=int)
+        for key, code in recipe["codes"]:
+            codes[key] = code
+    weights = np.asarray(recipe["book"]).T[codes]
+    values = (corpus.counts(width) @ weights).astype(np.int64)
+    lengths = np.array([len(t.split()) for t in texts])
+    idx = decisions(normalize(values, lengths, recipe["length"]), *recipe["cuts"])
+    return [LABELS[i] if t.strip() else "neutral" for t, i in zip(texts, idx)]
+
+
+def projection(corpus, train, kind, width, alpha, balance, auxiliary):
+    matrix = corpus.counts(width)
+    n = len(train)
+    a, b = matrix[:n], matrix[n:]
+    freq = np.bincount(a.indices, minlength=width)
+    keep = np.arange(width) if kind == "trigram" else np.flatnonzero((freq >= (n+999)//1000) & (freq < n))
+    w = fit(a[:, keep], train, alpha, balance, auxiliary) if len(keep) else None
+    return keep, freq, w, b
+
+
+def search(corpus, train, search_rows, *, kind, width, alpha, modes, sizes, gains, lengths,
+           balance=1., power=.35, limit):
+    """Fit once, then measure complete candidates at multiple table sizes."""
+    results = {mode: Frontier(limit) for mode in modes}
+    keep, freq, w, b = projection(corpus, train, kind, width, alpha, balance, "multi" in modes)
+    if not len(keep):
+        return results
+    dense = kind == "trigram"
+    # Rank by direction alone so the control sees exactly the same coordinates.
+    order = np.argsort(-np.abs(w[:, 0]) * freq[keep]**power, kind="stable")
+    truth = targets(search_rows)
+    counts = np.array([len(r.text.split()) for r in search_rows])
+    for size in ((width,) if dense else sizes):
+        top = np.arange(width) if dense else np.sort(order[:size])
+        keys = keep[top]
+        valid = b[:, keys]
+        for mode in modes:
+            for gain in ((0,) if mode == "line" else gains):
+                codes, book = quantized(w[top], freq[keys], mode, gain)
+                if not book.any():
+                    continue
+                stored = codes.tolist() if dense else [[int(k), int(v)] for k, v in zip(keys, codes) if v]
+                scores = (valid @ book.T[codes]).astype(np.int64)
+                recipe = dict(mapping=dict(kind=kind, width=width, presence=False), axes=mode, alpha=alpha,
+                              power=power, balance=balance, gain=gain, size=size, codes=stored, book=book.tolist())
+                for offset in lengths:
+                    values = normalize(scores, counts, offset)
+                    e = values[:, 1] if mode != "line" else 0
+                    f1, shift, cut = calibrate(values[:, 0], e, truth)
+                    params = dict(recipe, length=offset, cuts=[shift, cut])
+                    results[mode].add(Program(render(params), f1, params))
+        if size >= len(keep):
+            break
+    return results

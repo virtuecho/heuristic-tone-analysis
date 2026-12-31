@@ -1,0 +1,76 @@
+"""Pack a learned vector lookup table and compile one standard-library predictor."""
+from base64 import b85encode
+import struct
+
+from discovery.frontier.features import PUNCTUATION
+from discovery.frontier.pareto import EMPTY_GUARD
+
+WORDS = ("word-trim", "prefix3", "prefix4", "word-pair")
+KINDS = ("trigram", *WORDS)
+MODES = ("line", "grid", "pair", "multi")
+
+
+def integer(value, low, high):
+    if type(value) is not int or not low <= value <= high:
+        raise ValueError("Invalid vector parameter")
+    return value
+
+
+def render(recipe):
+    """Render from bounded integers and fixed templates, including JSON round trips."""
+    kind = recipe["mapping"]["kind"]
+    width = integer(recipe["mapping"]["width"], 1, 65536)
+    mode = recipe["axes"]
+    if kind not in KINDS or mode not in MODES or recipe["mapping"]["presence"] is not False:
+        raise ValueError("Unknown vector model")
+    length = integer(recipe["length"], 0, 1024)
+    shift, cut = (integer(k, -2**31, 2**31 - 1) for k in recipe["cuts"])
+    book = recipe["book"]
+    dimensions = 1 if mode == "line" else 2
+    if len(book) != dimensions or any(len(row) != 16 or row[0] != 0 for row in book):
+        raise ValueError("Expected 16 codes with a zero origin")
+    payload = bytearray(integer(v, -127, 127) + 128 for row in book for v in row)
+    offset = len(payload)
+    codes = recipe["codes"]
+    if kind == "trigram":
+        if len(codes) != width:
+            raise ValueError("Incomplete vector map")
+        ids = [integer(i, 0, 15) for i in codes] + [0]
+        payload.extend(a + 16*b for a, b in zip(ids[::2], ids[1::2]))
+        imports, declaration = "", ""
+        prefix = "t=t.strip().lower().encode();"
+        lengths = "" if not length else "l=len(t.split());"
+        inputs = (f"[W[{offset}+i//2]>>(i%2*4)&15 for i in "
+                  f"((a*961+b*31+c)%{width} for a,b,c in zip(t,t[1:],t[2:]))]")
+    else:
+        narrow = width <= 4096
+        last = -1
+        for key, code in codes:
+            last = integer(key, last + 1, width - 1)
+            integer(code, 1, 15)
+            payload.extend(struct.pack("<H", key*16+code) if narrow else struct.pack("<HB", key, code))
+        imports = ",struct,zlib"
+        if narrow:
+            declaration = f"R={{i//16:i%16 for i, in struct.iter_unpack('<H',W[{offset}:])}}\n"
+        else:
+            declaration = f"R=dict(struct.iter_unpack('<HB',W[{offset}:]))\n"
+        trim = f"w.strip({PUNCTUATION!r})"
+        if kind.startswith("prefix"):
+            trim += f"[:{kind[-1]}]"
+        prefix = f"s=[{trim} for w in t.lower().split()];"
+        lengths = "" if not length else "l=len(s);"
+        words = "s+[a+' '+b for a,b in zip(s,s[1:])]" if kind == "word-pair" else "s"
+        inputs = f"[R.get(zlib.crc32(w.encode())%{width},0) for w in {words}]"
+    data = b85encode(payload).decode("ascii")
+    start = f"import base64{imports}\nW=base64.b85decode('{data}')\n" + declaration
+    guard = EMPTY_GUARD if abs(shift) > cut else ""
+    body = (lengths + prefix if kind == "trigram" else prefix + lengths) + "p=" + inputs + ";"
+    scale = f"*16//(l+{length})" if length else ""
+    if mode == "line":
+        score = f"d=sum(W[i]-128 for i in p){scale}-{shift};"
+        test = f"abs(d)>{cut}"
+    else:
+        score = f"d,e=(sum(W[i+j]-128 for i in p){scale} for j in (0,16));d-={shift};"
+        test = f"abs(d)+e>{cut}"
+    return start + "def predict(t):" + guard + body + score + (
+        f"return('neutral','friendly','hostile')[({test})*(1+(d<0))]\n")
