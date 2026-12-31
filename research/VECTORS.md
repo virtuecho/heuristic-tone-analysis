@@ -222,6 +222,10 @@ Add one categorical observation per message to the tagged word and pair model. F
 
 The planned eight-state comparison changed macro F1 by −0.00053 [−0.00986, +0.00812] against the tagged control. The [marks variant](results/states.json) produced the highest pooled macro F1, but only detected 3 of 90 hostile short replies. It lost 0.05020 short macro F1 [−0.09294, −0.00662] against the floor procedure. Overall gains do not establish better performance across lengths.
 
+### Giving short replies a separate vote
+
+For each candidate table and length adjustment, choose the two cuts using 75% overall macro F1 and 25% short macro F1 on the inner search split. Keep the original grid, the byte cap and selection by overall inner macro F1 between tables. Main comparison against the unadjusted `marks` model on short replies. Include the tagged model without style as a control, and also try equal weight for both scores. Do not use outer scores or validation labels in this choice.
+
 ## Reproduction
 
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
