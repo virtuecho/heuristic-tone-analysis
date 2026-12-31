@@ -107,3 +107,9 @@ Each command below prints an aggregate report to standard output and leaves trai
 The direction-first procedure can discard a direction before trying any width. One fold above reverted to a single adjustment. To test this, keep both published grids fixed. For each grid, compare its existing two-stage search with all disjoint pairs of one or two style tests per coordinate. Keep only nonconstant direction corrections and nonconstant, nonnegative half-widths. Count the scores interface and the empty-input guard if needed. Preserve the original weight fit, thresholds before adjustment, discussion splits, ranking and 1,024-byte cap.
 
 The primary comparison is the paired change in pooled macro-F1 for the round 685,742 grid. Repeat with round 677,954 as a sensitivity check. Report short replies, hostile detections and false alarms separately. These are exploratory comparisons on reused discussions. Evaluate the two grids as defined, without choosing a scale or model on the outer folds.
+
+## Follow-up plan for intermediate ratings
+
+Of 4,837 local fitting ratings, 1,044 lie within 0.25 of either cutoff, excluding the endpoints. Keep evaluation labels and class-balancing weights fixed. For fitting only, assign friendly mass `clip((r-0.75)/0.5, 0, 1)`, hostile mass by the same rule for −r and the remainder to neutral. This averages the hard decision over a uniform cutoff between 0.75 and 1.25. These are constructed targets, not individual reader votes.
+
+Compare four fits on the same five folds with the round 685,742 grid. Use the original hard targets, use the fractional friendly minus hostile target for both ridge tables, use fractional counts only in the style fit, or use both changes together. The primary comparison is both changes against the hard fit. Selection still uses the same inner macro-F1 and the same full file budget. Do not use the original test partition or independent reader labels.
