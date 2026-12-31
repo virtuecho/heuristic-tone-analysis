@@ -8,8 +8,8 @@ We measure the complete UTF-8 [source](../src/tone.py), including numeric weight
 
 1. Lowercase the stripped reply and encode it as UTF-8. For each overlapping three-byte window `a,b,c`, add the weight at `(961*a+31*b+c)%375` to B. Of 375 four-bit weights, 216 are nonzero. The fit uses α = 3579.93415.
 2. Split the lowercase reply on whitespace. Trim selected punctuation from both ends of each word. Sum signed eight-bit weights for the low 16 bits of CRC32 over each word's UTF-8 bytes. The fit uses α = 42.56561 and retains the 24 largest absolute coefficients. Other IDs contribute zero to M. Both maps count repeats and allow collisions.
-3. With L words, take `S = 16*(4*B+M)//(1+L)`. The previous program used the same S with fixed cutoffs. The new direction is `D = 2*S + offset`. The learned offset is 46 for neither mark, 6 for an exclamation mark alone, 78 for a digit alone, and 22 for both.
-4. Use half-width W = 90 when the first non-space character is uppercase and 82 otherwise. Return neutral if `abs(D) <= W`, friendly above the band and hostile below. This second coordinate adjusts the neutral decision. It cannot measure friendliness and hostility simultaneously or estimate confidence.
+3. With L words, take `S = 16*(4*B+M)//(1+L)`. Round 345,618 used fixed cutoffs on S. Direction is `D = 2*S + offset`. The learned offset is 46 for neither mark, 6 for an exclamation mark alone, 78 for a digit alone, and 22 for both.
+4. Use half-width W = 90 when the first non-space character is uppercase and 80 otherwise. Return neutral if `abs(D) <= W`, friendly above the band and hostile below. This second coordinate adjusts the neutral decision. It cannot measure friendliness and hostility simultaneously or estimate confidence.
 
 For “sounds good.”, B = 1, M = 0, S = 21 and D = 88. Capitalizing the first letter changes only W, enough to flip the output. “Thank you!” has B = −10 and M = 0. Its D = −422 is far outside either width. This illustrates why changing thresholds alone cannot repair all errors.
 
@@ -26,15 +26,16 @@ The original IAC FourForums [rating protocol](PROTOCOL.md) uses the mean nice–
 | 130,196 | 693 | 0.4736 | 51.6% | 100 | 209 |
 | 345,618 | 902 | 0.4861 | 52.37% | 105 | 184 |
 | 677,954 | 1,024 | 0.4933 | 53.15% | 108 | 183 |
+| 685,742 | 1,024 | 0.4939 | 53.25% | 108 | 184 |
 
-These figures use the same 2,064 development replies in 348 discussions. The last model came from a 720-round run on a copy of a round-677,651 checkpoint, seed 20261230. It won on validation after search macro-F1 of 0.4930. The selected file was 991 bytes. Exposing both coordinates through `scores=True` adds 33 bytes without changing predictions. The training compiler counts this extra cost for new two-stage programs. The original checkpoint was left in place. A new run now retries this proposal in round 14.
+The table uses 2,064 validation replies from 348 discussions. At round 775,427 the checkpoint still held the round 685,742 winner, with search macro-F1 of 0.49348 and 89,685 rounds since improvement. A fresh run retries those settings at round 14.
 
-The update changed 84 predictions, fixing 47 and losing 31. Of the 16 net correct answers, 14 came from the direction change. Adjusting the width changed only three more predictions, fixing two. The paired 95% interval for the full macro-F1 gain of 0.0072 is [−0.0012, +0.0150] over 2,000 discussion resamples. It omits selection uncertainty. Repeated validation can overstate performance.
+**Only the width changed.** When the first non-space character is not uppercase the half-width fell from 82 to 80. D is always even, so only ±82 can change the decision. All three affected replies were labeled friendly. Two moved from neutral to friendly and one from neutral to hostile. Over 2,000 paired resamples of discussions, the macro-F1 difference was +0.00055 with a 95% interval of [−0.00024, +0.00168]. This omits uncertainty from repeated selection.
 
-| Validation slice | Replies | Previous F1 | New F1 | Hostile found | False alarms |
+| Validation slice | Replies | F1 at 677,954 | F1 at 685,742 | Hostile found | False alarms |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Up to 10 words | 249 | 0.4540 | 0.4509 | 18 → 17 | 53 → 53 |
-| Longer replies | 1,815 | 0.4911 | 0.5005 | 87 → 91 | 131 → 130 |
+| Up to 10 words | 249 | 0.4509 | 0.4509 | 17 → 17 | 53 → 53 |
+| Longer replies | 1,815 | 0.5005 | 0.5011 | 91 → 91 | 130 → 131 |
 
 Only 6 of 36 [diagnostic pairs](contrasts.tsv) were both correct, unchanged. The [five-fold comparison](VECTORS.md) estimates search procedures using other splits. A larger byte limit by itself did not consistently raise performance. Independent evidence about unseen domains remains limited.
 

@@ -74,9 +74,15 @@ Against the refit, the two-stage result changed macro-F1 by +0.0067 [−0.0013, 
 
 ## Reselection with the scores interface
 
-The table above preserves the original label-only API and full CLI. The current release adds 33 bytes for `scores=True`. The [replay](results/scores.json) charges those bytes before selection. All five folds retained two stages, with files of 1,019, 1,019, 1,022, 1,022 and 1,024 bytes. Two folds changed the width features and another changed only the scale.
+The table above preserves the original label-only API and full CLI. The round 677,954 release added 33 bytes for `scores=True`. The [replay](results/scores.json) charges those bytes before selection. All five folds retained two stages, with files of 1,019, 1,019, 1,022, 1,022 and 1,024 bytes. Two folds changed the width features and another changed only the scale.
 
 Pooled macro-F1 was **0.4412**, accuracy **50.87%** and short-reply macro-F1 0.3787. The difference was +0.0081 [−0.0002, +0.0163] against the refit and +0.0048 [−0.0021, +0.0115] against the direction stage. Reselection explains the change in performance. Reading scores from a fixed model leaves its predictions unchanged.
+
+## Direct comparison of the release settings
+
+The [paired replay](results/releases.json) keeps the discussion groups fixed. Round 685,742 used smoothing 17 and scales 123, 28, 69, 86, 116 and 80. Round 677,954 keeps its original settings. Each fold relearns weights, features and boundaries. This compares procedures on reused data and cannot independently validate the selected files.
+
+The new grid scored 0.4406 macro-F1 against 0.4412 for the old grid. The paired 95% interval for the difference of −0.00061 was [−0.00649, +0.00496]. Short-reply macro-F1 fell from 0.3787 to 0.3715. One fold selected the direction-only fallback on the new grid. Four retained both stages. Both published files support the scores interface.
 
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
 
@@ -85,6 +91,7 @@ Each command below prints an aggregate report to standard output and leaves trai
 .tone/env/bin/python -m research.vectors --channels
 .tone/env/bin/python -m research.vectors --separate
 .tone/env/bin/python -m research.vectors --scores
+.tone/env/bin/python -m research.vectors --releases
 ```
 
 ```powershell
@@ -92,4 +99,5 @@ Each command below prints an aggregate report to standard output and leaves trai
 .\.tone\env\Scripts\python.exe -m research.vectors --channels
 .\.tone\env\Scripts\python.exe -m research.vectors --separate
 .\.tone\env\Scripts\python.exe -m research.vectors --scores
+.\.tone\env\Scripts\python.exe -m research.vectors --releases
 ```

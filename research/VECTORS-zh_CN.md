@@ -74,9 +74,15 @@
 
 ## 计入分数接口后重新选型
 
-上表保留了当时只返回类别的 Python 接口和完整命令行。当前正式版增加了 33 字节的 `scores=True` 接口。[复验](results/scores.json)在筛选候选之前就计入这笔开销。五折都能保留两个阶段，完整程序分别为 1,019、1,019、1,022、1,022、1,024 字节。其中两折改变了中立范围所用的特征，一折只改变了倍率。
+上表保留了当时只返回类别的 Python 接口和完整命令行。第 677,954 轮发布时增加了 33 字节的 `scores=True` 接口。[复验](results/scores.json)在筛选候选之前就计入这笔开销。五折都能保留两个阶段，完整程序分别为 1,019、1,019、1,022、1,022、1,024 字节。其中两折改变了中立范围所用的特征，一折只改变了倍率。
 
 汇总宏 F1 为 **0.4412**，准确率为 **50.87%**，短回复宏 F1 为 0.3787。相对原参数重训，宏 F1 变化为 +0.0081 [−0.0002, +0.0163]，相对只调方向则为 +0.0048 [−0.0021, +0.0115]。这次分数的变化来自重新选型。对同一个模型读取分数不会改变它的预测。
+
+## 新旧训练配置的直接比较
+
+[同折复验](results/releases.json)重用了前述讨论分组。第 685,742 轮的平滑量为 17，候选倍率为 123、28、69、86、116、80。第 677,954 轮保留原配置。每一折都重新学习权重、特征和阈值。结果衡量两个训练流程，无法独立验证已经选出的两个文件。
+
+新配置的宏 F1 为 0.4406，旧配置为 0.4412。差值 −0.00061 的配对 95% 区间为 [−0.00649, +0.00496]。短回复宏 F1 从 0.3787 降到 0.3715。新配置有一折保留了只调方向的候选，四折保留两个阶段。两个正式文件都包含分数接口。
 
 以下命令将汇总结果输出到终端，不改动训练检查点。可加 `--workers 1` 降低内存需求。
 
@@ -85,6 +91,7 @@
 .tone/env/bin/python -m research.vectors --channels
 .tone/env/bin/python -m research.vectors --separate
 .tone/env/bin/python -m research.vectors --scores
+.tone/env/bin/python -m research.vectors --releases
 ```
 
 ```powershell
@@ -92,4 +99,5 @@
 .\.tone\env\Scripts\python.exe -m research.vectors --channels
 .\.tone\env\Scripts\python.exe -m research.vectors --separate
 .\.tone\env\Scripts\python.exe -m research.vectors --scores
+.\.tone\env\Scripts\python.exe -m research.vectors --releases
 ```

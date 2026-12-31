@@ -18,8 +18,8 @@ from discovery.frontier.linear import BITS, CLIPPING, fit_ridge, indexed_tables,
 from discovery.frontier.pareto import CAPS, EMPTY_GUARD, Frontier, calibrated
 
 BUDGET = max(CAPS)
-# Round 677954's proposal, without its fitted weights or selected features.
-RELEASE_GRID = dict(smooth=18, scales=(61, 70, 107, 16, 109, 84))
+# Round 685742's proposal, without its fitted weights or selected features.
+RELEASE_GRID = dict(smooth=17, scales=(123, 28, 69, 86, 116, 80))
 CLI = """if __name__=='__main__':
  if'--train'in sys.argv[1:2]:sys.path[0]+='/..';import discovery.train as m;m.run()
  else:print(predict(' '.join(sys.argv[1:])))

@@ -22,6 +22,10 @@ LENGTHS = (0, 1, 24)
 SIZES = (48, 80, 112, 144, 256, 768)
 MODES = vector_codec.MODES
 BASELINE = "release-refit"
+# Freeze the original comparison when the live training proposal changes.
+GRID_677954 = dict(smooth=18, scales=(61, 70, 107, 16, 109, 84))
+PREVIOUS = "r677954-1024"
+CURRENT = "r685742-1024"
 
 
 def configurations():
@@ -113,11 +117,18 @@ def evaluate(selected, search, score):
 
 def select_style(fit, search, study="style"):
     base = engine.refit_tables(fit, search)
+    if study == "releases":
+        winners = {BASELINE: base}
+        for name, grid in ((PREVIOUS, GRID_677954), (CURRENT, engine.RELEASE_GRID)):
+            front = engine.style_search(fit, search, base, modes=("separate",), scores_api=True,
+                                        **grid)["separate"]
+            winners[name] = front.at(front.limit)
+        return winners, {}
     if study in ("separate", "scores"):
         # Replay the proposal grid at round 677954. Each fold must relearn
         # the features, both tables, offsets and evidence on its own data.
         fronts = engine.style_search(fit, search, base, modes=(*style.MODES, "separate"),
-                                     scores_api=study == "scores", **engine.RELEASE_GRID)
+                                     scores_api=study == "scores", **GRID_677954)
     else:
         fronts = engine.style_search(fit, search, base, signals=study == "channels")
     winners = {BASELINE: base, **{f"{mode}-1024": f.at(f.limit) for mode, f in fronts.items()}}
@@ -151,6 +162,8 @@ def summarize(rows, outputs):
         pairs.extend([("both-1024", "direction-1024"), ("both-1024", "evidence-1024")])
         if "separate-1024" in outputs:
             pairs.extend(("separate-1024", name) for name in outputs if name != "separate-1024")
+    if CURRENT in outputs:
+        pairs = [(CURRENT, PREVIOUS), (CURRENT, BASELINE), (PREVIOUS, BASELINE)]
     diffs = {}
     for a, b in pairs:
         diffs[f"{a} - {b}"] = dict(delta=models[a]["macro_f1"] - models[b]["macro_f1"],
@@ -190,5 +203,7 @@ if __name__ == "__main__":
                        help="Replay the two-stage search settings of round 677954.")
     study.add_argument("--scores", dest="adjust", action="store_const", const="scores",
                        help="Charge two-stage candidates for the optional scores interface before selection.")
+    study.add_argument("--releases", dest="adjust", action="store_const", const="releases",
+                       help="Refit the last two released search grids on the same discussions.")
     args = parser.parse_args()
     print(json.dumps(run(args.data, args.workers, args.adjust), indent=2, sort_keys=True, allow_nan=False))
