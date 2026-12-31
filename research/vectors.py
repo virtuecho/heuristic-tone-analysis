@@ -108,6 +108,8 @@ def evaluate(selected, search, score):
                              cuts=params.get("cuts", [params.get("lo"), params.get("hi")]))
         if params.get("scores_api"):
             records[name].update(scores_api=True, joint_rank=params.get("joint_rank", False))
+        if "short_cuts" in params:
+            records[name]["short_cuts"] = params["short_cuts"]
         if "style" in params:
             records[name]["style"] = params["style"]
         if is_band:
@@ -163,15 +165,15 @@ def select_teachers(fit, search, directory):
             "uncertainty-1024": refit(factors=teachers.uncertainty(fit, directory))}, {}
 
 
-def select_order(fit, search):
+def select_order(fit, search, maps=ORDER_MAPS | TAGGED_MAPS, rankings=(False, True)):
     """Control adjacency and word order while measuring both integer score axes."""
     base = engine.refit_tables(fit, search)
     winners = {FLOOR: with_floor(sequential(fit, search, base), search)}
     texts = tuple(row.text for row in fit + search)
-    for name, kind in (ORDER_MAPS | TAGGED_MAPS).items():
+    for name, kind in maps.items():
         corpus = engine._corpus(texts, kind)
         width = 2*features.ID_SPACE if kind in features.TAGGED_PAIRS else features.ID_SPACE
-        for joint_rank in (False, True):
+        for joint_rank in rankings:
             front = axes.search(corpus, fit, search, kind=kind, width=width, alpha=256.,
                                 modes=("pair",), sizes=(40, 64, 80), gains=(.5,), lengths=LENGTHS,
                                 limit=engine.BUDGET-engine.RELEASE_COST,
@@ -199,6 +201,50 @@ def pair_usage(fit, search, winners, records):
             word, pair = word_counts[ids] > 0, pairs[ids] > 0
             records[key]["ids"] = dict(words=int(sum(word & ~pair)), pairs=int(sum(pair & ~word)),
                                        both=int(sum(pair & word)))
+
+
+def select_short(fit, search):
+    """Freeze the selected tagged table, then shrink each short-reply bias."""
+    winners, _ = select_order(fit, search, {"tagged": "tagged-pair"}, (False,))
+    base = winners["tagged-1024"]
+    texts = tuple(row.text for row in search)
+    points, short = axes.coordinates(base.params, engine._corpus(texts, "tagged-pair"), texts)
+    truth = [r.label() for r in search]
+    cuts = np.array(base.params["cuts"])
+    grid = pareto.Frontier(engine.BUDGET - engine.RELEASE_COST)
+    grid.add(base)
+    fixed = {(2, 4): "halfshift", (4, 2): "halfcut", (2, 2): "halfboth"}
+    for i in range(5):
+        for j in range(5):
+            adjusted = np.trunc(cuts * [i, j] / 4).astype(int)
+            if np.array_equal(cuts, adjusted):
+                candidate = base
+            else:
+                params = dict(base.params, short_cuts=adjusted.tolist())
+                thresholds = np.where(short, adjusted[:, None], cuts[:, None])
+                idx = axes.decisions(points, *thresholds, neutral_ties=True)
+                score = threeway.summary(threeway.confusion(truth, [LABELS[k] for k in idx]))
+                candidate = pareto.Program(vector_codec.render(params), score["macro_f1"], params)
+                grid.add(candidate)
+            if (i, j) in fixed:
+                winners[fixed[i, j] + "-1024"] = candidate if candidate.size <= grid.limit else base
+    winners["tunedcuts-1024"] = grid.at(grid.limit)
+    return winners, {}
+
+
+def check_short(score, winners, result):
+    outputs, records = result
+    params = winners["tagged-1024"].params
+    codes = dict(params["codes"])
+    covered = [0, 0, 0]
+    for i, row in enumerate(score):
+        if len(row.text.split()) > 10:
+            reference = outputs["tagged-1024"][i]
+            if any(v[i] != reference for k, v in outputs.items() if k != FLOOR):
+                raise ValueError("Short adjustment changed a long reply")
+        elif any(key in codes for key in features.hashes(row.text, "tagged-pair")):
+            covered[LABELS.index(row.label())] += 1
+    records["tagged-1024"]["covered_short"] = covered
 
 
 def select_style(fit, search, study="style"):
@@ -243,6 +289,8 @@ def fold_job(task):
     with threadpool_limits(limits=1):
         if adjust == "teachers":
             selected = select_teachers(fit, search, directory)
+        elif adjust == "short":
+            selected = select_short(fit, search)
         elif adjust == "order":
             selected = select_order(fit, search)
         elif adjust:
@@ -250,6 +298,8 @@ def fold_job(task):
         else:
             selected = select(axes.annotate(fit, directory), search)
         result = evaluate(selected, search, score)
+        if adjust == "short":
+            check_short(score, selected[0], result)
         if adjust == "order":
             pair_usage(fit, search, selected[0], result[1])
         if adjust == "coverage":
@@ -287,6 +337,8 @@ def summarize(rows, outputs):
         pairs = [(name, FLOOR) for name in outputs if name != FLOOR]
         if "bigram-1024" in outputs:
             pairs.append(("bigram-1024", "unigram-1024"))
+        if "halfboth-1024" in outputs:
+            pairs.extend((name, "tagged-1024") for name in outputs if name not in (FLOOR, "tagged-1024"))
         if "ordered-1024" in outputs:
             for suffix in ("-1024", "both-1024"):
                 pairs.extend(("ordered" + suffix, control + suffix) for control in ("words", "unordered"))
@@ -353,5 +405,7 @@ if __name__ == "__main__":
                        help="Compare cross-fitted teachers and uncertainty weights to the floor procedure.")
     study.add_argument("--order", dest="adjust", action="store_const", const="order",
                        help="Compare ordered and unordered pairs with two-axis ID ranking.")
+    study.add_argument("--short", dest="adjust", action="store_const", const="short",
+                       help="Adjust the two biases for short replies on a fixed tagged table.")
     args = parser.parse_args()
     print(json.dumps(run(args.data, args.workers, args.adjust), indent=2, sort_keys=True, allow_nan=False))

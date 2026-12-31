@@ -137,7 +137,7 @@ def decisions(values, shift, cut, *, neutral_ties=False):
     return np.where(neutral, 1, np.where(d < 0, 2, 0))
 
 
-def labels(recipe, corpus, texts):
+def coordinates(recipe, corpus, texts):
     width = recipe["mapping"]["width"]
     if recipe["mapping"]["kind"] == "trigram":
         codes = np.asarray(recipe["codes"])
@@ -148,8 +148,15 @@ def labels(recipe, corpus, texts):
     weights = np.asarray(recipe["book"]).T[codes]
     values = (corpus.counts(width) @ weights).astype(np.int64)
     lengths = np.array([len(t.split()) for t in texts])
-    idx = decisions(normalize(values, lengths, recipe["length"]), *recipe["cuts"],
-                    neutral_ties=recipe.get("scores_api", False))
+    return normalize(values, lengths, recipe["length"]), (lengths > 0) & (lengths <= 10)
+
+
+def labels(recipe, corpus, texts):
+    values, short = coordinates(recipe, corpus, texts)
+    cuts = recipe["cuts"]
+    if "short_cuts" in recipe:
+        cuts = np.where(short, np.array(recipe["short_cuts"])[:, None], np.array(cuts)[:, None])
+    idx = decisions(values, *cuts, neutral_ties=recipe.get("scores_api", False))
     return [LABELS[i] if t.strip() else "neutral" for t, i in zip(texts, idx)]
 
 

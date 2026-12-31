@@ -186,6 +186,16 @@ The marker gained 0.00432 macro F1 [−0.00421, +0.01303] in the primary compari
 
 On the five held-out training folds, 73 of 90 hostile replies with at most ten words hit a retained tagged ID. Only nine were detected. Freeze each selected ordered, direction-ranked tagged model. For nonempty short replies halve the direction shift, the neutral cutoff or both, rounding toward zero. The primary contrast halves both against the frozen model on short replies. Also try choosing both multipliers independently from 0, ¼, ½, ¾ and 1 on the full inner search score. Count code bytes and fall back to the original if an adjustment does not fit. Report hostile hits and false alarms alongside macro F1. Longer replies must remain identical.
 
+| Model | Macro F1 | Accuracy | Short F1 | Hostile TP | Hostile FP |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| tagged-1024 | 0.45160 | 51.84% | 0.35960 | 198 | 485 |
+| halfshift-1024 | 0.45318 | 51.66% | 0.33624 | 203 | 496 |
+| halfcut-1024 | 0.44793 | 52.15% | 0.37598 | 203 | 502 |
+| halfboth-1024 | 0.44777 | 51.39% | 0.36615 | 208 | 540 |
+| tunedcuts-1024 | 0.45068 | 51.31% | 0.36584 | 216 | 551 |
+
+The last two columns count all replies. On short replies, halving both terms changed macro F1 by +0.00655 [−0.01947, +0.03062]. It raised hostile detections from 9 to 19 and false alarms from 41 to 96. Overall macro F1 fell by 0.00383. The tuned version detected 27 with 107 false alarms and made no changes in one fold. Each fixed adjustment fit in all five folds. We keep this as a [diagnostic](results/short.json) only.
+
 ## Reproduction
 
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
@@ -203,6 +213,7 @@ Each command below prints an aggregate report to standard output and leaves trai
 .tone/env/bin/python -m research.vectors --floors
 .tone/env/bin/python -m research.vectors --teachers
 .tone/env/bin/python -m research.vectors --order
+.tone/env/bin/python -m research.vectors --short
 ```
 
 ```powershell
@@ -218,4 +229,5 @@ Each command below prints an aggregate report to standard output and leaves trai
 .\.tone\env\Scripts\python.exe -m research.vectors --floors
 .\.tone\env\Scripts\python.exe -m research.vectors --teachers
 .\.tone\env\Scripts\python.exe -m research.vectors --order
+.\.tone\env\Scripts\python.exe -m research.vectors --short
 ```

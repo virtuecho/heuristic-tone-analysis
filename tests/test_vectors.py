@@ -154,6 +154,19 @@ class VectorTests(unittest.TestCase):
                     self.assertEqual(observed, pairs)
                     self.assertEqual(labels, engine.validation_labels(scored, texts))
 
+    def test_short_bias_preserves_blank_inputs_and_full_length_scores(self):
+        from discovery.frontier import engine
+        recipe = dict(axes="pair", mapping=dict(kind="tagged-pair", width=131072, presence=False),
+                      scores_api=True, length=0, cuts=[-9, 10], short_cuts=[-7, 5],
+                      book=[[0]*16]*2, codes=[])
+        texts = (" ", "a", "a " * 10, "a " * 11)
+        labels, scores = engine.predict_source(engine.rebuild(recipe), texts, with_scores=True)
+        self.assertEqual(labels, ["neutral", "friendly", "friendly", "neutral"])
+        self.assertEqual(scores, [[9, 10], [7, 5], [7, 5], [9, 10]])
+        self.assertEqual(engine.validation_labels(recipe, texts), labels)
+        with self.assertRaises(ValueError):
+            engine.rebuild(dict(recipe, short_cuts=[1, "invalid"]))
+
     def test_order_control_and_zero_direction_neutrality(self):
         import numpy as np
         from discovery.frontier import features, axes

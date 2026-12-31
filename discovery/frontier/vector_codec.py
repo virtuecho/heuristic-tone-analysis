@@ -28,6 +28,10 @@ def render(recipe):
         raise ValueError("Unknown vector model")
     length = integer(recipe["length"], 0, 1024)
     shift, cut = (integer(k, -2**31, 2**31 - 1) for k in recipe["cuts"])
+    if "short_cuts" in recipe:
+        if not recipe.get("scores_api") or not tagged:
+            raise ValueError("Short cuts require a tagged two-axis program")
+        short_shift, short_cut = (integer(k, -2**31, 2**31 - 1) for k in recipe["short_cuts"])
     book = recipe["book"]
     dimensions = 1 if mode == "line" else 2
     if len(book) != dimensions or any(len(row) != 16 or row[0] != 0 for row in book):
@@ -86,6 +90,12 @@ def render(recipe):
         if mode == "line":
             raise ValueError("Expected two axes for the vector scores interface")
         guard = guard.replace("return'neutral'", "return(0,0)if scores else'neutral'")
+        if "short_cuts" in recipe:
+            body += "q=0<len(s)<11;"
+            if shift != short_shift:
+                shift = f"({shift},{short_shift})[q]"
+            if cut != short_cut:
+                cut = f"({cut},{short_cut})[q]"
         score = f"d,e=(sum(W[i+j]-128 for i in p){scale} for j in (0,16));d-={shift};w=max(0,{cut}-e);"
         return start + "def predict(t,scores=False):" + guard + body + score + (
             "return(d,w)if scores else('neutral','friendly','hostile')[(abs(d)>w)*(1+(d<0))]\n")

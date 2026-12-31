@@ -186,6 +186,16 @@
 
 在五折轮流留出的训练回复中，不超过十个词的 90 条敌意回复有 73 条命中了带标记的权重，但只检出 9 条。固定每折按方向排序、保留词序的带标记模型。对非空短回复，分别尝试将方向偏移、中立阈值或两者减半，向零取整。主对照比较两者减半与固定模型的短句表现。另在完整内部搜索集上，分别从 0、¼、½、¾、1 中选择两个乘数。计算全部代码字节，超过上限时沿用原模型。除宏 F1 外记录敌意命中和误报。所有长回复的预测必须保持一致。
 
+| 模型 | 宏 F1 | 准确率 | 短句宏 F1 | 敌意命中 | 敌意误报 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| tagged-1024 | 0.45160 | 51.84% | 0.35960 | 198 | 485 |
+| halfshift-1024 | 0.45318 | 51.66% | 0.33624 | 203 | 496 |
+| halfcut-1024 | 0.44793 | 52.15% | 0.37598 | 203 | 502 |
+| halfboth-1024 | 0.44777 | 51.39% | 0.36615 | 208 | 540 |
+| tunedcuts-1024 | 0.45068 | 51.31% | 0.36584 | 216 | 551 |
+
+末两列统计全部回复。仅看短回复，两项减半后宏 F1 变化为 +0.00655 [−0.01947, +0.03062]，敌意命中从 9 条增至 19 条，误报从 41 次增至 96 次。整体宏 F1 下降 0.00383。自动搜索倍率检出 27 条、误报 107 次，其中一折沿用原始参数。所有固定调整在五折中均能装入预算。仅保留为[诊断实验](results/short.json)。
+
 ## 复现实验
 
 以下命令将汇总结果输出到终端，不改动训练检查点。可加 `--workers 1` 降低内存需求。
@@ -203,6 +213,7 @@
 .tone/env/bin/python -m research.vectors --floors
 .tone/env/bin/python -m research.vectors --teachers
 .tone/env/bin/python -m research.vectors --order
+.tone/env/bin/python -m research.vectors --short
 ```
 
 ```powershell
@@ -218,4 +229,5 @@
 .\.tone\env\Scripts\python.exe -m research.vectors --floors
 .\.tone\env\Scripts\python.exe -m research.vectors --teachers
 .\.tone\env\Scripts\python.exe -m research.vectors --order
+.\.tone\env\Scripts\python.exe -m research.vectors --short
 ```
