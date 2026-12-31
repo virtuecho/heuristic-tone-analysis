@@ -196,6 +196,10 @@ On the five held-out training folds, 73 of 90 hostile replies with at most ten w
 
 The last two columns count all replies. On short replies, halving both terms changed macro F1 by +0.00655 [−0.01947, +0.03062]. It raised hostile detections from 9 to 19 and false alarms from 41 to 96. Overall macro F1 fell by 0.00383. The tuned version detected 27 with 107 false alarms and made no changes in one fold. Each fixed adjustment fit in all five folds. We keep this as a [diagnostic](results/short.json) only.
 
+### Should fitting also divide by length?
+
+The floor procedure learns from raw counts but divides the inference sum by a length term. Test scaling each fit row by `1/max(5, words+1)` in both tables. Keep class and long-reply weights fixed. Rescale each design matrix by a single constant to preserve its weighted sum of squared entries before ridge fitting. Compare with the unchanged floor procedure on overall macro F1. Controls scale only byte triples, only words or both with an inverse square root. Refit both axes in each fold with the same search grid and byte budget. No new inference operations.
+
 ## Reproduction
 
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
