@@ -339,6 +339,33 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual(state["evaluated"], 7)
         self.assertEqual([r["population"] for r in state["recent"]], [0, 0, 0, 1, 1, 1, 1])
 
+    def test_lookahead_reuses_only_jobs_with_unchanged_inputs(self):
+        submitted = []
+
+        def submit(worker, index, seed, parents, refit):
+            submitted.append((index, len(parents)))
+            report = dict(evaluated=1, ceilings={}, population=len(parents), mode="floor-refit" if refit else "other")
+            candidate = None
+            if index == 8:
+                candidate = dict(round=9, recipe=dict(mapping={}, tree="score", alpha=1), bytes=300,
+                                 search_macro_f1=.4, validation=dict(macro_f1=.3))
+            future = Future()
+            future.set_result((report, candidate))
+            return future
+
+        with tempfile.TemporaryDirectory() as d, patch("builtins.print"), \
+                patch.object(train, "ProcessPoolExecutor") as executor, \
+                patch("discovery.frontier.engine.verify_winner"):
+            executor.return_value.submit.side_effect = submit
+            args = train.arguments(["--workers", "6", "--rounds", "6", "--run-dir", d])
+            state = checkpoint.fresh({})
+            state["rounds"] = 8
+            train.search(args, ([], [], []), state)
+            saved = checkpoint.read(d)
+        self.assertEqual(submitted, [(k, 0) for k in range(8, 14)] + [(10, 1), (11, 1)])
+        self.assertEqual([r["population"] for r in saved["recent"]], [0, 0, 1, 1, 0, 0])
+        self.assertEqual(saved["methods"]["floor-refit"]["rounds"], 1)
+
     def test_upgrade_refits_only_once_across_short_restarts(self):
         def proposal(index, *args, refit=False):
             mode = "floor-refit" if refit else "other"

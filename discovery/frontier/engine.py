@@ -513,7 +513,6 @@ def vector_round(step, rng, parents, train, search):
     rated = isinstance(train[0], axes.RatedReply)
     modes = ("pair", "grid", "pair", "multi" if rated else "pair")
     mode = modes[step % len(modes)]
-    pool = [p for p in parents if "axes" in p]
     # Paired controls change order and ranking in slot four. Slot six
     # shares a codebook with one observed writing state.
     cycle, slot = divmod(step, 8)
@@ -532,8 +531,8 @@ def vector_round(step, rng, parents, train, search):
         kind = ("prefix3", "prefix4", "trigram", "word-pair")[step]
         width, alpha = (375, 2048.) if kind == "trigram" else (4096, 256.)
         balance, power, gain = 1., .35, .5
-    elif pool and rng.random() < .55:
-        p = rng.choice(pool)
+    elif parents and rng.random() < .55:
+        p = rng.choice(parents)
         kind = p["mapping"]["kind"]
         width = p["mapping"]["width"]
         state = p.get("state")
@@ -567,26 +566,38 @@ def vector_round(step, rng, parents, train, search):
     return dict(kind=kind, width=width, presence=False), alpha, name, frontier
 
 
+def round_plan(index, parents):
+    """Select the family and the ordered subset of parents this round may read."""
+    block, slot = divmod(index - len(INITIAL), 6)
+    if block >= 0:
+        if slot == 5:
+            return "style", block, []
+        if slot in (1, 4):
+            step = 2 * block + (slot == 4)
+            if step < 4 or step % 8 in (4, 6):
+                return "vector", step, []
+            return "vector", step, [p for p in parents if "axes" in p]
+    family = "combined" if block >= 0 and slot == 3 else "scalar"
+    return family, block, [p for p in parents if "axes" not in p]
+
+
 def generation(index, seed, parents, train, search, validation, trials=96, evolve=True, *,
                refit=False, adapt_lengths=True):
     rng = random.Random(f"tone-v1:{seed}:{index}")
-    scalar = [p for p in parents if "axes" not in p]
-    block, slot = divmod(index - len(INITIAL), 6)
-    # Reserve separate rounds so a higher-scoring expression cannot hide a
-    # simpler table or a two-feature margin from the validation step.
-    if evolve and block >= 0 and slot in (1, 4):
-        mapping, alpha, mode, frontier = vector_round(2 * block + (slot == 4), rng, parents, train, search)
+    family, step, pool = round_plan(index, parents) if evolve else ("scalar", 0, [])
+    if family == "vector":
+        mapping, alpha, mode, frontier = vector_round(step, rng, pool, train, search)
         formulas_tested = 0
-    elif evolve and block >= 0 and slot == 5:
-        mapping, alpha, mode, frontier = style_round(0 if refit else block, rng, train, search,
+    elif family == "style":
+        mapping, alpha, mode, frontier = style_round(0 if refit else step, rng, train, search,
                                                     adapt_lengths=adapt_lengths)
         formulas_tested = 0
-    elif evolve and block >= 0 and slot == 3:
-        width, alpha, strength, mode = correction_proposal(scalar, rng)
+    elif family == "combined":
+        width, alpha, strength, mode = correction_proposal(pool, rng)
         mapping = asdict(Map("trigram", width, False))
         # Every third combined round measures a separate calibration. Only its
         # final program may enter validation, even if its inner score falls.
-        adjust = block % 3 == 2
+        adjust = step % 3 == 2
         if adjust:
             mode = "residual"
         frontier = combined(train, search, width, alpha, (strength,), (mode,),
@@ -596,10 +607,10 @@ def generation(index, seed, parents, train, search, validation, trials=96, evolv
             frontier = fit_length_budget(frontier, search, 32)
         formulas_tested = 0
     else:
-        spec, alpha = proposal(index, scalar if evolve else [], rng, indexed=evolve)
+        spec, alpha = proposal(index, pool, rng, indexed=evolve)
         mapping = asdict(spec)
         mode = "indexed" if spec.indexed else "dense"
-        frontier, formulas_tested = explore(spec, alpha, train, search, rng, scalar, evolve,
+        frontier, formulas_tested = explore(spec, alpha, train, search, rng, pool, evolve,
                                             0 if spec.indexed else trials)
     winner = frontier.at(BUDGET - RELEASE_COST)
     report = dict(mapping=mapping, alpha=alpha, mode=mode, formulas=formulas_tested,

@@ -1,6 +1,6 @@
 """Continuous, resumable local search for the single tone predictor."""
 import argparse
-from collections import Counter, defaultdict, deque
+from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import ExitStack
 from hashlib import sha256
@@ -324,7 +324,7 @@ def search(args, groups, state):
     limit = state["rounds"] + args.rounds if args.rounds else None
     started = time.monotonic()
     print(f"Search workers: {workers}. Ctrl+C stops without changing tone.py.", flush=True)
-    pending = deque()
+    pending = {}
     window = 2 * workers if state["parents"] else workers
     # Replay once, at the first scheduled style slot after an upgrade. Only
     # the existence of a completed round matters, never its validation score.
@@ -344,21 +344,26 @@ def search(args, groups, state):
                 report, candidate = engine.generation(index, args.seed, parents, *groups, refit=index == refit_at)
             else:
                 count = window if limit is None else min(window, limit - index)
-                for offset in range(len(pending), count):
-                    step = index + offset
-                    pending.append(submit_round(next(slots), step, args.seed, parents, step == refit_at))
-                report, candidate = pending.popleft().result()
+                for step in range(index, index + count):
+                    if step not in pending:
+                        pool = engine.round_plan(step, parents)[2]
+                        future = submit_round(next(slots), step, args.seed, pool, step == refit_at)
+                        pending[step] = pool, future
+                _, ready = pending.pop(index)
+                report, candidate = ready.result()
             improved = checkpoint.advance(state, report, candidate, time.monotonic() - tick)
             if improved:
                 engine.verify_winner(candidate, groups[2])
             checkpoint.save(args.run_dir, state)
             if improved or state["rounds"] % 20 == 0 or state["rounds"] == 1:
                 status(state, args.run_dir)
-            # Later rounds are valid only if they started with the same parents as serial search.
+            # Retain work only when the entire ordered input population for
+            # that round is identical to what a serial run would now use.
             if parents != state["parents"]:
-                for future in pending:
-                    future.cancel()
-                pending.clear()
+                for step, (prior, future) in list(pending.items()):
+                    if prior != engine.round_plan(step, state["parents"])[2]:
+                        future.cancel()
+                        del pending[step]
                 window = 1
             else:
                 # Keep faster workers busy when an earlier, slower round blocks saving.

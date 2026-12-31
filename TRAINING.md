@@ -65,6 +65,8 @@ The [trainer](discovery/train.py) fits weights on 4,837 replies, selects formula
 
 After eight initial maps each six-round cycle reserves two rounds for [vector tables](research/VECTORS.md), one for conditional decisions, one for sparse words and one for combined byte and word scores. The remaining round can evolve expressions. Custom data follows the same schedule. Parallel workers send results in round order. Before saving an improved winner the coordinator verifies its predictions in isolated standard-library Python. A verification failure leaves the previous checkpoint intact.
 
+When the parent list changes, workers can keep a pending result if its round would receive exactly the same ordered inputs in serial training. The coordinator resubmits affected rounds and still saves results in order. Changing the number of workers on resume uses the same checkpoint.
+
 Starting at round 22, one in eight vector rounds reserves a bit to distinguish words from adjacent pairs. It alternates ordered and sorted pairs, with IDs ranked by direction alone or by both axes. New vector candidates include the public scores interface in their byte cost. Earlier recipes still rebuild with their original interface.
 
 Round 28 and every eighth vector round after it give each message one more lookup in the shared table of 16 vectors. The trainer rotates through `marks` (question and exclamation marks), `surface` (exclamation mark, digits, initial uppercase) and `brief` (question mark and length up to ten words). You can see these families in `--status`. Their short-reply recall can be poor, so check both length groups with `--review`.
