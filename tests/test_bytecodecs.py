@@ -4,6 +4,27 @@ import unittest
 
 @unittest.skipUnless(find_spec("scipy"), "Install optional research packages")
 class CodecTests(unittest.TestCase):
+    def test_checkpoint_preserves_the_verified_compressed_stream(self):
+        import json
+        import zlib
+        from unittest.mock import patch
+        from discovery.frontier import encoding, engine
+
+        recipe = dict(mapping=dict(kind="trigram", width=375, presence=False), bits=4,
+                      weights=[0, 1, 2, -1, -2]*75, codec="deflate", tree="score", lo=-1, hi=1)
+        source = engine.rebuild(recipe)
+        saved = json.loads(json.dumps(encoding.portable_recipe(recipe)))
+        self.assertNotIn("deflate", recipe)
+        other = zlib.compress(zlib.decompress(bytes(saved["deflate"])), 0)
+        with patch.object(encoding.zlib, "compress", return_value=other):
+            self.assertNotEqual(engine.rebuild(recipe), source)
+            self.assertEqual(engine.rebuild(saved), source)
+            self.assertEqual(encoding.portable_recipe(saved), saved)
+        for stream in (saved["deflate"][:-1], saved["deflate"]+[0], list(zlib.compress(b"wrong")),
+                       list(zlib.compress(b"x"*10000)), [True], [-1], "invalid"):
+            with self.assertRaises(ValueError):
+                engine.rebuild(dict(saved, deflate=stream))
+
     def test_features_and_all_codecs_have_exact_parity(self):
         import numpy as np
         from discovery.frontier.encoding import body, complete, tables

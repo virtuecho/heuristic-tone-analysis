@@ -6,7 +6,7 @@ import zlib
 
 import numpy as np
 
-from discovery.frontier.features import ID_SPACE, WORD_COUNTS
+from discovery.frontier.features import ID_SPACE, Map, WORD_COUNTS
 
 
 # Python's bytes repr escapes a NUL, so it cannot collide with any literal payload.
@@ -30,7 +30,40 @@ def quantize(weights, bits, clipping):
     return np.rint(weights * peak / bound).clip(-peak, peak).astype(np.int8)
 
 
-def tables(weights, bits):
+def packed_weights(q, bits):
+    if bits not in (2, 4, 8):
+        raise ValueError("Expected 2, 4 or 8 bits")
+    block = 8 // bits
+    peak = 2 ** (bits - 1) - 1
+    values = np.pad(q + peak, (0, -len(q) % block)).reshape(-1, block)
+    return bytes((values @ (1 << (bits * np.arange(block)))).astype("u1"))
+
+
+def portable_recipe(recipe):
+    """Keep the selected zlib stream stable across compressor implementations."""
+    if recipe.get("codec") != "deflate" or "deflate" in recipe:
+        return recipe
+    packed = packed_weights(np.asarray(recipe["weights"], dtype=int), recipe["bits"])
+    return dict(recipe, deflate=list(zlib.compress(packed, 9)))
+
+
+def checked_stream(saved, packed):
+    if saved is None:
+        return zlib.compress(packed, 9)
+    if not isinstance(saved, list) or len(saved) > 1024 or any(type(x) is not int for x in saved):
+        raise ValueError("Invalid compressed weight data")
+    stream = bytes(saved)
+    decoder = zlib.decompressobj()
+    try:
+        decoded = decoder.decompress(stream, len(packed) + 1)
+    except zlib.error as exc:
+        raise ValueError("Invalid compressed weight data") from exc
+    if decoded != packed or not decoder.eof or decoder.unused_data:
+        raise ValueError("Compressed weight data does not match the numeric recipe")
+    return stream
+
+
+def tables(weights, bits, *, deflate=None):
     """Yield interchangeable codecs. The caller accounts for shared imports."""
     q = np.asarray(weights, dtype=int)
     peak = 2 ** (bits - 1) - 1
@@ -47,14 +80,13 @@ def tables(weights, bits):
         data = bytes(trits.astype("u1"))
         yield Table("trits", (), f"W={data!r}\n", f"W[{SLOT}//4]//3**({SLOT}%4)%3-1")
     block = 8 // bits
-    values = np.pad(q + peak, (0, -len(q) % block)).reshape(-1, block)
-    packed = bytes((values @ (1 << (bits * np.arange(block)))).astype("u1"))
+    packed = packed_weights(q, bits)
     lookup = (f"(W[{SLOT}//{block}]>>({SLOT}%{block}*{bits})&{2*peak+1})-{peak}"
               if block > 1 else f"W[{SLOT}]-{peak}")
     yield Table("bits", (), f"W={packed!r}\n", lookup)
     encoded = base64.b85encode(packed).decode()
     yield Table("base85", ("base64",), f"W=base64.b85decode('{encoded}')\n", lookup)
-    compressed = base64.b85encode(zlib.compress(packed, 9)).decode()
+    compressed = base64.b85encode(checked_stream(deflate, packed)).decode()
     yield Table("deflate", ("base64", "zlib"),
                 f"W=zlib.decompress(base64.b85decode('{compressed}'))\n", lookup)
 
@@ -113,14 +145,27 @@ def body(mapping, table, correction=None):
     return start + "def predict(t):" + prefix + "n=" + total
 
 
-def shortest(mapping, weights, bits, *, correction=None):
+def shortest(mapping, weights, bits, *, correction=None, codec=None, deflate=None):
+    if deflate is not None and codec != "deflate":
+        raise ValueError("Unexpected compressed weights")
     if mapping.indexed:
+        if codec not in (None, "indexed"):
+            raise ValueError("Invalid indexed codec")
         table = indexed_table(weights, bits)
         return body(mapping, table, correction), table.codec
     if len(weights) != mapping.width:
         raise ValueError("Must supply one weight per bucket")
-    candidates = [(body(mapping, t, correction), t.codec) for t in tables(weights, bits)]
+    candidates = [(body(mapping, t, correction), t.codec)
+                  for t in tables(weights, bits, deflate=deflate) if codec is None or codec == t.codec]
+    if not candidates:
+        raise ValueError("Invalid weight codec")
     return min(candidates, key=lambda pair: len(pair[0].encode()))
+
+
+def restore_prefix(recipe):
+    return shortest(Map(**recipe["mapping"]), recipe["weights"], recipe["bits"],
+                    correction=recipe.get("correction"), codec=recipe.get("codec"),
+                    deflate=recipe.get("deflate"))[0]
 
 
 def complete(prefix, lo, hi):

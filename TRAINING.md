@@ -27,7 +27,7 @@ The coordinator commits each completed round in order by atomically replacing **
 
 ## Another computer
 
-1. Stop the source run. Back up the JSON file. Git ignores `.tone/`, so a clone alone starts fresh.
+1. Stop the source run. Back up the JSON file. Git ignores `.tone/`, so a clone alone starts fresh. For an older checkpoint, first finish one round with this version on the source computer. The save includes the original compressed bytes for zlib-based winners. The destination verifies them against the numeric weights before rebuilding.
 2. Check out the same code on the destination. Run setup there to build a native environment. Leave the original virtual environment on the source computer.
 3. Create `.tone/run` if needed and copy just `checkpoint.json` into it. Preserve any existing run separately. Copy any custom TSV files and keep the same seed.
 4. Check status, then resume. A changed data signature, seed, byte budget or irreproducible winner stops the run before saving. Use a separate directory for incompatible experiments. Machine-dependent numerical libraries can affect later proposals.

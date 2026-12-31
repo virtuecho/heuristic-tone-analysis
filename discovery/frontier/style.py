@@ -6,8 +6,7 @@ import numpy as np
 
 from benchmarks.evaluate import LABELS
 from discovery.frontier.axes import decisions
-from discovery.frontier.encoding import shortest
-from discovery.frontier.features import Map
+from discovery.frontier.encoding import restore_prefix
 from discovery.frontier.linear import targets
 from discovery.frontier.pareto import EMPTY_GUARD, Frontier, Program
 from discovery.frontier.vector_codec import integer
@@ -72,8 +71,7 @@ def points(lo, hi, d, e, mode, scale):
 def prefix(recipe):
     if tuple(recipe["tree"]) != ("ratio", "score", "words"):
         raise ValueError("Expected the length-normalized base")
-    body, _ = shortest(Map(**recipe["mapping"]), recipe["weights"], recipe["bits"],
-                       correction=recipe.get("correction"))
+    body = restore_prefix(recipe)
     return body.replace("def predict(t):", "def predict(t):s=t.strip();", 1) + ";n=n*16//(len(s.split())+1);"
 
 

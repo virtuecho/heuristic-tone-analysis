@@ -12,7 +12,7 @@ import numpy as np
 from benchmarks.evaluate import LABELS
 from benchmarks.threeway import confusion, summary
 from discovery.frontier import axes, formulas, style, vector_codec
-from discovery.frontier.encoding import complete, quantize, shortest
+from discovery.frontier.encoding import complete, portable_recipe, quantize, restore_prefix, shortest
 from discovery.frontier.features import Corpus, ID_SPACE, INDEXED, KINDS, Map, WORD_COUNTS
 from discovery.frontier.linear import BITS, CLIPPING, fit_ridge, indexed_tables, targets
 from discovery.frontier.pareto import CAPS, EMPTY_GUARD, Frontier, calibrated
@@ -65,11 +65,9 @@ def rebuild(recipe):
         return release(vector_codec.render(recipe))
     if "style" in recipe:
         return release(style.render(style.prefix(recipe), recipe["style"]))
-    mapping = Map(**recipe["mapping"])
     if "rate" in recipe.get("correction", {}) and recipe["tree"] != formulas.ROOT:
         raise ValueError("Rate normalization requires an additive margin")
-    prefix, _ = shortest(mapping, recipe["weights"], recipe["bits"], correction=recipe.get("correction"))
-    prefix = expression(prefix, recipe["tree"])
+    prefix = expression(restore_prefix(recipe), recipe["tree"])
     lo, hi = recipe["lo"], recipe["hi"]
     if not lo < 0 <= hi:
         prefix = prefix.replace("def predict(t):", "def predict(t):" + EMPTY_GUARD, 1)
@@ -514,7 +512,7 @@ def generation(index, seed, parents, train, search, validation, trials=96, evolv
     if predicted is None:
         predicted = labels[len(search):-2]
     quality = summary(confusion([r.label() for r in validation], predicted))
-    candidate = dict(recipe=winner.params, round=index + 1, bytes=len(source.encode()),
+    candidate = dict(recipe=portable_recipe(winner.params), round=index + 1, bytes=len(source.encode()),
                      sha256=sha256(source.encode()).hexdigest(), search_macro_f1=search_score,
                      validation=quality)
     return report, candidate

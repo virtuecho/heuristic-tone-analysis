@@ -268,7 +268,9 @@ def train(args):
         elif state["signature"] != identity:
             raise ValueError("Training data, seed or budget changed. Use a new --run-dir.")
         if state["best"]:
-            model = engine.rebuild(state["best"]["recipe"])
+            best = state["best"]
+            best["recipe"] = engine.portable_recipe(best["recipe"])
+            model = engine.rebuild(best["recipe"])
             if sha256(model.encode()).hexdigest() != state["best"]["sha256"]:
                 raise ValueError("Saved model cannot be reproduced by this build. Use a new --run-dir.")
         print(f"Local training. Checkpoint: {directory / checkpoint.NAME}", flush=True)
