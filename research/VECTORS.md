@@ -235,6 +235,12 @@ For each candidate table and length adjustment, choose the two cuts using 75% ov
 
 The [25% short vote](results/subgroup.json) changed short macro F1 by +0.00613 [−0.00854, +0.02009] for the marks model, still detecting 3 of 90 hostile short replies. Overall macro F1 changed by −0.00750 [−0.01441, −0.00045]. Equal weights raised short detections to 14 with 67 false alarms. We keep the overall objective for automatic search.
 
+### Can a different rounding rule preserve the learned scores?
+
+[Nagel et al. (2020)](https://proceedings.mlr.press/v119/nagel20a.html) studied adaptive rounding of neural networks. Here we can evaluate a quadratic error directly for a linear score. Use the fixed 375-bucket fit and the original four-bit scale. Let `r` be the difference between an integer table and its floating-point target in those units. Let `G` be the weighted, centered Gram matrix of fitting counts, with the same row weights as ridge. Start from nearest rounding and repeatedly take the single integer coordinate change that reduces `rᵀ(G + αI)r` most. Stop at a local minimum or 375 changes. Keep all entries in [−7, 7].
+
+Compare to strict nearest rounding on pooled macro F1. A second arm sets α to zero for rounding only. Keep the word table, score API, complete byte cap, two-stage calibration and length grid. Fall back to the strict control if no scored program fits. Measure the quadratic loss reduction on fitting rows separately from prediction changes on other discussions.
+
 ## Reproduction
 
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
