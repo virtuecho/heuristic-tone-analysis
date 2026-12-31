@@ -102,6 +102,12 @@ The five folds use round 685,742 settings and pool 6,157 out-of-fold predictions
 
 Joint selection changed macro-F1 by −0.00068 [−0.00966, +0.00860]. Repeating it with round 677,954 settings gave a difference of −0.00033. Using fractional targets in both fits changed macro-F1 by +0.00024 [−0.01129, +0.01215], with 43 more hostile replies detected and 125 extra false alarms. Both experiments remain outside default training.
 
+## Planned check of word coverage
+
+Only 11 of 158 short search replies had a nonzero word sum. In a fitting and search pilot, ranking word IDs by absolute ridge weight times the square root of document frequency raised that count to 79 but lowered search macro-F1. Refitting the 24 retained terms also failed to improve the pilot, so keep the original weights.
+
+Compare the original ranking with frequency exponents 0.5 (primary) and 0.25 (sensitivity check) on the same five discussion folds. Count documents only in the fit partition. Keep 24 terms, the round 685,742 grid and hard targets. Relearn the cuts and conditional adjustments in each fold. Measure the change in pooled macro-F1, short replies, hostile hits and false alarms. Report nonzero word sums separately. No choice among exponents uses outer labels.
+
 ## Reproduction
 
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
