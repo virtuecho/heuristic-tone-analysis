@@ -169,6 +169,10 @@ With direction ranking, ordered minus unordered gave +0.00434 [−0.00531, +0.01
 
 The ordered control kept 304 IDs counted across folds. In the fitting data, 221 occurred as both words and pairs. Just 37 occurred exclusively as pairs. The counts do not show whether a collision helps or hurts.
 
+### A separate bit for words and pairs
+
+Keep the low 16 bits of CRC32. Put a word (0) or pair (1) marker in an unused high bit of the four-bit code's storage byte. Each entry still takes three bytes. Count the extra decoding code. All within-word and within-pair collisions stay fixed. The primary comparison is tagged versus untagged ordered pairs with direction ranking. Repeat for the other three combinations without further changes.
+
 ## Reproduction
 
 Each command below prints an aggregate report to standard output and leaves training checkpoints alone. The script accepts `--workers 1` to reduce memory use.
