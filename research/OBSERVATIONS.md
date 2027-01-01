@@ -123,3 +123,7 @@ Use L2 regularization with C = 3/256. At equal class probabilities the softmax l
 | logitjoint | 997 | 0.44901 | 51.88% | 0.37769 | 13 | 51 |
 
 The controls `split` and `splitonce` reproduce the first table. Logistic loss changed overall macro F1 by −0.00017 [−0.01107, +0.01084] against the matched count baseline and short macro F1 by −0.02654 [−0.06294, +0.00799]. With binary IDs the overall change was −0.00042 and with joint ranking +0.00349. All three overall intervals include zero. We keep ridge in the regular schedule.
+
+## Mixing byte triples with punctuation tokens
+
+Keep the 375 byte-triple weights, the 24-ID word budget, strengths and length denominator of the release procedure. Compare trimmed words with split tokens in the second table. Repeat both with once-per-ID contributions in that table only. Refit the word coefficients, cuts, writing states and minimum denominator on their usual splits. Use the smaller direct byte lookup and charge the public scores interface before selecting states in all four arms. This can change the trimmed baseline relative to the original floor procedure, so include both. Compare split versus trimmed counts first, then check the other contrasts and short replies. Keep the grouped partitions fixed.
