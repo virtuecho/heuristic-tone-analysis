@@ -41,6 +41,14 @@ def tokens(fit, search):
     return winners
 
 
+def selectors(fit, search):
+    winners = {vectors.FLOOR: reference(fit, search)}
+    for selector in ("rank", "refit", "forward", "dual"):
+        key = "split" if selector == "rank" else selector
+        winners[key+"-1024"] = table(fit, search, "split-word", selector=selector)
+    return winners
+
+
 def positions(fit, search):
     winners = {vectors.FLOOR: reference(fit, search), "split-1024": table(fit, search, "split-word")}
     for kind in features.POSITIONS:
@@ -95,6 +103,8 @@ def fold_job(task):
         for name, program in winners.items():
             if name != vectors.FLOOR:
                 records[name]["short_hits"] = coverage(program, score)
+            if "selector" in program.params:
+                records[name]["selector"] = program.params["selector"]
             kind = program.params["mapping"]["kind"]
             if kind in features.POSITIONS:
                 texts = tuple(r.text for r in score)
@@ -127,7 +137,13 @@ def position_pairs():
     return pairs
 
 
-STUDIES = {"tokens": (tokens, token_pairs), "positions": (positions, position_pairs)}
+def selector_pairs():
+    return [(a, b) for a in ("refit", "forward", "dual") for b in ("floor", "split")] + [
+        ("dual", "forward"), ("dual", "refit"), ("forward", "refit")]
+
+
+STUDIES = {"tokens": (tokens, token_pairs), "positions": (positions, position_pairs),
+           "selectors": (selectors, selector_pairs)}
 
 
 def run(directory, workers, name):

@@ -1,0 +1,1052 @@
+{
+  "all": {
+    "discussions": 1127,
+    "models": {
+      "dual-1024": {
+        "accuracy": 0.5099886308267013,
+        "macro_f1": 0.4518548544809344,
+        "matrix": [
+          [
+            1941,
+            862,
+            287
+          ],
+          [
+            941,
+            938,
+            443
+          ],
+          [
+            180,
+            304,
+            261
+          ]
+        ]
+      },
+      "floor-1024": {
+        "accuracy": 0.5103134643495209,
+        "macro_f1": 0.4444709315315394,
+        "matrix": [
+          [
+            1938,
+            933,
+            219
+          ],
+          [
+            990,
+            996,
+            336
+          ],
+          [
+            196,
+            341,
+            208
+          ]
+        ]
+      },
+      "forward-1024": {
+        "accuracy": 0.5177846353743706,
+        "macro_f1": 0.454127119658473,
+        "matrix": [
+          [
+            2019,
+            804,
+            267
+          ],
+          [
+            981,
+            919,
+            422
+          ],
+          [
+            201,
+            294,
+            250
+          ]
+        ]
+      },
+      "refit-1024": {
+        "accuracy": 0.5086892967354231,
+        "macro_f1": 0.45108629343155604,
+        "matrix": [
+          [
+            1894,
+            916,
+            280
+          ],
+          [
+            896,
+            986,
+            440
+          ],
+          [
+            181,
+            312,
+            252
+          ]
+        ]
+      },
+      "split-1024": {
+        "accuracy": 0.5215202208867955,
+        "macro_f1": 0.455746470274762,
+        "matrix": [
+          [
+            1950,
+            944,
+            196
+          ],
+          [
+            933,
+            1049,
+            340
+          ],
+          [
+            185,
+            348,
+            212
+          ]
+        ]
+      }
+    },
+    "n": 6157,
+    "paired": {
+      "dual-1024 - floor-1024": {
+        "ci95": [
+          -0.008906942013350216,
+          0.023029364124284732
+        ],
+        "delta": 0.007383922949394994
+      },
+      "dual-1024 - forward-1024": {
+        "ci95": [
+          -0.011345008998934817,
+          0.006814882619899501
+        ],
+        "delta": -0.002272265177538646
+      },
+      "dual-1024 - refit-1024": {
+        "ci95": [
+          -0.009100549250349737,
+          0.010730540318925258
+        ],
+        "delta": 0.0007685610493783357
+      },
+      "dual-1024 - split-1024": {
+        "ci95": [
+          -0.013952786392032658,
+          0.006684553342910339
+        ],
+        "delta": -0.0038916157938276297
+      },
+      "forward-1024 - floor-1024": {
+        "ci95": [
+          -0.006500498447438821,
+          0.02476884980899348
+        ],
+        "delta": 0.00965618812693364
+      },
+      "forward-1024 - refit-1024": {
+        "ci95": [
+          -0.0066264293398500445,
+          0.013173834645895275
+        ],
+        "delta": 0.0030408262269169817
+      },
+      "forward-1024 - split-1024": {
+        "ci95": [
+          -0.012233454983214447,
+          0.009025255139522922
+        ],
+        "delta": -0.0016193506162889837
+      },
+      "refit-1024 - floor-1024": {
+        "ci95": [
+          -0.009801657248341892,
+          0.022154113688336533
+        ],
+        "delta": 0.006615361900016659
+      },
+      "refit-1024 - split-1024": {
+        "ci95": [
+          -0.015670248990315213,
+          0.006461529750594844
+        ],
+        "delta": -0.004660176843205965
+      }
+    }
+  },
+  "bootstrap": {
+    "draws": 2000,
+    "seed": 20261229,
+    "unit": "discussion"
+  },
+  "folds": [
+    {
+      "dual-1024": {
+        "bytes": 989,
+        "cuts": [
+          -80,
+          77
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 1,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4953138389919999,
+        "selector": "dual",
+        "sha256": "b930f2622d8404701d094d2aa44d9b567dfcda329d757651ebc7d2b41082e4ab",
+        "short_hits": {
+          "friendly": 77,
+          "hostile": 19,
+          "neutral": 47
+        },
+        "size": 80,
+        "width": 65536
+      },
+      "floor-1024": {
+        "bytes": 1016,
+        "cuts": [
+          -85,
+          8
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.46606067270559076,
+        "sha256": "9996bfc454873aea034813df940ca2c004813d71c61b5e8146fb5487b6e56c53",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "medium"
+            ],
+            "scale": 123,
+            "values": [
+              -68,
+              -120
+            ]
+          },
+          "features": [
+            "bang",
+            "colon"
+          ],
+          "minimum": 3,
+          "mode": "direction",
+          "points": [
+            [
+              80,
+              -92
+            ],
+            [
+              12,
+              -92
+            ],
+            [
+              120,
+              -92
+            ],
+            [
+              42,
+              -92
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "forward-1024": {
+        "bytes": 997,
+        "cuts": [
+          -60,
+          44
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 24,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.49749652153212987,
+        "selector": "forward",
+        "sha256": "15127137935816a2a95698005f7db095bc49bb7fc86e654c3639d8ac2b254d24",
+        "short_hits": {
+          "friendly": 80,
+          "hostile": 19,
+          "neutral": 48
+        },
+        "size": 80,
+        "width": 65536
+      },
+      "refit-1024": {
+        "bytes": 847,
+        "cuts": [
+          -55,
+          41
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 24,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.49541282780406415,
+        "selector": "refit",
+        "sha256": "647bfeae422eddb050ef68d631b67b04f923d9e471ae818486754b3da93ad73d",
+        "short_hits": {
+          "friendly": 70,
+          "hostile": 17,
+          "neutral": 39
+        },
+        "size": 40,
+        "width": 65536
+      },
+      "split-1024": {
+        "bytes": 996,
+        "cuts": [
+          -92,
+          79
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 1,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4943769655437907,
+        "sha256": "e8d9fe4bc0aa91d1e5847e148327d0e7f25d0984d121717223d65a6b152ca956",
+        "short_hits": {
+          "friendly": 80,
+          "hostile": 19,
+          "neutral": 49
+        },
+        "size": 80,
+        "width": 65536
+      }
+    },
+    {
+      "dual-1024": {
+        "bytes": 892,
+        "cuts": [
+          -27,
+          85
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.46450630094753,
+        "selector": "dual",
+        "sha256": "3bb62eff92fc0533e051d59b4546dcd3a92467bb3ba6d573c763eb5fb14e4a1a",
+        "short_hits": {
+          "friendly": 62,
+          "hostile": 18,
+          "neutral": 51
+        },
+        "size": 80,
+        "width": 65536
+      },
+      "floor-1024": {
+        "bytes": 1017,
+        "cuts": [
+          -88,
+          13
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4412634300565335,
+        "sha256": "4f20d143929f78a18798d4766aab75319a04647552c9cc40b98fc1e687662b88",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "quote"
+            ],
+            "scale": 123,
+            "values": [
+              -96,
+              -116
+            ]
+          },
+          "features": [
+            "question",
+            "digits"
+          ],
+          "minimum": 10,
+          "mode": "direction",
+          "points": [
+            [
+              90,
+              -100
+            ],
+            [
+              14,
+              -100
+            ],
+            [
+              156,
+              -100
+            ],
+            [
+              78,
+              -100
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "forward-1024": {
+        "bytes": 914,
+        "cuts": [
+          -50,
+          67
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4667455475966114,
+        "selector": "forward",
+        "sha256": "480c7a27c41cf634aad527af19b991389d1f1cc33c4712cf68d5505e6b8019a1",
+        "short_hits": {
+          "friendly": 62,
+          "hostile": 16,
+          "neutral": 51
+        },
+        "size": 80,
+        "width": 65536
+      },
+      "refit-1024": {
+        "bytes": 764,
+        "cuts": [
+          -53,
+          61
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4642948538833472,
+        "selector": "refit",
+        "sha256": "661362968eb7a1741d6aed6593eee8ed39db58285ed1b77f0483460f4f501c62",
+        "short_hits": {
+          "friendly": 56,
+          "hostile": 16,
+          "neutral": 47
+        },
+        "size": 40,
+        "width": 65536
+      },
+      "split-1024": {
+        "bytes": 915,
+        "cuts": [
+          -84,
+          138
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4589172240146314,
+        "sha256": "1ae39e734334433ba3807941de8e0000a74ae89fcbdc20b82d03617d07d7e9b9",
+        "short_hits": {
+          "friendly": 62,
+          "hostile": 18,
+          "neutral": 51
+        },
+        "size": 80,
+        "width": 65536
+      }
+    },
+    {
+      "dual-1024": {
+        "bytes": 913,
+        "cuts": [
+          -110,
+          140
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4772692939244663,
+        "selector": "dual",
+        "sha256": "78163bf204ff76cacc1f0de9104773e4f207f37125745c9d679dbb20f63c38df",
+        "short_hits": {
+          "friendly": 53,
+          "hostile": 16,
+          "neutral": 61
+        },
+        "size": 80,
+        "width": 65536
+      },
+      "floor-1024": {
+        "bytes": 970,
+        "cuts": [
+          -55,
+          3
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4545312113402204,
+        "sha256": "d84c2fb01ba082f936d4549acbb12c86f98aba9ad59ba3fb43e0d0665d3cd03b",
+        "size": null,
+        "style": {
+          "features": [
+            "short"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              51,
+              -57
+            ],
+            [
+              53,
+              -57
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "forward-1024": {
+        "bytes": 916,
+        "cuts": [
+          -102,
+          123
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4810760986709165,
+        "selector": "forward",
+        "sha256": "af9b67cb0b68cbb1f3bba5e0ffa6494949f7ee374026f998104fb010f09b58a5",
+        "short_hits": {
+          "friendly": 51,
+          "hostile": 16,
+          "neutral": 61
+        },
+        "size": 80,
+        "width": 65536
+      },
+      "refit-1024": {
+        "bytes": 765,
+        "cuts": [
+          -63,
+          107
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4786068431317301,
+        "selector": "refit",
+        "sha256": "881317b7075a2b90f38987e2d0e513da942ddbd765140930d2fedf3bb2723ef7",
+        "short_hits": {
+          "friendly": 46,
+          "hostile": 13,
+          "neutral": 53
+        },
+        "size": 40,
+        "width": 65536
+      },
+      "split-1024": {
+        "bytes": 914,
+        "cuts": [
+          -63,
+          96
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4758541907146781,
+        "sha256": "bc9f944387207640700b20f01714cb8fa55bf5f0fea29e339ae5edf942bff335",
+        "short_hits": {
+          "friendly": 53,
+          "hostile": 15,
+          "neutral": 61
+        },
+        "size": 80,
+        "width": 65536
+      }
+    },
+    {
+      "dual-1024": {
+        "bytes": 766,
+        "cuts": [
+          -178,
+          182
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.45825852288623997,
+        "selector": "dual",
+        "sha256": "88f19db3fdc3b50090f92b59c98344f1575e8c336387be69db8097682ce61aed",
+        "short_hits": {
+          "friendly": 60,
+          "hostile": 12,
+          "neutral": 61
+        },
+        "size": 40,
+        "width": 65536
+      },
+      "floor-1024": {
+        "bytes": 1004,
+        "cuts": [
+          -79,
+          -5
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4516509467077247,
+        "sha256": "fe2ec3067ca7bc27fdf9f69372150721b65692bf5cb5c90b230af34304046147",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "period"
+            ],
+            "scale": 69,
+            "values": [
+              -105,
+              -55
+            ]
+          },
+          "features": [
+            "question",
+            "medium"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              149,
+              -73
+            ],
+            [
+              55,
+              -73
+            ],
+            [
+              73,
+              -73
+            ],
+            [
+              9,
+              -73
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "forward-1024": {
+        "bytes": 766,
+        "cuts": [
+          -130,
+          171
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4579308561340832,
+        "selector": "forward",
+        "sha256": "758235e83fb196f6be3d61fc8be0922d91f6cd6873d78e9457fa0ab152498799",
+        "short_hits": {
+          "friendly": 60,
+          "hostile": 12,
+          "neutral": 61
+        },
+        "size": 40,
+        "width": 65536
+      },
+      "refit-1024": {
+        "bytes": 766,
+        "cuts": [
+          -171,
+          195
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.46080753514146233,
+        "selector": "refit",
+        "sha256": "cdd19fd7d3b3f2c517ccccd2e1d82e5af9246ed3232a9029b53acbc05f1ed3a4",
+        "short_hits": {
+          "friendly": 58,
+          "hostile": 11,
+          "neutral": 59
+        },
+        "size": 40,
+        "width": 65536
+      },
+      "split-1024": {
+        "bytes": 911,
+        "cuts": [
+          -154,
+          141
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4559352213987807,
+        "sha256": "83b9a36e5cff01cf960c0ce069d2871a17ecf71fb13ca9430d84300acf0c46cd",
+        "short_hits": {
+          "friendly": 61,
+          "hostile": 13,
+          "neutral": 61
+        },
+        "size": 64,
+        "width": 65536
+      }
+    },
+    {
+      "dual-1024": {
+        "bytes": 851,
+        "cuts": [
+          -70,
+          99
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.48346632075342516,
+        "selector": "dual",
+        "sha256": "3d0fb0ec81c1b910292e0b52800ba2d701d994a604482f06e429f896b5380157",
+        "short_hits": {
+          "friendly": 73,
+          "hostile": 18,
+          "neutral": 75
+        },
+        "size": 64,
+        "width": 65536
+      },
+      "floor-1024": {
+        "bytes": 1012,
+        "cuts": [
+          -71,
+          19
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.47601897088491,
+        "sha256": "a909df42fbba1e8e8b0905ea00380307acab44e12b599c5185ba7a48154d1ef2",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "question",
+              "bang"
+            ],
+            "scale": 123,
+            "values": [
+              -63,
+              -149,
+              -93,
+              -79
+            ]
+          },
+          "features": [
+            "short"
+          ],
+          "minimum": 10,
+          "mode": "direction",
+          "points": [
+            [
+              51,
+              -89
+            ],
+            [
+              49,
+              -89
+            ]
+          ],
+          "scale": 28,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "forward-1024": {
+        "bytes": 856,
+        "cuts": [
+          -111,
+          119
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.48425733822488654,
+        "selector": "forward",
+        "sha256": "de20badfc2986dc6f19117f0c3328fd2124be3600757200bdcede6f69d939d0a",
+        "short_hits": {
+          "friendly": 73,
+          "hostile": 17,
+          "neutral": 72
+        },
+        "size": 64,
+        "width": 65536
+      },
+      "refit-1024": {
+        "bytes": 855,
+        "cuts": [
+          -33,
+          138
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4786245078011665,
+        "selector": "refit",
+        "sha256": "59556d598f344ce6b5a8b29f71a7b68a35b439f0ca79b6af62f0ad7bb8ff5e1e",
+        "short_hits": {
+          "friendly": 72,
+          "hostile": 16,
+          "neutral": 74
+        },
+        "size": 64,
+        "width": 65536
+      },
+      "split-1024": {
+        "bytes": 937,
+        "cuts": [
+          -39,
+          38
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 24,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.470572981985838,
+        "sha256": "e7526642f1fb55db3159116bce31ff7ba0804243ef1c7c41424b63dd0c092a39",
+        "short_hits": {
+          "friendly": 72,
+          "hostile": 16,
+          "neutral": 74
+        },
+        "size": 64,
+        "width": 65536
+      }
+    }
+  ],
+  "labels": [
+    "friendly",
+    "neutral",
+    "hostile"
+  ],
+  "predictions_sha256": "40ee9e9f0a1cf707af6c88c84c9e0b272edc7076b1826bd9d7b2dfb322b6efe2",
+  "short": {
+    "discussions": 409,
+    "models": {
+      "dual-1024": {
+        "accuracy": 0.4491844416562108,
+        "macro_f1": 0.38961132869872966,
+        "matrix": [
+          [
+            122,
+            218,
+            34
+          ],
+          [
+            70,
+            214,
+            49
+          ],
+          [
+            15,
+            53,
+            22
+          ]
+        ]
+      },
+      "floor-1024": {
+        "accuracy": 0.4454203262233375,
+        "macro_f1": 0.3970310958658416,
+        "matrix": [
+          [
+            188,
+            127,
+            59
+          ],
+          [
+            115,
+            139,
+            79
+          ],
+          [
+            31,
+            31,
+            28
+          ]
+        ]
+      },
+      "forward-1024": {
+        "accuracy": 0.46800501882057716,
+        "macro_f1": 0.38599835198195853,
+        "matrix": [
+          [
+            134,
+            224,
+            16
+          ],
+          [
+            82,
+            226,
+            25
+          ],
+          [
+            20,
+            57,
+            13
+          ]
+        ]
+      },
+      "refit-1024": {
+        "accuracy": 0.4755332496863237,
+        "macro_f1": 0.39412372907904186,
+        "matrix": [
+          [
+            127,
+            225,
+            22
+          ],
+          [
+            67,
+            237,
+            29
+          ],
+          [
+            15,
+            60,
+            15
+          ]
+        ]
+      },
+      "split-1024": {
+        "accuracy": 0.45796737766624845,
+        "macro_f1": 0.3928138977438407,
+        "matrix": [
+          [
+            155,
+            200,
+            19
+          ],
+          [
+            102,
+            193,
+            38
+          ],
+          [
+            27,
+            46,
+            17
+          ]
+        ]
+      }
+    },
+    "n": 797,
+    "paired": {
+      "dual-1024 - floor-1024": {
+        "ci95": [
+          -0.047805306870590536,
+          0.03442249937306435
+        ],
+        "delta": -0.007419767167111957
+      },
+      "dual-1024 - forward-1024": {
+        "ci95": [
+          -0.031214303967359996,
+          0.037675465946388736
+        ],
+        "delta": 0.0036129767167711324
+      },
+      "dual-1024 - refit-1024": {
+        "ci95": [
+          -0.036348814433576744,
+          0.02858574252723031
+        ],
+        "delta": -0.004512400380312198
+      },
+      "dual-1024 - split-1024": {
+        "ci95": [
+          -0.029452879596482965,
+          0.02550717103597492
+        ],
+        "delta": -0.0032025690451110145
+      },
+      "forward-1024 - floor-1024": {
+        "ci95": [
+          -0.055238042174040436,
+          0.03347993891992838
+        ],
+        "delta": -0.01103274388388309
+      },
+      "forward-1024 - refit-1024": {
+        "ci95": [
+          -0.03870397892889828,
+          0.021952575810541174
+        ],
+        "delta": -0.00812537709708333
+      },
+      "forward-1024 - split-1024": {
+        "ci95": [
+          -0.04455788630009745,
+          0.030405687315201126
+        ],
+        "delta": -0.006815545761882147
+      },
+      "refit-1024 - floor-1024": {
+        "ci95": [
+          -0.04582950485554346,
+          0.03875162300825096
+        ],
+        "delta": -0.002907366786799759
+      },
+      "refit-1024 - split-1024": {
+        "ci95": [
+          -0.036545194762177574,
+          0.03977965383643804
+        ],
+        "delta": 0.0013098313352011837
+      }
+    }
+  }
+}

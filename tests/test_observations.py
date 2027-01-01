@@ -18,7 +18,7 @@ class ObservationResults(unittest.TestCase):
     def test_shared_controls_and_published_metrics(self):
         original = study("order")
         docs = [f.read_text(encoding="utf8").splitlines() for f in ROOT.glob("OBSERVATIONS*.md")]
-        for name in ("tokens", "positions"):
+        for name in ("tokens", "positions", "selectors"):
             trial = study(name)
             self.assertEqual(len(trial["folds"]), 5)
             for old, new in zip(original["folds"], trial["folds"]):
@@ -69,6 +69,35 @@ class ObservationResults(unittest.TestCase):
 
 @unittest.skipUnless(find_spec("sklearn"), "Install the optional training environment")
 class ObservationTests(unittest.TestCase):
+    def test_forward_selection_matches_exhaustive_single_additions(self):
+        import numpy as np
+        from scipy.sparse import csr_matrix
+        from sklearn.linear_model import Ridge
+        from discovery.frontier.selection import forward, refit
+        rng = np.random.default_rng(72)
+        x = rng.poisson(1., (27, 8)).astype(float)
+        x[:, 3] = x[:, 6] + rng.binomial(1, .15, len(x))
+        y = rng.normal(size=(len(x), 2))
+        weights = rng.uniform(.2, 1.3, len(x))
+        alpha = 4.25
+        for gain in (0., .5, 2.):
+            def evaluate(cols):
+                design = x[:, cols]
+                ridge = Ridge(alpha=alpha, solver="cholesky").fit(design, y, sample_weight=weights)
+                loss = weights @ (y-ridge.predict(design))**2 + alpha * (ridge.coef_**2).sum(axis=1)
+                return loss @ [1, gain**2], ridge.coef_.T
+
+            support = set()
+            path = forward(csr_matrix(x), y, weights, alpha, range(1, 9), gain)
+            for i, (keys, coef) in enumerate(path, 1):
+                choices = [sorted(support | {j}) for j in set(range(8)) - support]
+                best = min(choices, key=lambda cols: evaluate(cols)[0])
+                support = set(best)
+                self.assertEqual(keys.tolist(), best)
+                np.testing.assert_allclose(coef, evaluate(best)[1], atol=1e-11)
+                np.testing.assert_allclose(coef, refit(csr_matrix(x[:, best]), y, weights, alpha), atol=1e-11)
+            self.assertEqual(len(support), 8)
+
     def test_swapping_position_weights_preserves_the_shared_count(self):
         from discovery.frontier import features, engine
         from research.observations import swap_ends

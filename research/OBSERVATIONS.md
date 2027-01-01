@@ -69,3 +69,12 @@ The three-token comparison gave +0.00042 [−0.00902, +0.00980]. In the five sel
 [Das and Kempe](https://arxiv.org/abs/1102.3975) analyze forward regression. [Pahikkala et al.](https://arxiv.org/abs/1003.3570) select ridge predictors by leave-one-out performance. Here the selection criterion is the exact drop in a weighted, regularized fitting objective at each step. A feature correlated with an already selected one must explain enough of the remaining error to earn a slot.
 
 Use the split-token counts and unchanged grid. Compare the existing ranking (`split`), refitting both columns on those same retained IDs (`refit`), forward selection by direction (`forward`) and by both coordinates (`dual`). Preserve the sample weights from the eligible vocabulary. Do not charge the intercept a penalty. The targets are D = F−H and E = F+H−2N for class indicators F, N and H. For joint selection add 0.25 times the drop on E to the drop on D, matching the squared evidence gain. Each prefix is refit before quantization. The primary contrast is `dual` minus `refit` on overall macro F1. Compare with direction-only selection to isolate the effect of the second target. No fit-time matrix enters the program.
+
+| [Model](results/selectors.json) | Max B | Macro F1 | Accuracy | Short macro F1 | Short hits / 90 | Short false alarms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| split | 996 | 0.45575 | 52.15% | 0.39281 | 17 | 57 |
+| refit | 855 | 0.45109 | 50.87% | 0.39412 | 15 | 51 |
+| forward | 997 | 0.45413 | 51.78% | 0.38600 | 13 | 41 |
+| dual | 989 | 0.45185 | 51.00% | 0.38961 | 22 | 83 |
+
+Joint forward selection gained 0.00077 [−0.00910, +0.01073] against refitting. Against direction-only selection the difference was −0.00227 [−0.01135, +0.00681]. Across all replies, joint selection found 49 more hostile examples than the original split-token ranking but added 194 false alarms. No consistent gain justified changing the default selection rule.
