@@ -114,3 +114,12 @@ The coupled update found 255 of 745 hostile replies, versus 208 for the unchange
 Fit a [multinomial logistic regression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html) on split tokens with the same fitting rows and sample weights as ridge. For each ID project its three class coefficients F, N and H onto direction F−H and evidence F+H−2N. The two sums E+D and E−D represent twice the friendly and hostile margins over neutral before quantization. Let the existing two search cuts handle the intercept. The exported program still adds integers. It cannot return calibrated probabilities.
 
 Use L2 regularization with C = 3/256. At equal class probabilities the softmax loss has curvature 1/3 on centered class contrasts, so this matches the relative ridge penalty locally. Hold the vector table, budget, ranking, lengths and inner selection fixed. The primary comparison is multinomial against ridge on split token counts. Repeat with binary IDs, then use joint ranking as a separate control for both objectives. Check short hostile recall alongside pooled macro F1.
+
+| [Model](results/losses.json) | Max B | Macro F1 | Accuracy | Short macro F1 | Short hits / 90 | Short false alarms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| splitjoint | 937 | 0.44552 | 50.93% | 0.40239 | 23 | 91 |
+| logit | 915 | 0.45557 | 51.66% | 0.36627 | 14 | 61 |
+| logitonce | 982 | 0.44938 | 51.18% | 0.39268 | 25 | 117 |
+| logitjoint | 997 | 0.44901 | 51.88% | 0.37769 | 13 | 51 |
+
+The controls `split` and `splitonce` reproduce the first table. Logistic loss changed overall macro F1 by −0.00017 [−0.01107, +0.01084] against the matched count baseline and short macro F1 by −0.02654 [−0.06294, +0.00799]. With binary IDs the overall change was −0.00042 and with joint ranking +0.00349. All three overall intervals include zero. We keep ridge in the regular schedule.

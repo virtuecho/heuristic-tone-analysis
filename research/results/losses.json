@@ -1,0 +1,1332 @@
+{
+  "all": {
+    "discussions": 1127,
+    "models": {
+      "floor-1024": {
+        "accuracy": 0.5103134643495209,
+        "macro_f1": 0.4444709315315394,
+        "matrix": [
+          [
+            1938,
+            933,
+            219
+          ],
+          [
+            990,
+            996,
+            336
+          ],
+          [
+            196,
+            341,
+            208
+          ]
+        ]
+      },
+      "logit-1024": {
+        "accuracy": 0.5166477180445022,
+        "macro_f1": 0.4555727270640563,
+        "matrix": [
+          [
+            1879,
+            1003,
+            208
+          ],
+          [
+            857,
+            1078,
+            387
+          ],
+          [
+            169,
+            352,
+            224
+          ]
+        ]
+      },
+      "logitjoint-1024": {
+        "accuracy": 0.5187591359428293,
+        "macro_f1": 0.44901151778692316,
+        "matrix": [
+          [
+            2011,
+            879,
+            200
+          ],
+          [
+            974,
+            973,
+            375
+          ],
+          [
+            202,
+            333,
+            210
+          ]
+        ]
+      },
+      "logitonce-1024": {
+        "accuracy": 0.5117752152022089,
+        "macro_f1": 0.4493814236072387,
+        "matrix": [
+          [
+            1888,
+            945,
+            257
+          ],
+          [
+            890,
+            1039,
+            393
+          ],
+          [
+            192,
+            329,
+            224
+          ]
+        ]
+      },
+      "split-1024": {
+        "accuracy": 0.5215202208867955,
+        "macro_f1": 0.455746470274762,
+        "matrix": [
+          [
+            1950,
+            944,
+            196
+          ],
+          [
+            933,
+            1049,
+            340
+          ],
+          [
+            185,
+            348,
+            212
+          ]
+        ]
+      },
+      "splitjoint-1024": {
+        "accuracy": 0.5093389637810622,
+        "macro_f1": 0.44551713585997793,
+        "matrix": [
+          [
+            1950,
+            863,
+            277
+          ],
+          [
+            947,
+            953,
+            422
+          ],
+          [
+            199,
+            313,
+            233
+          ]
+        ]
+      },
+      "splitonce-1024": {
+        "accuracy": 0.513886633100536,
+        "macro_f1": 0.44980156240672714,
+        "matrix": [
+          [
+            1904,
+            944,
+            242
+          ],
+          [
+            934,
+            1046,
+            342
+          ],
+          [
+            191,
+            340,
+            214
+          ]
+        ]
+      }
+    },
+    "n": 6157,
+    "paired": {
+      "logit-1024 - floor-1024": {
+        "ci95": [
+          -0.004217167755996452,
+          0.025748497383104012
+        ],
+        "delta": 0.011101795532516945
+      },
+      "logit-1024 - split-1024": {
+        "ci95": [
+          -0.011073958990000259,
+          0.010835265826543424
+        ],
+        "delta": -0.0001737432107056791
+      },
+      "logitjoint-1024 - floor-1024": {
+        "ci95": [
+          -0.012578731927039812,
+          0.020500084091428887
+        ],
+        "delta": 0.004540586255383783
+      },
+      "logitjoint-1024 - logit-1024": {
+        "ci95": [
+          -0.016106954229089823,
+          0.002468974799088457
+        ],
+        "delta": -0.006561209277133162
+      },
+      "logitjoint-1024 - splitjoint-1024": {
+        "ci95": [
+          -0.006478820073780004,
+          0.013379878778075739
+        ],
+        "delta": 0.0034943819269452336
+      },
+      "logitonce-1024 - floor-1024": {
+        "ci95": [
+          -0.012603741181189308,
+          0.021632136731645667
+        ],
+        "delta": 0.004910492075699324
+      },
+      "logitonce-1024 - splitonce-1024": {
+        "ci95": [
+          -0.008122864312953894,
+          0.007623647147193928
+        ],
+        "delta": -0.00042013879948843424
+      },
+      "splitjoint-1024 - split-1024": {
+        "ci95": [
+          -0.020946964724445436,
+          8.758655000139103e-05
+        ],
+        "delta": -0.010229334414784075
+      }
+    }
+  },
+  "bootstrap": {
+    "draws": 2000,
+    "seed": 20261229,
+    "unit": "discussion"
+  },
+  "folds": [
+    {
+      "floor-1024": {
+        "bytes": 1016,
+        "cuts": [
+          -85,
+          8
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.46606067270559076,
+        "sha256": "9996bfc454873aea034813df940ca2c004813d71c61b5e8146fb5487b6e56c53",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "medium"
+            ],
+            "scale": 123,
+            "values": [
+              -68,
+              -120
+            ]
+          },
+          "features": [
+            "bang",
+            "colon"
+          ],
+          "minimum": 3,
+          "mode": "direction",
+          "points": [
+            [
+              80,
+              -92
+            ],
+            [
+              12,
+              -92
+            ],
+            [
+              120,
+              -92
+            ],
+            [
+              42,
+              -92
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "logit-1024": {
+        "bytes": 847,
+        "cuts": [
+          -48,
+          45
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 24,
+        "loss": "logistic",
+        "presence": false,
+        "scores_api": true,
+        "search": 0.49321383682518194,
+        "sha256": "e04c461ee4255cdc26965c640008d10bb78851764b02b2e318fc92eabcc7f8b0",
+        "short_hits": {
+          "friendly": 72,
+          "hostile": 18,
+          "neutral": 41
+        },
+        "size": 40,
+        "width": 65536
+      },
+      "logitjoint-1024": {
+        "bytes": 997,
+        "cuts": [
+          -60,
+          42
+        ],
+        "joint_rank": true,
+        "kind": "split-word",
+        "length": 24,
+        "loss": "logistic",
+        "presence": false,
+        "scores_api": true,
+        "search": 0.488436384936124,
+        "sha256": "229b10750b271efb122dd81c75aee4b78db3544bb43c6016792f986ec1714d32",
+        "short_hits": {
+          "friendly": 78,
+          "hostile": 19,
+          "neutral": 46
+        },
+        "size": 80,
+        "width": 65536
+      },
+      "logitonce-1024": {
+        "bytes": 860,
+        "cuts": [
+          -32,
+          29
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 24,
+        "loss": "logistic",
+        "presence": true,
+        "scores_api": true,
+        "search": 0.4722828434993068,
+        "sha256": "b03550417457eb314a8789a6f901df7f5995074420ee5462545f15cb5b06d40b",
+        "short_hits": {
+          "friendly": 88,
+          "hostile": 19,
+          "neutral": 50
+        },
+        "size": 40,
+        "width": 65536
+      },
+      "split-1024": {
+        "bytes": 996,
+        "cuts": [
+          -92,
+          79
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 1,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4943769655437907,
+        "sha256": "e8d9fe4bc0aa91d1e5847e148327d0e7f25d0984d121717223d65a6b152ca956",
+        "short_hits": {
+          "friendly": 80,
+          "hostile": 19,
+          "neutral": 49
+        },
+        "size": 80,
+        "width": 65536
+      },
+      "splitjoint-1024": {
+        "bytes": 937,
+        "cuts": [
+          -107,
+          92
+        ],
+        "joint_rank": true,
+        "kind": "split-word",
+        "length": 1,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4868050176600103,
+        "sha256": "04544baf85b07e2cb22694510f9a62fc61a945183a575ef9f331c17025985f2c",
+        "short_hits": {
+          "friendly": 74,
+          "hostile": 19,
+          "neutral": 40
+        },
+        "size": 64,
+        "width": 65536
+      },
+      "splitonce-1024": {
+        "bytes": 860,
+        "cuts": [
+          -34,
+          30
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 24,
+        "presence": true,
+        "scores_api": true,
+        "search": 0.47244861571156727,
+        "sha256": "cac321826772e1cb309374cf6971ba921da2a71dd49b329dde7a9d6f2c5da82c",
+        "short_hits": {
+          "friendly": 88,
+          "hostile": 19,
+          "neutral": 50
+        },
+        "size": 40,
+        "width": 65536
+      }
+    },
+    {
+      "floor-1024": {
+        "bytes": 1017,
+        "cuts": [
+          -88,
+          13
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4412634300565335,
+        "sha256": "4f20d143929f78a18798d4766aab75319a04647552c9cc40b98fc1e687662b88",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "quote"
+            ],
+            "scale": 123,
+            "values": [
+              -96,
+              -116
+            ]
+          },
+          "features": [
+            "question",
+            "digits"
+          ],
+          "minimum": 10,
+          "mode": "direction",
+          "points": [
+            [
+              90,
+              -100
+            ],
+            [
+              14,
+              -100
+            ],
+            [
+              156,
+              -100
+            ],
+            [
+              78,
+              -100
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "logit-1024": {
+        "bytes": 854,
+        "cuts": [
+          -39,
+          75
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "loss": "logistic",
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4727169481188701,
+        "sha256": "031576b755e35bc7cddc49fb24df86b890a23ce9601bb9f9c8beafdc094213f2",
+        "short_hits": {
+          "friendly": 62,
+          "hostile": 18,
+          "neutral": 51
+        },
+        "size": 64,
+        "width": 65536
+      },
+      "logitjoint-1024": {
+        "bytes": 914,
+        "cuts": [
+          -58,
+          96
+        ],
+        "joint_rank": true,
+        "kind": "split-word",
+        "length": 0,
+        "loss": "logistic",
+        "presence": false,
+        "scores_api": true,
+        "search": 0.46847822503607534,
+        "sha256": "9268aa1ba97c09cd453624992231ce974155ea623228514f9b79650b5480cdb8",
+        "short_hits": {
+          "friendly": 64,
+          "hostile": 18,
+          "neutral": 52
+        },
+        "size": 80,
+        "width": 65536
+      },
+      "logitonce-1024": {
+        "bytes": 868,
+        "cuts": [
+          -99,
+          134
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "loss": "logistic",
+        "presence": true,
+        "scores_api": true,
+        "search": 0.46076830472116714,
+        "sha256": "9700c6b0b865ccade1ebde58d161927bb2862bd351f106a222ce9d6970cb84bb",
+        "short_hits": {
+          "friendly": 69,
+          "hostile": 18,
+          "neutral": 56
+        },
+        "size": 64,
+        "width": 65536
+      },
+      "split-1024": {
+        "bytes": 915,
+        "cuts": [
+          -84,
+          138
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4589172240146314,
+        "sha256": "1ae39e734334433ba3807941de8e0000a74ae89fcbdc20b82d03617d07d7e9b9",
+        "short_hits": {
+          "friendly": 62,
+          "hostile": 18,
+          "neutral": 51
+        },
+        "size": 80,
+        "width": 65536
+      },
+      "splitjoint-1024": {
+        "bytes": 764,
+        "cuts": [
+          -63,
+          67
+        ],
+        "joint_rank": true,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4608722578781761,
+        "sha256": "9d12d24b437d175d89c6ebefb7f096ac1abb40d4a5c5ed346a0923280de07048",
+        "short_hits": {
+          "friendly": 58,
+          "hostile": 17,
+          "neutral": 47
+        },
+        "size": 40,
+        "width": 65536
+      },
+      "splitonce-1024": {
+        "bytes": 869,
+        "cuts": [
+          -114,
+          155
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": true,
+        "scores_api": true,
+        "search": 0.46055180330390744,
+        "sha256": "694acbec459f05cabaab2273f85e657ba67d6662e5d4a5c20df2a2263e84a2df",
+        "short_hits": {
+          "friendly": 69,
+          "hostile": 18,
+          "neutral": 56
+        },
+        "size": 64,
+        "width": 65536
+      }
+    },
+    {
+      "floor-1024": {
+        "bytes": 970,
+        "cuts": [
+          -55,
+          3
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4545312113402204,
+        "sha256": "d84c2fb01ba082f936d4549acbb12c86f98aba9ad59ba3fb43e0d0665d3cd03b",
+        "size": null,
+        "style": {
+          "features": [
+            "short"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              51,
+              -57
+            ],
+            [
+              53,
+              -57
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "logit-1024": {
+        "bytes": 882,
+        "cuts": [
+          -38,
+          42
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 24,
+        "loss": "logistic",
+        "presence": false,
+        "scores_api": true,
+        "search": 0.48749767828899937,
+        "sha256": "53dec7a905f77a89c27e47ddb90788d5f9dba7dd7126e00a1ca83318de329ea3",
+        "short_hits": {
+          "friendly": 51,
+          "hostile": 15,
+          "neutral": 59
+        },
+        "size": 64,
+        "width": 65536
+      },
+      "logitjoint-1024": {
+        "bytes": 914,
+        "cuts": [
+          -93,
+          99
+        ],
+        "joint_rank": true,
+        "kind": "split-word",
+        "length": 0,
+        "loss": "logistic",
+        "presence": false,
+        "scores_api": true,
+        "search": 0.48280556827799637,
+        "sha256": "474b32666cc47c0947308cacb26fab4da75110fb26f23dbeac770ca2ee8b48b1",
+        "short_hits": {
+          "friendly": 51,
+          "hostile": 15,
+          "neutral": 62
+        },
+        "size": 80,
+        "width": 65536
+      },
+      "logitonce-1024": {
+        "bytes": 927,
+        "cuts": [
+          -74,
+          97
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "loss": "logistic",
+        "presence": true,
+        "scores_api": true,
+        "search": 0.4669536585402101,
+        "sha256": "7a6ccaeafb1dc9b707fd8e3f68750208a1670519a2f1c6ef2f0b6b97628452f7",
+        "short_hits": {
+          "friendly": 56,
+          "hostile": 18,
+          "neutral": 63
+        },
+        "size": 80,
+        "width": 65536
+      },
+      "split-1024": {
+        "bytes": 914,
+        "cuts": [
+          -63,
+          96
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4758541907146781,
+        "sha256": "bc9f944387207640700b20f01714cb8fa55bf5f0fea29e339ae5edf942bff335",
+        "short_hits": {
+          "friendly": 53,
+          "hostile": 15,
+          "neutral": 61
+        },
+        "size": 80,
+        "width": 65536
+      },
+      "splitjoint-1024": {
+        "bytes": 856,
+        "cuts": [
+          -104,
+          150
+        ],
+        "joint_rank": true,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4785377610330788,
+        "sha256": "e55e04e696cf1c8af1dc83f6d5df7790e5e61b9b36847285fb82331eba958a9f",
+        "short_hits": {
+          "friendly": 51,
+          "hostile": 14,
+          "neutral": 58
+        },
+        "size": 64,
+        "width": 65536
+      },
+      "splitonce-1024": {
+        "bytes": 927,
+        "cuts": [
+          -79,
+          80
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": true,
+        "scores_api": true,
+        "search": 0.4725073498816515,
+        "sha256": "9671000bfc0bb44c92af6aa4b153b374bab7c276273b7094f54f00b9e3c354aa",
+        "short_hits": {
+          "friendly": 55,
+          "hostile": 18,
+          "neutral": 63
+        },
+        "size": 80,
+        "width": 65536
+      }
+    },
+    {
+      "floor-1024": {
+        "bytes": 1004,
+        "cuts": [
+          -79,
+          -5
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.4516509467077247,
+        "sha256": "fe2ec3067ca7bc27fdf9f69372150721b65692bf5cb5c90b230af34304046147",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "period"
+            ],
+            "scale": 69,
+            "values": [
+              -105,
+              -55
+            ]
+          },
+          "features": [
+            "question",
+            "medium"
+          ],
+          "minimum": 11,
+          "mode": "direction",
+          "points": [
+            [
+              149,
+              -73
+            ],
+            [
+              55,
+              -73
+            ],
+            [
+              73,
+              -73
+            ],
+            [
+              9,
+              -73
+            ]
+          ],
+          "scale": 123,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "logit-1024": {
+        "bytes": 915,
+        "cuts": [
+          -89,
+          137
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "loss": "logistic",
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4553527069698893,
+        "sha256": "aa11605bc395f97f4b221c9ba10f48f380c4a2fc448d917c6610a994cb38dd05",
+        "short_hits": {
+          "friendly": 62,
+          "hostile": 14,
+          "neutral": 65
+        },
+        "size": 80,
+        "width": 65536
+      },
+      "logitjoint-1024": {
+        "bytes": 821,
+        "cuts": [
+          -157,
+          156
+        ],
+        "joint_rank": true,
+        "kind": "split-word",
+        "length": 0,
+        "loss": "logistic",
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4535725228027836,
+        "sha256": "4f1b76bf7abc11ca8876437d387a4577bb53b37e9ee4157b08fa7c1db9f0a0fb",
+        "short_hits": {
+          "friendly": 60,
+          "hostile": 13,
+          "neutral": 61
+        },
+        "size": 40,
+        "width": 65536
+      },
+      "logitonce-1024": {
+        "bytes": 777,
+        "cuts": [
+          -58,
+          82
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "loss": "logistic",
+        "presence": true,
+        "scores_api": true,
+        "search": 0.43304976961504493,
+        "sha256": "b4714c352892780a8663d1fe77b8736959be89cd081ded70a633f27a75e8c0a8",
+        "short_hits": {
+          "friendly": 66,
+          "hostile": 16,
+          "neutral": 74
+        },
+        "size": 40,
+        "width": 65536
+      },
+      "split-1024": {
+        "bytes": 911,
+        "cuts": [
+          -154,
+          141
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4559352213987807,
+        "sha256": "83b9a36e5cff01cf960c0ce069d2871a17ecf71fb13ca9430d84300acf0c46cd",
+        "short_hits": {
+          "friendly": 61,
+          "hostile": 13,
+          "neutral": 61
+        },
+        "size": 64,
+        "width": 65536
+      },
+      "splitjoint-1024": {
+        "bytes": 821,
+        "cuts": [
+          -142,
+          141
+        ],
+        "joint_rank": true,
+        "kind": "split-word",
+        "length": 0,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.453339527770154,
+        "sha256": "db48ba713fc1ad63b3d5c6927a06f720791b8238e4d4b52bdaaaee1706075f8a",
+        "short_hits": {
+          "friendly": 56,
+          "hostile": 12,
+          "neutral": 58
+        },
+        "size": 40,
+        "width": 65536
+      },
+      "splitonce-1024": {
+        "bytes": 832,
+        "cuts": [
+          -90,
+          78
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": true,
+        "scores_api": true,
+        "search": 0.42965226072255347,
+        "sha256": "71f08c565bead95d17194ca4a7e124b2aa92af6a28bb6f07584c02c915ea2be8",
+        "short_hits": {
+          "friendly": 66,
+          "hostile": 16,
+          "neutral": 74
+        },
+        "size": 40,
+        "width": 65536
+      }
+    },
+    {
+      "floor-1024": {
+        "bytes": 1012,
+        "cuts": [
+          -71,
+          19
+        ],
+        "kind": "trigram",
+        "length": null,
+        "presence": false,
+        "search": 0.47601897088491,
+        "sha256": "a909df42fbba1e8e8b0905ea00380307acab44e12b599c5185ba7a48154d1ef2",
+        "size": null,
+        "style": {
+          "evidence": {
+            "features": [
+              "question",
+              "bang"
+            ],
+            "scale": 123,
+            "values": [
+              -63,
+              -149,
+              -93,
+              -79
+            ]
+          },
+          "features": [
+            "short"
+          ],
+          "minimum": 10,
+          "mode": "direction",
+          "points": [
+            [
+              51,
+              -89
+            ],
+            [
+              49,
+              -89
+            ]
+          ],
+          "scale": 28,
+          "scores_api": true,
+          "smooth": 17
+        },
+        "width": 375
+      },
+      "logit-1024": {
+        "bytes": 855,
+        "cuts": [
+          -92,
+          102
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "loss": "logistic",
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4701732475466488,
+        "sha256": "b138a6adfc64f50addc73acb71827114dcf2eccfab1f9dac56bdbcdda014e090",
+        "short_hits": {
+          "friendly": 72,
+          "hostile": 17,
+          "neutral": 75
+        },
+        "size": 64,
+        "width": 65536
+      },
+      "logitjoint-1024": {
+        "bytes": 854,
+        "cuts": [
+          -77,
+          89
+        ],
+        "joint_rank": true,
+        "kind": "split-word",
+        "length": 0,
+        "loss": "logistic",
+        "presence": false,
+        "scores_api": true,
+        "search": 0.46639702350862167,
+        "sha256": "6776b71ebb46315d8562e9c798a6e682e7779f3878d84583879c143b802b46e8",
+        "short_hits": {
+          "friendly": 69,
+          "hostile": 17,
+          "neutral": 72
+        },
+        "size": 64,
+        "width": 65536
+      },
+      "logitonce-1024": {
+        "bytes": 982,
+        "cuts": [
+          -72,
+          55
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "loss": "logistic",
+        "presence": true,
+        "scores_api": true,
+        "search": 0.47440042577826574,
+        "sha256": "068d8d75b661043014fcb1591e9b9c6ba7d84e2f0fb8b3dff12260776aed3060",
+        "short_hits": {
+          "friendly": 85,
+          "hostile": 19,
+          "neutral": 82
+        },
+        "size": 80,
+        "width": 65536
+      },
+      "split-1024": {
+        "bytes": 937,
+        "cuts": [
+          -39,
+          38
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 24,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.470572981985838,
+        "sha256": "e7526642f1fb55db3159116bce31ff7ba0804243ef1c7c41424b63dd0c092a39",
+        "short_hits": {
+          "friendly": 72,
+          "hostile": 16,
+          "neutral": 74
+        },
+        "size": 64,
+        "width": 65536
+      },
+      "splitjoint-1024": {
+        "bytes": 937,
+        "cuts": [
+          -23,
+          20
+        ],
+        "joint_rank": true,
+        "kind": "split-word",
+        "length": 24,
+        "presence": false,
+        "scores_api": true,
+        "search": 0.4675315768491898,
+        "sha256": "5cebb686a725558ea3d2eb4c014e1bb5cbc23f55516fdc54e0aef2eb9c347b81",
+        "short_hits": {
+          "friendly": 66,
+          "hostile": 16,
+          "neutral": 73
+        },
+        "size": 64,
+        "width": 65536
+      },
+      "splitonce-1024": {
+        "bytes": 868,
+        "cuts": [
+          -74,
+          116
+        ],
+        "joint_rank": false,
+        "kind": "split-word",
+        "length": 0,
+        "presence": true,
+        "scores_api": true,
+        "search": 0.47351270593995004,
+        "sha256": "2d025e945d11418afbca06bd2a48c55c6be936e6a6ba48ce5f4db10392294655",
+        "short_hits": {
+          "friendly": 84,
+          "hostile": 19,
+          "neutral": 82
+        },
+        "size": 64,
+        "width": 65536
+      }
+    }
+  ],
+  "labels": [
+    "friendly",
+    "neutral",
+    "hostile"
+  ],
+  "predictions_sha256": "aa92dde41937e820d71f1260464b92d382bf46bfd09ec52c627b65f0b2deb968",
+  "short": {
+    "discussions": 409,
+    "models": {
+      "floor-1024": {
+        "accuracy": 0.4454203262233375,
+        "macro_f1": 0.3970310958658416,
+        "matrix": [
+          [
+            188,
+            127,
+            59
+          ],
+          [
+            115,
+            139,
+            79
+          ],
+          [
+            31,
+            31,
+            28
+          ]
+        ]
+      },
+      "logit-1024": {
+        "accuracy": 0.44165621079046424,
+        "macro_f1": 0.3662694812395411,
+        "matrix": [
+          [
+            123,
+            230,
+            21
+          ],
+          [
+            78,
+            215,
+            40
+          ],
+          [
+            19,
+            57,
+            14
+          ]
+        ]
+      },
+      "logitjoint-1024": {
+        "accuracy": 0.45420326223337515,
+        "macro_f1": 0.37769218123648507,
+        "matrix": [
+          [
+            148,
+            208,
+            18
+          ],
+          [
+            99,
+            201,
+            33
+          ],
+          [
+            29,
+            48,
+            13
+          ]
+        ]
+      },
+      "logitonce-1024": {
+        "accuracy": 0.44291091593475534,
+        "macro_f1": 0.3926839558060305,
+        "matrix": [
+          [
+            152,
+            172,
+            50
+          ],
+          [
+            90,
+            176,
+            67
+          ],
+          [
+            24,
+            41,
+            25
+          ]
+        ]
+      },
+      "split-1024": {
+        "accuracy": 0.45796737766624845,
+        "macro_f1": 0.3928138977438407,
+        "matrix": [
+          [
+            155,
+            200,
+            19
+          ],
+          [
+            102,
+            193,
+            38
+          ],
+          [
+            27,
+            46,
+            17
+          ]
+        ]
+      },
+      "splitjoint-1024": {
+        "accuracy": 0.45671267252195735,
+        "macro_f1": 0.4023941534796068,
+        "matrix": [
+          [
+            171,
+            166,
+            37
+          ],
+          [
+            109,
+            170,
+            54
+          ],
+          [
+            28,
+            39,
+            23
+          ]
+        ]
+      },
+      "splitonce-1024": {
+        "accuracy": 0.4466750313676286,
+        "macro_f1": 0.3876557969520826,
+        "matrix": [
+          [
+            144,
+            196,
+            34
+          ],
+          [
+            94,
+            192,
+            47
+          ],
+          [
+            23,
+            47,
+            20
+          ]
+        ]
+      }
+    },
+    "n": 797,
+    "paired": {
+      "logit-1024 - floor-1024": {
+        "ci95": [
+          -0.07258973148134282,
+          0.009941860382859286
+        ],
+        "delta": -0.030761614626300504
+      },
+      "logit-1024 - split-1024": {
+        "ci95": [
+          -0.06293728359393075,
+          0.007992994605208255
+        ],
+        "delta": -0.02654441650429956
+      },
+      "logitjoint-1024 - floor-1024": {
+        "ci95": [
+          -0.05932108285704259,
+          0.020056821415379084
+        ],
+        "delta": -0.01933891462935655
+      },
+      "logitjoint-1024 - logit-1024": {
+        "ci95": [
+          -0.011945926956746306,
+          0.034362372001374604
+        ],
+        "delta": 0.011422699996943952
+      },
+      "logitjoint-1024 - splitjoint-1024": {
+        "ci95": [
+          -0.0589730860637282,
+          0.008007111573159665
+        ],
+        "delta": -0.024701972243121706
+      },
+      "logitonce-1024 - floor-1024": {
+        "ci95": [
+          -0.04320326142849093,
+          0.035557918005006364
+        ],
+        "delta": -0.004347140059811128
+      },
+      "logitonce-1024 - splitonce-1024": {
+        "ci95": [
+          -0.020521863111956418,
+          0.03155784098849668
+        ],
+        "delta": 0.005028158853947917
+      },
+      "splitjoint-1024 - split-1024": {
+        "ci95": [
+          -0.018644339744034844,
+          0.03932929013202861
+        ],
+        "delta": 0.009580255735766097
+      }
+    }
+  }
+}

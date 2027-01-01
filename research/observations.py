@@ -101,6 +101,16 @@ def verify_directions(winners, records, score):
         records[key]["peak"] = p.params.get("word_width", {}).get("peak", 0)
 
 
+def losses(fit, search):
+    winners = {vectors.FLOOR: reference(fit, search)}
+    for loss in ("ridge", "logistic"):
+        for binary, joint, suffix in ((False, False, ""), (True, False, "once"), (False, True, "joint")):
+            name = ("split" if loss == "ridge" else "logit") + suffix
+            winners[name+"-1024"] = table(fit, search, "split-word", loss=loss, presence=binary,
+                                          joint_rank=joint)
+    return winners
+
+
 def selectors(fit, search):
     winners = {vectors.FLOOR: reference(fit, search)}
     for selector in ("rank", "refit", "forward", "dual"):
@@ -165,8 +175,9 @@ def fold_job(task):
         for name, program in winners.items():
             if "axes" in program.params:
                 records[name]["short_hits"] = coverage(program, score)
-            if "selector" in program.params:
-                records[name]["selector"] = program.params["selector"]
+            for field in ("selector", "loss"):
+                if field in program.params:
+                    records[name][field] = program.params[field]
             kind = program.params["mapping"]["kind"]
             if kind in features.POSITIONS:
                 texts = tuple(r.text for r in score)
@@ -213,7 +224,13 @@ def residual_pairs():
     return [(key, "floor") for key in residual.MODES] + [("coupled", "direction"), ("coupled", "width")]
 
 
+def loss_pairs():
+    return [("logit"+suffix, base) for suffix in ("", "once", "joint")
+            for base in ("split"+suffix, "floor")] + [("logitjoint", "logit"), ("splitjoint", "split")]
+
+
 STUDIES = {
+    "losses": (losses, loss_pairs),
     "tokens": (tokens, token_pairs),
     "positions": (positions, position_pairs),
     "selectors": (selectors, selector_pairs),

@@ -18,7 +18,7 @@ class ObservationResults(unittest.TestCase):
     def test_shared_controls_and_published_metrics(self):
         original = study("order")
         docs = [f.read_text(encoding="utf8").splitlines() for f in ROOT.glob("OBSERVATIONS*.md")]
-        for name in ("tokens", "positions", "selectors", "widths", "residuals"):
+        for name in ("tokens", "positions", "selectors", "widths", "residuals", "losses"):
             trial = study(name)
             self.assertEqual(len(trial["folds"]), 5)
             for old, new in zip(original["folds"], trial["folds"]):
@@ -79,6 +79,23 @@ class ObservationResults(unittest.TestCase):
 
 @unittest.skipUnless(find_spec("sklearn"), "Install the optional training environment")
 class ObservationTests(unittest.TestCase):
+    def test_multinomial_projection_keeps_both_class_contrasts(self):
+        import numpy as np
+        from scipy.sparse import csr_matrix
+        from sklearn.linear_model import LogisticRegression
+        from benchmarks.iac import Response
+        from discovery.frontier import axes, linear
+        rows = [Response("fit", str(i), "ok", v, False) for i, v in enumerate((1, 1, 0, 0, -1))]
+        x = csr_matrix([[1, 1, 0], [1, 0, 1], [0, 2, 0], [1, 3, 0], [0, 0, 2]], dtype=float)
+        y = linear.targets(rows)
+        ref = LogisticRegression(alpha=2., solver="lbfgs", tol=1e-7, max_iter=400)
+        f, n, h = ref.fit(x, y, sample_weight=linear.balanced(y)).coef_
+        d, e = axes.fit(x, rows, 6., 1., False, loss="logistic").T
+        np.testing.assert_allclose(e+d, 2*(f-n))
+        np.testing.assert_allclose(e-d, 2*(h-n))
+        with self.assertRaises(ValueError):
+            axes.fit(x, rows, 6., 1., False, loss="unknown")
+
     def test_balanced_loss_derivatives(self):
         import numpy as np
         from discovery.frontier import linear, residual

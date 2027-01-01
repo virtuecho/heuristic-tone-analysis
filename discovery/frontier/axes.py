@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy.sparse import csr_matrix, hstack
-from sklearn.linear_model import Ridge
+from sklearn.linear_model import LogisticRegression, Ridge
 
 from benchmarks import iac
 from benchmarks.evaluate import LABELS
@@ -40,8 +40,16 @@ def problem(x, rows, balance, auxiliary):
     return response, weight
 
 
-def fit(x, rows, alpha, balance, auxiliary):
+def fit(x, rows, alpha, balance, auxiliary, *, loss="ridge"):
+    """Fit the same two coordinates using squared or multinomial loss."""
     response, weight = problem(x, rows, balance, auxiliary)
+    if loss == "logistic" and not auxiliary:
+        model = LogisticRegression(alpha=alpha/3, solver="lbfgs", tol=1e-7, max_iter=400)
+        f, n, h = model.fit(x, targets(rows), sample_weight=weight).coef_
+        # The intercept is absorbed into the two independently fitted cuts.
+        return np.column_stack((f-h, f+h-2*n))
+    if loss != "ridge":
+        raise ValueError("Expected ridge or three-class logistic loss without auxiliary targets")
     model = Ridge(alpha=alpha, solver="lsqr", tol=1e-5, max_iter=200)
     return model.fit(x, response, sample_weight=weight).coef_.T
 
@@ -209,11 +217,13 @@ def projection(corpus, train, kind, width, alpha, balance, auxiliary):
 
 
 def supports(x, train, keep, freq, kind, width, alpha, balance, modes, sizes, gains,
-             power, joint_rank, selector):
+             power, joint_rank, selector, loss):
     """Share exactly the same fitting rows and weights across selection policies."""
     if selector not in ("rank", "refit", "forward", "dual"):
         raise ValueError("Unknown vector selection method")
     if selector != "rank":
+        if loss != "ridge":
+            raise ValueError("Feature refits require squared loss")
         if kind == "trigram" or np.any(keep >= width) or modes != ("pair",) or len(gains) != 1:
             raise ValueError("Refitting needs a sparse pair table with one gain and no extra state")
         response, weight = problem(x, train, balance, False)
@@ -221,7 +231,7 @@ def supports(x, train, keep, freq, kind, width, alpha, balance, modes, sizes, ga
             gain = gains[0] if selector == "dual" else 0.
             yield from selection.forward(x, response, weight, alpha, sizes, gain)
             return
-    w = fit(x, train, alpha, balance, "multi" in modes)
+    w = fit(x, train, alpha, balance, "multi" in modes, loss=loss)
     dense = kind == "trigram"
     # Historical comparisons ranked by direction alone. For the joint rank
     # use the same gain in screening and quantization.
@@ -248,7 +258,7 @@ def supports(x, train, keep, freq, kind, width, alpha, balance, modes, sizes, ga
 
 def search(corpus, train, search_rows, *, kind, width, alpha, modes, sizes, gains, lengths,
            balance=1., power=.35, limit, scores_api=False, joint_rank=False, state=None, short_weight=0.,
-           presence=False, selector="rank"):
+           presence=False, selector="rank", loss="ridge"):
     """Select and quantize tables, then measure complete candidates at multiple table sizes."""
     results = {mode: Frontier(limit) for mode in modes}
     states = None
@@ -267,7 +277,7 @@ def search(corpus, train, search_rows, *, kind, width, alpha, modes, sizes, gain
     counts = np.array([len(r.text.split()) for r in search_rows])
     short = counts <= 10 if short_weight else None
     path = supports(x, train, keep, freq, kind, width, alpha, balance, modes, sizes, gains,
-                    power, joint_rank, selector)
+                    power, joint_rank, selector, loss)
     for size, (top, coefficients) in zip((width,) if dense else sizes, path):
         keys = keep[top]
         valid = b[:, keys]
@@ -280,6 +290,8 @@ def search(corpus, train, search_rows, *, kind, width, alpha, modes, sizes, gain
                 scores = (valid @ book.T[codes]).astype(np.int64)
                 recipe = dict(mapping=dict(kind=kind, width=width, presence=presence), axes=mode, alpha=alpha,
                               power=power, balance=balance, gain=gain, size=size, codes=stored, book=book.tolist())
+                if loss != "ridge":
+                    recipe["loss"] = loss
                 if selector != "rank":
                     recipe["selector"] = selector
                 if state is not None:
