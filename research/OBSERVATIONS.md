@@ -144,3 +144,12 @@ A large absolute direction in a short reply can result from a few byte collision
 `W' = max(0, W + g × max(0, K − L))`.
 
 The inner split chooses K from 4, 7, 11, 16, 24 and 32. Try zero and both signs of powers of two through 64 for g. Compare changing all replies, only those with a zero word sum, only those with a nonzero sum and independent slopes with the same K. Retain the unmodified file when a candidate is too large or fails to improve search macro F1. The primary comparison is the zero-sum arm versus the original procedure. Check short hostile hits and false alarms. Require a positive lower endpoint on overall paired macro F1, no short macro F1 loss and improvement on the standard inner split before considering a release change. All splits have been used for exploration.
+
+| [Model](results/ramps.json) | Max B | Macro F1 | Accuracy | Short macro F1 | Short hits / 90 | Short false alarms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| shared | 1001 | 0.44316 | 50.87% | 0.38425 | 26 | 137 |
+| missing | 1007 | 0.44382 | 50.87% | 0.38184 | 24 | 126 |
+| active | 1005 | 0.44343 | 51.18% | 0.39350 | 22 | 117 |
+| separate | 1013 | 0.44502 | 51.31% | 0.38924 | 17 | 94 |
+
+All exported direction scores matched. Changing the width for a zero word sum (`missing`) changed overall macro F1 by −0.00065 [−0.00435, +0.00321]. The two-slope arm (`separate`) changed overall macro F1 by +0.00055 [−0.00470, +0.00578] and short macro F1 by −0.00779. It lost 11 short hostile hits for 44 fewer false alarms. None met the criteria for publication. We did not use local validation to select slopes.

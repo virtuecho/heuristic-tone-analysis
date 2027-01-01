@@ -42,6 +42,42 @@ def tokens(fit, search):
     return winners
 
 
+def ramps(fit, search):
+    from research.joint import paired_f1
+
+    original = reference(fit, search)
+    base = engine.direct_lookup(original)
+    texts = tuple(r.text for r in search)
+    spec = base.params["style"]
+    d, w = residual.scores(spec, engine.margin(base.params, texts), texts).T
+    active = engine.word_sums(base.params["correction"], texts) != 0
+    lengths = np.array([len(t.split()) for t in texts])
+    truth = linear.targets(search)
+    prefix = style.prefix(base.params)
+    names = ("shared", "missing", "active", "separate")
+    grids = {name: pareto.Frontier(engine.BUDGET - engine.RELEASE_COST) for name in names}
+    for grid in grids.values():
+        grid.add(base)
+    rates = [0] + [sign * 2**i for i in range(7) for sign in (1, -1)]
+    pairs = [(a, b) for a in rates for b in rates if a or b]
+    slope = np.asarray(pairs)[:, active.astype(int)]
+    for k in (4, 7, 11, 16, 24, 32):
+        widths = np.maximum(0, w + slope*np.maximum(0, k-lengths))
+        for (a, b), f1 in zip(pairs, paired_f1(d, widths, truth), strict=True):
+            if f1 <= base.score + 1e-12:
+                continue
+            choice = dict(spec, ramp=[k, a, b])
+            program = pareto.Program(style.render(prefix, choice), float(f1), dict(base.params, style=choice))
+            grids["separate"].add(program)
+            if a == b:
+                grids["shared"].add(program)
+            elif not b:
+                grids["missing"].add(program)
+            elif not a:
+                grids["active"].add(program)
+    return {vectors.FLOOR: original, **{k+"-1024": g.at(g.limit) for k, g in grids.items()}}
+
+
 def mixtures(fit, search):
     winners = {vectors.FLOOR: reference(fit, search)}
     for split, name in ((False, "trimmed"), (True, "mixed")):
@@ -104,7 +140,7 @@ def widths(fit, search):
     return models
 
 
-def verify_directions(winners, records, score):
+def verify_directions(winners, records, score, *, peaks=False):
     texts = tuple(r.text for r in score)
     original = None
     for key, p in winners.items():
@@ -114,7 +150,8 @@ def verify_directions(winners, records, score):
         if any(a[0] != b[0] for a, b in zip(original, pairs, strict=True)):
             raise ValueError("Width calibration changed a frozen direction")
         records[key]["width_changes"] = sum(a[1] != b[1] for a, b in zip(original, pairs, strict=True))
-        records[key]["peak"] = p.params.get("word_width", {}).get("peak", 0)
+        if peaks:
+            records[key]["peak"] = p.params.get("word_width", {}).get("peak", 0)
 
 
 def losses(fit, search):
@@ -190,8 +227,8 @@ def fold_job(task):
             for name, p in winners.items():
                 mapping = features.correction_map(p.params["correction"])
                 records[name]["tokens"] = dict(kind=mapping.kind, presence=mapping.presence)
-        if study is widths:
-            verify_directions(winners, records, score)
+        if study in (widths, ramps):
+            verify_directions(winners, records, score, peaks=study is widths)
         for name, program in winners.items():
             if "axes" in program.params:
                 records[name]["short_hits"] = coverage(program, score)
@@ -254,7 +291,13 @@ def mixture_pairs():
         ("mixed", "trimmed"), ("mixedonce", "trimmedonce"), ("mixedonce", "mixed"), ("trimmedonce", "trimmed")]
 
 
+def ramp_pairs():
+    return [(name, "floor") for name in ("shared", "missing", "active", "separate")] + [
+        ("separate", "shared"), ("missing", "shared"), ("active", "shared")]
+
+
 STUDIES = {
+    "ramps": (ramps, ramp_pairs),
     "mixtures": (mixtures, mixture_pairs),
     "losses": (losses, loss_pairs),
     "tokens": (tokens, token_pairs),

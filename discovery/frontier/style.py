@@ -163,17 +163,33 @@ def render(body, spec):
         code = separate_code(lookup([a for a, _ in table], mask), str(e))
     else:
         code = f"d,e={lookup(table, mask)};d+=2*n;"
+    if "update" in spec or "ramp" in spec:
+        code = code.replace(" in s", "in s").replace("(any(map(str.isdigit,s)))", "any(map(str.isdigit,s))")
     if "update" in spec:
         update = spec["update"]
         key = integer(update["key"], 0, 65535)
         delta = integer(update["direction"], -2**31, 2**31-1)
         width = integer(update["width"], min_evidence(spec), 2**31-1)
-        code = code.replace(" in s", "in s").replace("(any(map(str.isdigit,s)))", "any(map(str.isdigit,s))")
         code += f"r={key} in j;"
         if delta:
             code += f"d+={delta}*r;"
         if width:
             code += f"e-={width}*r;"
+    if "ramp" in spec:
+        if "update" in spec or not spec.get("scores_api") or "m=sum(" not in body:
+            raise ValueError("A length ramp needs both word and byte scores")
+        k, zero, active = spec["ramp"]
+        k = integer(k, 1, 32)
+        zero, active = integer(zero, -64, 64), integer(active, -64, 64)
+        slope = str(zero) if zero == active else f"({zero},{active})[m!=0]"
+        # Blank text has zero margin. Keep its original width as well.
+        body = body.replace("t=t.strip().lower()", "t=s.lower()", 1)
+        body = body.replace("len(s.split())+1", "l+1", 1)
+        body = body.replace(";n=n*16", ";l=len(s.split())or 32;n=n*16", 1)
+        change = f"e-{slope}*max(0,{k}-l)"
+        if min(zero, active) < 0:
+            change = f"min(0,{change})"
+        code += f"e={change};"
     return finish(body, code, abs(d) + e > 0, spec.get("scores_api"), compact=compact)
 
 
@@ -190,7 +206,16 @@ def labels(spec, scores, texts, channels=None):
     evidence = None
     if extra := spec.get("evidence"):
         evidence = np.array(extra["values"])[states(x, extra["features"])]
-    pred = classify(scores, np.array(spec["points"]), states(x, spec["features"]), evidence)
+    index = states(x, spec["features"])
+    table = np.array(spec["points"])
+    if "ramp" in spec:
+        if evidence is None:
+            evidence = table[index, 1]
+        k, zero, active = spec["ramp"]
+        length = np.array([len(t.split()) for t in texts])
+        delta = np.where(x["active"], active, zero) * np.maximum(0, k-length)
+        evidence = np.minimum(0, evidence - np.where(length, delta, 0))
+    pred = classify(scores, table, index, evidence)
     return [LABELS[i] if text.strip() else "neutral" for text, i in zip(texts, pred)]
 
 

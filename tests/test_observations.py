@@ -18,7 +18,7 @@ class ObservationResults(unittest.TestCase):
     def test_shared_controls_and_published_metrics(self):
         original = study("order")
         docs = [f.read_text(encoding="utf8").splitlines() for f in ROOT.glob("OBSERVATIONS*.md")]
-        for name in ("tokens", "positions", "selectors", "widths", "residuals", "losses", "mixtures"):
+        for name in ("tokens", "positions", "selectors", "widths", "residuals", "losses", "mixtures", "ramps"):
             trial = study(name)
             self.assertEqual(len(trial["folds"]), 5)
             for old, new in zip(original["folds"], trial["folds"]):
@@ -113,6 +113,27 @@ class ObservationTests(unittest.TestCase):
         cross = (loss(x+z)-loss(x-z)-loss(-x+z)+loss(-x-z))/4e-8
         xx, zz = [(loss(v)+loss(-v)-2*loss(0))/1e-8 for v in (x, z)]
         np.testing.assert_allclose(expected, np.column_stack((diff, xx, cross, zz)), atol=2e-7)
+
+    def test_ramp_preserves_direction_and_nonnegative_width(self):
+        from discovery.frontier import engine
+        key = zlib.crc32(b"yes") % 65536
+        base = dict(mapping=dict(kind="trigram", width=7, presence=False), weights=[1]*7, bits=4,
+                    codec="huffman", tree=["ratio", "score", "words"], correction=dict(weights=[[key, 3]], scale=4))
+        texts = ("", "yes", "yes yes", "no", "ok then", "one two three", "1 2 3")
+        for spec in (dict(mode="direction", features=["bang"], points=[[2, -5], [8, -5]], scores_api=True),
+                     dict(mode="direction", features=["active"], points=[[3, -8], [4, -8]], minimum=5,
+                          scores_api=True, evidence=dict(features=["digits"], values=[-6, -7]))):
+            _, ref = engine.predict_source(engine.rebuild(dict(base, style=spec)), texts, with_scores=True)
+            for a, b in ((0, 2), (8, 0), (4, 4), (-8, 3), (3, -8)):
+                params = dict(base, style=dict(spec, ramp=[3, a, b]))
+                labels, pairs = engine.predict_source(engine.rebuild(params), texts, with_scores=True)
+                self.assertEqual(labels, engine.validation_labels(params, texts))
+                for t, (d, w), actual in zip(texts, ref, pairs, strict=True):
+                    rate = b if "yes" in t else a
+                    self.assertEqual(actual, [d, max(0, w + rate*(3-len(t.split()))) if t else w])
+        for ramp in ([33, 1, 0], [3, -65, 0], [2, 0, "invalid"]):
+            with self.assertRaises(ValueError):
+                engine.rebuild(dict(base, style=dict(spec, ramp=ramp)))
 
     def test_one_condition_changes_both_scores_once(self):
         from discovery.frontier import engine

@@ -370,7 +370,7 @@ def validation_labels(recipe, texts):
     if "style" in recipe:
         spec = recipe["style"]
         channels = None
-        if any(k in style.SIGNALS for k in style.inputs(spec)):
+        if "ramp" in spec or any(k in style.SIGNALS for k in style.inputs(spec)):
             word = word_sums(recipe["correction"], texts)
             channels = sums - word, word
         return style.labels(spec, values, texts, channels)
@@ -462,7 +462,7 @@ def length_floors(program, search, *, frontier=None):
     raw = margin(recipe, texts)
     lengths = _columns(texts)["words"] + 1
     channels = None
-    if any(k in style.SIGNALS for k in style.inputs(spec)):
+    if "ramp" in spec or any(k in style.SIGNALS for k in style.inputs(spec)):
         word = word_sums(recipe["correction"], texts)
         channels = raw - word, word
     for minimum in style.MINIMUMS:
