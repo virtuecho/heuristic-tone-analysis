@@ -63,3 +63,9 @@ The primary contrast is `edges3` against `pooled3` on overall macro F1. After se
 | swap3 | 1016 | 0.44732 | 51.88% | 0.37892 | 18 | 89 |
 
 The three-token comparison gave +0.00042 [−0.00902, +0.00980]. In the five selected `edges3` programs, 48 IDs referred to the opening and 15 to the ending. Swapping them changed 758 of 6,157 predictions but slightly raised macro F1 (+0.00055). The one-token swap changed 286 predictions. The classifier uses position, with no clear benefit from distinguishing the two ends here. Swap rows are diagnostic and never enter selection.
+
+## Which observations earn space in a small table?
+
+[Das and Kempe](https://arxiv.org/abs/1102.3975) analyze forward regression. [Pahikkala et al.](https://arxiv.org/abs/1003.3570) select ridge predictors by leave-one-out performance. Here the selection criterion is the exact drop in a weighted, regularized fitting objective at each step. A feature correlated with an already selected one must explain enough of the remaining error to earn a slot.
+
+Use the split-token counts and unchanged grid. Compare the existing ranking (`split`), refitting both columns on those same retained IDs (`refit`), forward selection by direction (`forward`) and by both coordinates (`dual`). Preserve the sample weights from the eligible vocabulary. Do not charge the intercept a penalty. The targets are D = F−H and E = F+H−2N for class indicators F, N and H. For joint selection add 0.25 times the drop on E to the drop on D, matching the squared evidence gain. Each prefix is refit before quantization. The primary contrast is `dual` minus `refit` on overall macro F1. Compare with direction-only selection to isolate the effect of the second target. No fit-time matrix enters the program.
