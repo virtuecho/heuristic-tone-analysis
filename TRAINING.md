@@ -66,7 +66,9 @@ For private data, supply headerless UTF-8 files `train.tsv`, `search.tsv` and `d
 
 The [trainer](discovery/train.py) fits weights on 4,837 replies, selects formulas, thresholds and parents on 1,320 separate replies, and compares one selected candidate per feasible round on 2,064 validation replies. The historical test and independent reader study stay out. Reusing validation for many rounds can overfit it.
 
-After eight initial maps each six-round cycle reserves two rounds for [vector tables](research/VECTORS.md), one for conditional decisions, one for sparse words and one for combined byte and word scores. The remaining round can evolve expressions. Custom data follows the same schedule. Parallel workers send results in round order. Before saving an improved winner the coordinator verifies its predictions in isolated standard-library Python. A verification failure leaves the previous checkpoint intact.
+After eight initial maps each six-round cycle reserves two rounds for [vector tables](research/VECTORS.md), one for conditional decisions, one for sparse words and one for combined byte and word scores. The remaining round can evolve expressions. Custom data follows the same schedule. Parallel workers send results in round order.
+
+Each feasible round scores every search and validation reply in a batch. An isolated Python process checks up to 32 evenly spaced replies and two blank inputs against the exported program. An error outside that sample can escape the spot check on a nonwinning proposal. If batch arithmetic could overflow, Python handles every reply instead. **Before saving a new winner**, the coordinator runs the complete exported program on both splits and the two blank inputs. It checks the labels against the batch where available, plus the search macro F1 and validation confusion matrix. A mismatch preserves the last checkpoint.
 
 When the parent list changes, workers can keep a pending result if its round would receive exactly the same ordered inputs in serial training. The coordinator resubmits affected rounds and still saves results in order. Changing the number of workers on resume uses the same checkpoint.
 

@@ -378,13 +378,43 @@ def validation_labels(recipe, texts):
     return [LABELS[2-i] if text.strip() else "neutral" for i, text in zip(indices, texts)]
 
 
-def verify_winner(candidate, validation):
-    """Return the verified predictions from isolated standard-library Python."""
+def checked_predictions(source, recipe, texts, *, full=False):
+    """Score all rows in bulk. Check the complete export before saving a winner."""
+    batch = validation_labels(recipe, texts)
+    if full or batch is None or len(texts) <= 32:
+        indices = range(len(texts))
+    else:
+        # Check a reproducible spread of rows, including both endpoints.
+        indices = [i * (len(texts)-1) // 31 for i in range(32)]
+    inputs = [texts[i] for i in indices] + ["", "   "]
+    if full:
+        labels, pairs = predict_source(source, inputs, with_scores=True)
+    else:
+        labels, pairs = predict_source(source, inputs), None
+    if len(labels) != len(inputs) or labels[-2:] != ["neutral", "neutral"]:
+        raise RuntimeError("Candidate violated the public interface")
+    if batch is not None and labels[:-2] != [batch[i] for i in indices]:
+        raise RuntimeError("Export disagrees with batch predictions. Previous checkpoint preserved.")
+    if full:
+        return labels[:-2], pairs[:-2] if pairs is not None else None
+    return (labels[:-2] if batch is None else batch), None
+
+
+def verify_winner(candidate, validation, *, search=()):
+    """Compare every selected prediction to isolated Python before checkpointing."""
     source = rebuild(candidate["recipe"])
     if (sha256(source.encode()).hexdigest() != candidate["sha256"]
             or len(source.encode()) != candidate["bytes"] or candidate["bytes"] > BUDGET):
         raise RuntimeError("Selected source differs from the worker's result")
-    labels, pairs = predict_source(source, [r.text for r in validation], with_scores=True)
+    texts = tuple(r.text for r in (*search, *validation))
+    labels, pairs = checked_predictions(source, candidate["recipe"], texts, full=True)
+    if search:
+        search_f1 = summary(confusion([r.label() for r in search], labels[:len(search)]))["macro_f1"]
+        if abs(search_f1 - candidate["search_macro_f1"]) > 1e-12:
+            raise RuntimeError("Compiled score disagrees with search. Previous checkpoint preserved.")
+        labels = labels[len(search):]
+        if pairs is not None:
+            pairs = pairs[len(search):]
     if summary(confusion([r.label() for r in validation], labels)) != candidate["validation"]:
         raise RuntimeError("Compiled predictor disagrees with validation. Previous checkpoint preserved.")
     return labels, pairs
@@ -657,20 +687,12 @@ def generation(index, seed, parents, train, search, validation, trials=96, evolv
     source = release(winner.source)
     if len(source.encode()) > BUDGET or source != rebuild(winner.params):
         raise RuntimeError("Recipe does not reproduce selected source")
-    texts = tuple(r.text for r in validation)
-    predicted = validation_labels(winner.params, texts)
-    inputs = [r.text for r in search]
-    if predicted is None:
-        inputs.extend(texts)
-    inputs.extend(["", "   "])
-    labels = predict_source(source, inputs)
-    if len(labels) != len(inputs) or labels[-2:] != ["neutral", "neutral"]:
-        raise RuntimeError("Candidate violated the public interface")
+    texts = tuple(r.text for r in (*search, *validation))
+    labels, _ = checked_predictions(source, winner.params, texts)
     search_score = summary(confusion([r.label() for r in search], labels[:len(search)]))["macro_f1"]
     if abs(search_score - winner.score) > 1e-12:
-        raise RuntimeError("Compiled score disagrees with the selection score")
-    if predicted is None:
-        predicted = labels[len(search):-2]
+        raise RuntimeError("Batch score disagrees with the selection score")
+    predicted = labels[len(search):]
     quality = summary(confusion([r.label() for r in validation], predicted))
     candidate = dict(recipe=portable_recipe(winner.params), round=index + 1, bytes=len(source.encode()),
                      sha256=sha256(source.encode()).hexdigest(), search_macro_f1=search_score,

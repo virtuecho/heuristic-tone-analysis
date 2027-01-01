@@ -367,7 +367,7 @@ def search(args, groups, state):
                 report, candidate = ready.result()
             improved = checkpoint.advance(state, report, candidate, time.monotonic() - tick)
             if improved:
-                engine.verify_winner(candidate, groups[2])
+                engine.verify_winner(candidate, groups[2], search=groups[1])
             checkpoint.save(args.run_dir, state)
             if improved or state["rounds"] % 20 == 0 or state["rounds"] == 1:
                 status(state, args.run_dir)

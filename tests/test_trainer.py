@@ -293,6 +293,38 @@ class TrainingTests(unittest.TestCase):
             self.assertEqual(engine.predict_source(engine.inference(p.source), ["", "example"]),
                              engine.predict_source(engine.release(p.source), ["", "example"]))
 
+    def test_full_winner_check_detects_an_unsampled_error_and_falls_back_on_overflow(self):
+        from discovery.frontier import engine
+        texts = tuple(f"row {i}" for i in range(64))
+        expected = ["neutral"] * 64
+        def export(source, rows, *, with_scores=False):
+            labels = ["hostile" if t == texts[1] else "neutral" for t in rows]
+            return [labels, None] if with_scores else labels
+
+        with (patch.object(engine, "predict_source", side_effect=export) as check,
+              patch.object(engine, "validation_labels", return_value=expected) as batch):
+            self.assertEqual(engine.checked_predictions("", {}, texts), (expected, None))
+            self.assertEqual(len(check.call_args.args[1]), 34)
+            with self.assertRaisesRegex(RuntimeError, "batch predictions"):
+                engine.checked_predictions("", {}, texts, full=True)
+            batch.return_value = None
+            actual, _ = engine.checked_predictions("", {}, texts)
+            self.assertEqual(len(actual), 64)
+            self.assertEqual(actual[1], "hostile")
+            self.assertEqual(check.call_args.args[1][-2:], ["", "   "])
+
+    def test_winner_check_verifies_search_score_before_saving(self):
+        from discovery.frontier import engine
+        with tempfile.TemporaryDirectory() as d:
+            self.dataset(Path(d))
+            fit, search, dev = train.inputs(Path(d))
+            _, candidate = engine.generation(9, 7, [], fit, search, dev)
+            labels, pairs = engine.verify_winner(candidate, dev, search=search)
+            self.assertEqual(len(labels), len(dev))
+            self.assertEqual(len(pairs), len(dev))
+            with self.assertRaisesRegex(RuntimeError, "disagrees with search"):
+                engine.verify_winner(dict(candidate, search_macro_f1=-1), dev, search=search)
+
     def test_failed_winner_check_preserves_last_saved_round(self):
         from discovery.frontier import engine
 
