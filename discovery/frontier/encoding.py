@@ -163,6 +163,13 @@ def body(mapping, table, correction=None):
     return start + "def predict(t):" + prefix + "n=" + total
 
 
+def direct_table(weights, bits, deflate=None):
+    stream = checked_stream(deflate, direct_bytes(weights, bits), direct=True)
+    data = base64.b85encode(stream).decode()
+    return Table("huffman", ("base64", "zlib"), f"W=zlib.decompress(base64.b85decode('{data}'))\n",
+                  f"W[{SLOT}]-7")
+
+
 def shortest(mapping, weights, bits, *, correction=None, codec=None, deflate=None):
     if deflate is not None and codec not in ("deflate", "huffman"):
         raise ValueError("Unexpected compressed weights")
@@ -174,10 +181,7 @@ def shortest(mapping, weights, bits, *, correction=None, codec=None, deflate=Non
     if len(weights) != mapping.width:
         raise ValueError("Must supply one weight per bucket")
     if codec == "huffman":
-        stream = checked_stream(deflate, direct_bytes(weights, bits), direct=True)
-        data = base64.b85encode(stream).decode()
-        table = Table(codec, ("base64", "zlib"), f"W=zlib.decompress(base64.b85decode('{data}'))\n",
-                      f"W[{SLOT}]-7")
+        table = direct_table(weights, bits, deflate)
         return body(mapping, table, correction), codec
     candidates = [(body(mapping, t, correction), t.codec)
                   for t in tables(weights, bits, deflate=deflate) if codec is None or codec == t.codec]

@@ -5,10 +5,11 @@ import json
 from pathlib import Path
 import sys
 
+import numpy as np
 from threadpoolctl import threadpool_limits
 
 from discovery import train
-from discovery.frontier import axes, engine, features
+from discovery.frontier import axes, engine, features, linear, pareto, style, word_width
 from research import vectors
 from research.frontier import partition
 
@@ -39,6 +40,55 @@ def tokens(fit, search):
             key = name + ("once" if binary else "") + "-1024"
             winners[key] = table(fit, search, kind, presence=binary)
     return winners
+
+
+def widths(fit, search):
+    from research.joint import paired_f1
+
+    original = reference(fit, search)
+    params = engine.direct_lookup(original).params
+    spec = dict(params["style"], compact=True)
+    spec.pop("evidence", None)
+    base = dict(params, style=spec)
+    texts = tuple(r.text for r in fit + search)
+    directions, den = word_width.inputs(base, texts, engine.margin(base, texts))
+    x = word_width.counts(base, engine._corpus(texts, "word-trim"))
+    n = len(fit)
+    width = word_width.band(base)
+    truth = linear.targets(search)
+
+    def candidate(recipe, delta=None):
+        source = style.render(style.prefix(recipe), spec) if delta is None else word_width.render(recipe)
+        bands = np.full(len(search), width) if delta is None else np.maximum(0, width + 16*delta // den[n:])
+        score = paired_f1(directions[n:], bands[None, :], truth)[0]
+        return pareto.Program(source, float(score), recipe)
+
+    fixed = candidate(base)
+    models = {vectors.FLOOR: original, "constant-1024": fixed}
+    for name in ("neutrality", "conditional"):
+        weights = word_width.coefficients(x[:n], linear.targets(fit), base["correction"]["alpha"],
+                                          directions[:n] if name == "conditional" else None)
+        grid = pareto.Frontier(engine.BUDGET-engine.RELEASE_COST)
+        grid.add(fixed)
+        for peak in word_width.PEAKS:
+            codes = word_width.quantized(weights, peak)
+            recipe = dict(base, word_width=dict(method=name, peak=peak, weights=codes))
+            grid.add(candidate(recipe, x[n:] @ codes))
+        models[name+"-1024"] = grid.at(grid.limit)
+    return models
+
+
+def verify_directions(winners, records, score):
+    texts = tuple(r.text for r in score)
+    original = None
+    for key, p in winners.items():
+        _, pairs = engine.predict_source(engine.rebuild(p.params), texts, with_scores=True)
+        if original is None:
+            original = pairs
+        if any(a[0] != b[0] for a, b in zip(original, pairs, strict=True)):
+            raise ValueError("Width calibration changed a frozen direction")
+        records[key]["width_changes"] = sum(a[1] != b[1] for a, b in zip(original, pairs, strict=True))
+        records[key]["peak"] = p.params.get("word_width", {}).get("peak", 0)
 
 
 def selectors(fit, search):
@@ -100,8 +150,10 @@ def fold_job(task):
     with threadpool_limits(limits=1):
         winners = study(fit, search)
         predictions, records = vectors.evaluate((winners, {}), search, score)
+        if study is widths:
+            verify_directions(winners, records, score)
         for name, program in winners.items():
-            if name != vectors.FLOOR:
+            if "axes" in program.params:
                 records[name]["short_hits"] = coverage(program, score)
             if "selector" in program.params:
                 records[name]["selector"] = program.params["selector"]
@@ -142,7 +194,12 @@ def selector_pairs():
         ("dual", "forward"), ("dual", "refit"), ("forward", "refit")]
 
 
-STUDIES = {"tokens": (tokens, token_pairs), "positions": (positions, position_pairs),
+def width_pairs():
+    return [("constant", "floor"), ("neutrality", "constant"), ("conditional", "constant"),
+            ("neutrality", "floor"), ("conditional", "floor"), ("conditional", "neutrality")]
+
+
+STUDIES = {"widths": (widths, width_pairs), "tokens": (tokens, token_pairs), "positions": (positions, position_pairs),
            "selectors": (selectors, selector_pairs)}
 
 

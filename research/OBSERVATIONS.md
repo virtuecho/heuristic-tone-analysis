@@ -84,3 +84,11 @@ Joint forward selection gained 0.00077 [−0.00910, +0.01073] against refitting.
 Freeze each fold's length-floor direction, including all 375 byte weights, up to 24 selected word IDs and their direction weights. Use direct lookup to free source bytes. Compare the original style-dependent band, its fixed initial width, a second signed byte per retained word trained on neutrality, and a second byte trained after accounting for the signed and absolute direction. Check the exact integer direction on every scoring reply.
 
 Use class-balanced ridge on the retained word counts to predict 3N−1. Reuse the word penalty. Leave the intercept and, in the conditional arm, the two direction terms unpenalized. These terms are computed on the fitting replies using their fitted model and discarded after fitting. Scale the word coefficients to integer peaks 4, 8, 16, 32, 64 or 127. Add 16 times the new word sum divided by the original denominator, rounding down. Clamp the resulting width at zero. Select by inner macro F1 including the constant-width fallback. Compare the conditional arm with the original band first. Record how often a word adjustment fits and wins.
+
+| [Model](results/widths.json) | Max B | Macro F1 | Accuracy | Short macro F1 | Short hits / 90 | Short false alarms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| constant | 955 | 0.43695 | 50.04% | 0.38760 | 31 | 142 |
+| neutrality | 1003 | 0.43824 | 50.24% | 0.38760 | 31 | 142 |
+| conditional | 1003 | 0.43718 | 50.15% | 0.38760 | 31 | 142 |
+
+The independently learned word column won against the constant fallback in three of five folds for each method. The conditional model changed overall macro F1 by −0.00729 [−0.01440, −0.00002] against the original style band and +0.00024 [−0.00240, +0.00279] against the constant. Both word models had the same short confusion counts as the constant. No direction score changed. The sparse second column remains experimental.

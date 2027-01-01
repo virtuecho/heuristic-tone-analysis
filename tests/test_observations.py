@@ -18,7 +18,7 @@ class ObservationResults(unittest.TestCase):
     def test_shared_controls_and_published_metrics(self):
         original = study("order")
         docs = [f.read_text(encoding="utf8").splitlines() for f in ROOT.glob("OBSERVATIONS*.md")]
-        for name in ("tokens", "positions", "selectors"):
+        for name in ("tokens", "positions", "selectors", "widths"):
             trial = study(name)
             self.assertEqual(len(trial["folds"]), 5)
             for old, new in zip(original["folds"], trial["folds"]):
@@ -46,6 +46,16 @@ class ObservationResults(unittest.TestCase):
                     a, b = (part["models"][s]["macro_f1"] for s in pair.split(" - "))
                     self.assertAlmostEqual(a-b, record["delta"])
 
+    def test_width_experiment_records_legal_fallbacks(self):
+        trial = study("widths")
+        for k in ("conditional-1024", "neutrality-1024"):
+            self.assertEqual(trial["short"]["models"][k], trial["short"]["models"]["constant-1024"])
+            self.assertEqual(sum(f[k]["peak"] > 0 for f in trial["folds"]), 3)
+            for f in trial["folds"]:
+                self.assertGreaterEqual(f[k]["search"], f["constant-1024"]["search"])
+                if f[k]["peak"] == 0:
+                    self.assertEqual(f[k]["sha256"], f["constant-1024"]["sha256"])
+
     def test_position_controls_keep_tokenization_and_size(self):
         old, trial = study("tokens"), study("positions")
         for a, b in zip(old["folds"], trial["folds"]):
@@ -69,6 +79,26 @@ class ObservationResults(unittest.TestCase):
 
 @unittest.skipUnless(find_spec("sklearn"), "Install the optional training environment")
 class ObservationTests(unittest.TestCase):
+    def test_independent_word_weights_affect_only_width(self):
+        from discovery.frontier import engine
+        first, second = (zlib.crc32(w) % 65536 for w in (b"one", b"two"))
+        table = sorted([(first, 5, 12), (second, 5, -12)])
+        recipe = dict(mapping=dict(kind="trigram", width=7, presence=False), weights=[0]*7, bits=4,
+                      codec="huffman", tree=["ratio", "score", "words"],
+                      correction=dict(weights=[[k, v] for k, v, _ in table], scale=4),
+                      style=dict(mode="direction", features=["digits"], points=[[0, -10], [4, -10]],
+                                 minimum=5, scores_api=True),
+                      word_width=dict(weights=[w for _, _, w in table]))
+        texts = ("One.", "two!", "one two", "1", "", "  ", "one one", "two two")
+        labels, pairs = engine.predict_source(engine.rebuild(recipe), texts, with_scores=True)
+        self.assertEqual(pairs[:2], [[32, 48], [32, 0]])
+        self.assertEqual(labels[:2], ["neutral", "friendly"])
+        self.assertEqual(labels, engine.validation_labels(recipe, texts))
+        self.assertEqual(pairs[-1], [64, 0])
+        for bad in ([4], [128, 0], ["a", 9]):
+            with self.assertRaises(ValueError):
+                engine.rebuild(dict(recipe, word_width=dict(weights=bad)))
+
     def test_forward_selection_matches_exhaustive_single_additions(self):
         import numpy as np
         from scipy.sparse import csr_matrix
