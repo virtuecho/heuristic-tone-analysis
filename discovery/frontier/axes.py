@@ -164,7 +164,8 @@ def coordinates(recipe, corpus, texts):
         for key, code in recipe["codes"]:
             codes[key] = code
     book = np.asarray(recipe["book"]).T
-    values = (corpus.counts(width) @ book[codes]).astype(np.int64)
+    matrix = corpus.counts(width, presence=recipe["mapping"]["presence"])
+    values = (matrix @ book[codes]).astype(np.int64)
     lengths = np.array([len(t.split()) for t in texts])
     if "state" in recipe:
         ids = state_ids(texts, recipe["state"])
@@ -181,8 +182,8 @@ def labels(recipe, corpus, texts):
     return [LABELS[i] if t.strip() else "neutral" for t, i in zip(texts, idx)]
 
 
-def projection(corpus, train, kind, width, alpha, balance, auxiliary, *, states=None):
-    matrix = corpus.counts(width)
+def projection(corpus, train, kind, width, alpha, balance, auxiliary, *, states=None, presence=False):
+    matrix = corpus.counts(width, presence=presence)
     n = len(train)
     a, b = matrix[:n], matrix[n:]
     freq = np.bincount(a.indices, minlength=width)
@@ -197,7 +198,8 @@ def projection(corpus, train, kind, width, alpha, balance, auxiliary, *, states=
 
 
 def search(corpus, train, search_rows, *, kind, width, alpha, modes, sizes, gains, lengths,
-           balance=1., power=.35, limit, scores_api=False, joint_rank=False, state=None, short_weight=0.):
+           balance=1., power=.35, limit, scores_api=False, joint_rank=False, state=None, short_weight=0.,
+           presence=False):
     """Fit once, then measure complete candidates at multiple table sizes."""
     results = {mode: Frontier(limit) for mode in modes}
     states = None
@@ -207,7 +209,8 @@ def search(corpus, train, search_rows, *, kind, width, alpha, modes, sizes, gain
         ids = state_ids((r.text for r in (*train, *search_rows)), state)
         states = csr_matrix((np.ones(len(ids)), (np.arange(len(ids)), ids)),
                             shape=(len(ids), 2**len(STATES[state])))
-    keep, freq, w, b = projection(corpus, train, kind, width, alpha, balance, "multi" in modes, states=states)
+    keep, freq, w, b = projection(corpus, train, kind, width, alpha, balance, "multi" in modes,
+                                       states=states, presence=presence)
     if not len(keep):
         return results
     dense = kind == "trigram"
@@ -238,7 +241,7 @@ def search(corpus, train, search_rows, *, kind, width, alpha, modes, sizes, gain
                     continue
                 stored = codes.tolist() if dense else [[int(k), int(v)] for k, v in zip(keys, codes) if v and k < width]
                 scores = (valid @ book.T[codes]).astype(np.int64)
-                recipe = dict(mapping=dict(kind=kind, width=width, presence=False), axes=mode, alpha=alpha,
+                recipe = dict(mapping=dict(kind=kind, width=width, presence=presence), axes=mode, alpha=alpha,
                               power=power, balance=balance, gain=gain, size=size, codes=stored, book=book.tolist())
                 if state is not None:
                     recipe.update(state=state, state_codes=codes[-len(reserved):].tolist())

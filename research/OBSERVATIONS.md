@@ -8,6 +8,16 @@ Each study uses the same 6,157 IAC training replies and 1,127 discussions as the
 
 Pool the five sets of predictions before computing macro F1. Report short replies separately (at most ten whitespace-separated words, 797 replies including 90 hostile). Use 2,000 paired discussion resamples for descriptive 95% intervals. These do not cover model selection, refitting or repeated comparisons on this domain.
 
+Reproduce with the [training environment](../TRAINING.md). Replace `tokens` with the study name in the linked result file, omitting `.json`. Add `--workers 1` to limit memory use. The command prints aggregate JSON and leaves the checkpoint untouched.
+
+```sh
+.tone/env/bin/python -m research.observations --study tokens
+```
+
+```powershell
+.\.tone\env\Scripts\python.exe -m research.observations --study tokens
+```
+
 ## Counting words and punctuation
 
 [Justo et al.](https://www.sciencedirect.com/science/article/abs/pii/S0950705114002226) studied surface cues for nastiness. [Wang and Manning](https://aclanthology.org/P12-2018/) compared binary and count features on other text classification tasks. We test whether preserving punctuation and limiting repetition affect this three-class decision.
@@ -19,3 +29,19 @@ Hold the [tagged model](VECTORS.md) settings fixed. Use balanced ridge with α =
 - Use single tokens alone or add adjacent ordered pairs with a separate type bit.
 
 The primary comparison is split versus trimmed tokens with pairs and binary counts. Measure both the overall macro F1 difference and short hostile detections with false alarms. The denominator and short group always use the original whitespace word count.
+
+| [Model](results/tokens.json) | Max B | Macro F1 | Accuracy | Short macro F1 | Short hits / 90 | Short false alarms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| floor | 1017 | 0.44447 | 51.03% | 0.39703 | 28 | 138 |
+| words | 898 | 0.44064 | 50.80% | 0.36195 | 7 | 24 |
+| wordsonce | 925 | 0.44469 | 49.85% | 0.35949 | 19 | 100 |
+| tagged | 976 | 0.45160 | 51.84% | 0.35960 | 9 | 41 |
+| taggedonce | 987 | 0.43642 | 49.80% | 0.34402 | 14 | 77 |
+| split | 996 | 0.45575 | 52.15% | 0.39281 | 17 | 57 |
+| splitonce | 927 | 0.44980 | 51.39% | 0.38766 | 20 | 81 |
+| pairs | 1015 | 0.45105 | 51.79% | 0.38573 | 16 | 59 |
+| pairsonce | 1005 | 0.44569 | 50.32% | 0.37915 | 25 | 118 |
+
+Names ending in `once` use distinct IDs. The primary contrast (`pairsonce` minus `taggedonce`) gave +0.00928 [−0.00380, +0.02333] overall and +0.03512 [+0.00253, +0.07076] on short replies. It found 11 additional hostile short replies and raised 41 additional false alarms. Without pairs or deduplication, keeping punctuation raised macro F1 over trimmed words by 0.01511 [+0.00297, +0.02794]. The comparison with the current floor procedure is less conclusive, +0.01128 [−0.00475, +0.02648].
+
+The `splitonce` table had at least one matching ID for all 90 hostile short replies but detected only 20. Coverage alone does not explain the misses.

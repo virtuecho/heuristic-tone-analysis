@@ -1,6 +1,6 @@
 # 研究总结
 
-[English](HISTORY.md) | 简体中文 · [项目首页](../README-zh_CN.md) · [本地训练](../TRAINING-zh_CN.md) · [双维实验](VECTORS-zh_CN.md)
+[English](HISTORY.md) | 简体中文 · [项目首页](../README-zh_CN.md) · [本地训练](../TRAINING-zh_CN.md) · [双维实验](VECTORS-zh_CN.md) · [分词实验](OBSERVATIONS-zh_CN.md)
 
 ## 1,021 字节里装了什么
 

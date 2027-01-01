@@ -2,7 +2,7 @@
 from base64 import b85encode
 import struct
 
-from discovery.frontier.features import ID_SPACE, PUNCTUATION, STATES, TAGGED_PAIRS
+from discovery.frontier.features import ID_SPACE, PUNCTUATION, SPLIT_MAPS, STATES, TAGGED_PAIRS
 from discovery.frontier.pareto import EMPTY_GUARD
 
 WORDS = ("word-trim", "prefix3", "prefix4", "word-pair")
@@ -25,8 +25,9 @@ def render(recipe):
     width = (integer(recipe["mapping"]["width"], 2*ID_SPACE, 2*ID_SPACE) if tagged
              else integer(recipe["mapping"]["width"], 1, ID_SPACE))
     mode = recipe["axes"]
-    if (kind not in (*KINDS, "unordered-pair", *TAGGED_PAIRS) or mode not in MODES
-            or recipe["mapping"]["presence"] is not False):
+    presence = recipe["mapping"]["presence"]
+    if (kind not in (*KINDS, "unordered-pair", "split-word", *TAGGED_PAIRS) or mode not in MODES
+            or type(presence) is not bool or (presence and kind == "trigram")):
         raise ValueError("Unknown vector model")
     length = integer(recipe["length"], 0, 1024)
     shift, cut = (integer(k, -2**31, 2**31 - 1) for k in recipe["cuts"])
@@ -84,8 +85,12 @@ def render(recipe):
             trim += f"[:{kind[-1]}]"
         prefix = f"s=[{trim} for w in t.lower().split()];"
         lengths = "" if not length else "l=len(s);"
+        if kind in SPLIT_MAPS:
+            prefix = f"s=t.lower().translate({{ord(c):' '+c+' 'for c in {PUNCTUATION!r}}}).split();"
+            lengths = "" if not length else "l=len(t.split());"
+            state_input = state_input.replace("len(s)", "len(t.split())")
         words = "s"
-        if kind in ("word-pair", "tagged-pair"):
+        if kind in ("word-pair", "tagged-pair", "split-pair"):
             words += "+[a+' '+b for a,b in zip(s,s[1:])]"
         elif kind in ("unordered-pair", "tagged-unordered"):
             words += "+[' '.join(sorted(x)) for x in zip(s,s[1:])]"
@@ -93,7 +98,12 @@ def render(recipe):
         index = f"zlib.crc32(w.encode())%{min(width, ID_SPACE)}"
         if tagged:
             index += "+65536*(' 'in w)"
-        inputs = f"[R.get({index},0) for w in {words}]"
+        if presence:
+            # Deduplicate hashed IDs before the lookup. Distinct IDs can
+            # legitimately share a learned four-bit code.
+            inputs = f"[R.get(k,0) for k in {{{index} for w in {words}}}]"
+        else:
+            inputs = f"[R.get({index},0) for w in {words}]"
     data = b85encode(payload).decode("ascii")
     start = f"import base64{imports}\nW=base64.b85decode('{data}')\n" + declaration
     guard = EMPTY_GUARD if abs(shift) > cut else ""
@@ -104,7 +114,7 @@ def render(recipe):
             raise ValueError("Expected two axes for the vector scores interface")
         guard = guard.replace("return'neutral'", "return(0,0)if scores else'neutral'")
         if "short_cuts" in recipe:
-            body += "q=0<len(s)<11;"
+            body += "q=0<len(t.split())<11;" if kind in SPLIT_MAPS else "q=0<len(s)<11;"
             if shift != short_shift:
                 shift = f"({shift},{short_shift})[q]"
             if cut != short_cut:

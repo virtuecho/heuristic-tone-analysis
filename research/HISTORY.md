@@ -1,6 +1,6 @@
 # Research summary
 
-English | [简体中文](HISTORY-zh_CN.md) · [Home](../README.md) · [Training](../TRAINING.md) · [Two-axis studies](VECTORS.md)
+English | [简体中文](HISTORY-zh_CN.md) · [Home](../README.md) · [Training](../TRAINING.md) · [Two-axis studies](VECTORS.md) · [Token studies](OBSERVATIONS.md)
 
 ## What the 1,021 bytes contain
 

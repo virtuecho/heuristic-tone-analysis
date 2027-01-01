@@ -375,14 +375,7 @@ def fold_job(task):
     return result
 
 
-def summarize(rows, outputs):
-    truth = [r.label() for r in rows]
-    groups = [r.discussion for r in rows]
-    draws = estimates.bootstrap(groups, truth, outputs)
-    models = {}
-    for name, predictions in outputs.items():
-        result = threeway.summary(threeway.confusion(truth, predictions))
-        models[name] = dict(matrix=result["matrix"], macro_f1=result["macro_f1"], accuracy=result["accuracy"])
+def comparisons(outputs):
     if "both-1024" in outputs:
         pairs = [(f"{name}-1024", BASELINE) for name in style.MODES]
         pairs.extend([("both-1024", "direction-1024"), ("both-1024", "evidence-1024")])
@@ -416,6 +409,19 @@ def summarize(rows, outputs):
         pairs = [("pair-1024", "line-1024"), ("pair-1024", "grid-1024"), ("multi-1024", "pair-1024"),
                  ("pair-1024", BASELINE), ("multi-1024", BASELINE), ("float-pair", "float-line")]
         pairs.extend((f"{m}-4096", f"{m}-1024") for m in MODES)
+    return pairs
+
+
+def summarize(rows, outputs, pairs=None):
+    truth = [r.label() for r in rows]
+    groups = [r.discussion for r in rows]
+    draws = estimates.bootstrap(groups, truth, outputs)
+    models = {}
+    for name, predictions in outputs.items():
+        result = threeway.summary(threeway.confusion(truth, predictions))
+        models[name] = dict(matrix=result["matrix"], macro_f1=result["macro_f1"], accuracy=result["accuracy"])
+    if pairs is None:
+        pairs = comparisons(outputs)
     diffs = {}
     for a, b in pairs:
         diffs[f"{a} - {b}"] = dict(delta=models[a]["macro_f1"] - models[b]["macro_f1"],
@@ -423,21 +429,21 @@ def summarize(rows, outputs):
     return dict(n=len(rows), discussions=len(set(groups)), models=models, paired=diffs)
 
 
-def run(directory, workers, adjust=False):
+def run(directory, workers, adjust=False, *, job=fold_job, pairs=None):
     rows = iac.load(directory)[0]["train"]
     if len(rows) != 6157:
         raise ValueError("Expected the pinned IAC training partition")
     tasks = [(i, directory, rows, adjust) for i in range(5)]
     if workers == 1:
-        folds = list(map(fold_job, tasks))
+        folds = list(map(job, tasks))
     else:
         with ProcessPoolExecutor(max_workers=min(workers, 5), mp_context=multiprocessing.get_context("spawn")) as pool:
-            folds = list(pool.map(fold_job, tasks))
+            folds = list(pool.map(job, tasks))
     ordered = [r for i in range(5) for r in partition(rows, i)[2]]
     outputs = {name: [v for predictions, _ in folds for v in predictions[name]] for name in folds[0][0]}
     short = [i for i, r in enumerate(ordered) if len(r.text.split()) <= 10]
-    return dict(folds=[record for _, record in folds], all=summarize(ordered, outputs),
-                short=summarize([ordered[i] for i in short], {k: [v[i] for i in short] for k, v in outputs.items()}),
+    return dict(folds=[record for _, record in folds], all=summarize(ordered, outputs, pairs),
+                short=summarize([ordered[i] for i in short], {k: [v[i] for i in short] for k, v in outputs.items()}, pairs),
                 bootstrap=dict(unit="discussion", draws=estimates.DRAWS, seed=estimates.SEED),
                 labels=LABELS, predictions_sha256=sha256(json.dumps(outputs, sort_keys=True).encode()).hexdigest())
 

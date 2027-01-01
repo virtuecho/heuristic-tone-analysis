@@ -10,8 +10,10 @@ from scipy.sparse import csr_matrix
 KINDS = ("byte", "letter", "bigram", "trigram", "char3", "char4", "word", "word-sum")
 INDEXED = ("word", "word-trim")
 ID_SPACE = 1 << 16
-TAGGED_PAIRS = ("tagged-pair", "tagged-unordered")
+TAGGED_PAIRS = ("tagged-pair", "tagged-unordered", "split-pair")
+SPLIT_MAPS = ("split-word", "split-pair")
 PUNCTUATION = """.,;:'?!()[]"-"""
+SEPARATORS = str.maketrans({c: " " + c + " " for c in PUNCTUATION})
 
 
 # The renderer uses these same field names with fixed Python expressions.
@@ -52,8 +54,13 @@ def hashes(text, kind):
     if kind in ("prefix3", "prefix4"):
         size = int(kind[-1])
         return (zlib.crc32(w.strip(PUNCTUATION)[:size].encode()) for w in text.split())
-    if kind in ("word-pair", "unordered-pair", *TAGGED_PAIRS):
-        words = [w.strip(PUNCTUATION) for w in text.split()]
+    if kind in ("word-pair", "unordered-pair", "split-word", *TAGGED_PAIRS):
+        if kind in SPLIT_MAPS:
+            words = text.translate(SEPARATORS).split()
+            if kind == "split-word":
+                return (zlib.crc32(w.encode()) for w in words)
+        else:
+            words = [w.strip(PUNCTUATION) for w in text.split()]
         adjacent = zip(words, words[1:])
         if kind in ("unordered-pair", "tagged-unordered"):
             adjacent = map(sorted, adjacent)
@@ -134,10 +141,12 @@ class Corpus:
             self.offsets = np.cumsum([0] + list(map(len, arrays)), dtype=np.int64)
             self.ids = np.concatenate(arrays)
 
-    def counts(self, width):
+    def counts(self, width, *, presence=False):
         # Column conversion groups each feature's row IDs in sorted order.
         # Merge duplicates there instead of sorting every long reply.
         x = csr_matrix((np.ones(len(self.ids)), self.ids % width, self.offsets),
                        shape=(len(self.offsets) - 1, width)).tocsc()
         x.sum_duplicates()
+        if presence:
+            x.data.fill(1)
         return x.tocsr()
