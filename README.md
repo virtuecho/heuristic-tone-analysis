@@ -49,6 +49,8 @@ The current model scored **53.34% accuracy** and **0.4951 macro-F1** on 2,064 va
 
 Refitting on discussion groups raised macro-F1 from 0.4406 to 0.4445. Among short replies, the model made 40 fewer false alarms but detected five fewer hostile replies. It still labels `Thank you!` hostile. Do not use it to moderate people automatically.
 
+On 6,157 training replies in a [grouped comparison](research/OBSERVATIONS.md), varying the neutral width got 54 more replies right at the same direction scores. The interval for the macro-F1 difference included zero. Gains on new discussions remain uncertain. Run `--review` to repeat the comparison on your checkpoint.
+
 The [research summary](research/HISTORY.md) covers the byte limit, data, errors and historical results. The [reproducible comparison](research/VECTORS.md) tests one and two coordinates at different sizes.
 
 ## Data and license

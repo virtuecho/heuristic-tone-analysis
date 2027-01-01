@@ -159,3 +159,13 @@ All exported direction scores matched. Changing the width for a zero word sum (`
 In each fold compare the original procedure to an exact constant-width control at the same D. Choose the smallest nonnegative integer width maximizing search macro F1. Move all replies with equal absolute direction together. Zero direction always implies neutral. This is also the control used by [checkpoint review](../TRAINING.md). The main comparison is the original minus the constant control.
 
 Two additional procedures adjust the existing width table on search only. Try `max(0, floor(g × W) + b)` with g fixed at one, or g in {0, ½, 1, 2, 4}. For each gain, sweep every distinct decision change in b, starting with all widths zero. Include the unchanged program. Resolve equal scores by file size then source order. Store the adjusted widths directly. Verify the direction of every exported prediction. The constant control intentionally ignores the original widths.
+
+| [Model](results/ablations.json) | Max B | Macro F1 | Accuracy | Short macro F1 | Short hits / 90 | Short false alarms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| fixed | 954 | 0.43845 | 50.15% | 0.38893 | 31 | 142 |
+| shift | 971 | 0.44037 | 50.74% | 0.39511 | 27 | 136 |
+| gain | 964 | 0.44233 | 50.92% | 0.39569 | 29 | 139 |
+
+The five constant half-widths were 94, 94, 57, 89 and 89. Relative to these controls, the original procedure classified 54 more replies correctly (3,142 versus 3,088). It gained 45 friendly and 10 neutral hits and lost one hostile hit. Overall macro F1 changed by +0.00602 [−0.00168, +0.01356] and short macro F1 by +0.00810 [−0.00674, +0.02201]. The intervals include zero.
+
+The offset-only recalibration changed overall macro F1 by −0.00410 [−0.00784, −0.00067] versus the original. Allowing the gain to change gave −0.00214 [−0.00729, +0.00295]. Neither entered routine training. Each optional `calibration` pair records twice the gain followed by the offset.

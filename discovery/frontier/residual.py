@@ -10,20 +10,8 @@ MODES = ("direction", "width", "coupled")
 STEPS = (.125, .25, .5, 1.)
 
 
-def scores(spec, margins, texts):
-    """Recover the unadjusted two coordinates, including the original rounding."""
-    columns = style.columns(texts)
-    table = np.asarray(spec["points"])[style.states(columns, spec["features"])]
-    den = np.maximum(1 + np.array([len(t.split()) for t in texts]), spec.get("minimum", 1))
-    d = 2*(16*margins // den) + table[:, 0]
-    e = table[:, 1]
-    if extra := spec.get("evidence"):
-        e = np.asarray(extra["values"])[style.states(columns, extra["features"])]
-    return np.column_stack((d, -e))
-
-
 def labels(spec, margins, texts, corpus):
-    values = scores(spec, margins, texts)
+    values = style.coordinates(spec, margins, texts)
     update = spec["update"]
     active = corpus.counts(features.ID_SPACE, presence=True)[:, update["key"]].toarray().ravel() != 0
     values[active] += [update["direction"], update["width"]]
@@ -72,7 +60,7 @@ def search(base, corpus, margins, fit, search_rows, limit, *, modes=MODES, penal
         raise ValueError("Expected a scored style table before any word adjustment")
     n = len(fit)
     texts = tuple(r.text for r in (*fit, *search_rows))
-    values = scores(spec, margins, texts)
+    values = style.coordinates(spec, margins, texts)
     matrix = corpus.counts(features.ID_SPACE, presence=True)
     y = targets(fit)
     truth = targets(search_rows)

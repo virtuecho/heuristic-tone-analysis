@@ -193,6 +193,18 @@ def render(body, spec):
     return finish(body, code, abs(d) + e > 0, spec.get("scores_api"), compact=compact)
 
 
+def coordinates(spec, margins, texts):
+    """Recover the unadjusted two coordinates, including the original rounding."""
+    fields = columns(texts)
+    table = np.asarray(spec["points"])[states(fields, spec["features"])]
+    den = np.maximum(1 + np.array([len(t.split()) for t in texts]), spec.get("minimum", 1))
+    d = 2*(16*margins // den) + table[:, 0]
+    e = table[:, 1]
+    if extra := spec.get("evidence"):
+        e = np.asarray(extra["values"])[states(fields, extra["features"])]
+    return np.column_stack((d, -e))
+
+
 def classify(scores, table, index, evidence=None):
     values = table[index]
     values[:, 0] += 2*scores

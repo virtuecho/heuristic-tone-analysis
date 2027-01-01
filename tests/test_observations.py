@@ -18,7 +18,7 @@ class ObservationResults(unittest.TestCase):
     def test_shared_controls_and_published_metrics(self):
         original = study("order")
         docs = [f.read_text(encoding="utf8").splitlines() for f in ROOT.glob("OBSERVATIONS*.md")]
-        for name in ("tokens", "positions", "selectors", "widths", "residuals", "losses", "mixtures", "ramps"):
+        for name in ("tokens", "positions", "selectors", "widths", "residuals", "losses", "mixtures", "ramps", "ablations"):
             trial = study(name)
             self.assertEqual(len(trial["folds"]), 5)
             for old, new in zip(original["folds"], trial["folds"]):
@@ -45,6 +45,21 @@ class ObservationResults(unittest.TestCase):
                 for pair, record in part["paired"].items():
                     a, b = (part["models"][s]["macro_f1"] for s in pair.split(" - "))
                     self.assertAlmostEqual(a-b, record["delta"])
+
+    def test_constant_width_and_adjusted_band(self):
+        trial = study("ablations")
+        for fold in trial["folds"]:
+            control = fold["fixed-1024"]
+            factor, width = control["calibration"]
+            self.assertEqual(factor, 0)
+            self.assertGreaterEqual(width, 0)
+            self.assertNotIn("evidence", control["style"])
+            for (x, e), (d, _) in zip(control["style"]["points"], fold["floor-1024"]["style"]["points"],
+                                      strict=True):
+                self.assertEqual((x, e), (d, -width))
+            self.assertGreaterEqual(fold["gain-1024"]["search"] + 1e-12, control["search"])
+            self.assertGreaterEqual(fold["gain-1024"]["search"] + 1e-12, fold["shift-1024"]["search"])
+        self.assertEqual([f["fixed-1024"]["calibration"][1] for f in trial["folds"]], [94, 94, 57, 89, 89])
 
     def test_width_experiment_records_legal_fallbacks(self):
         trial = study("widths")

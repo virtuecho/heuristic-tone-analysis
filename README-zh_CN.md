@@ -49,6 +49,8 @@ predict("That seems good to me.", scores=True)  # (88, 90)
 
 按讨论分组重训后，宏 F1 从 0.4406 升至 0.4445。短回复中，误报减少了 40 条，同时少识别出 5 条敌意回复。模型仍会把 `Thank you!` 判为敌意。请勿据此自动处罚用户。
 
+在 6,157 条训练回复的[分组对照](research/OBSERVATIONS-zh_CN.md)中，冻结方向后，可变中立半宽比固定半宽多判对 54 条。宏 F1 差值的区间包含零，换到新讨论时收益仍不确定。可用 `--review` 在自己的训练结果上复核这个对照。
+
 [研究总结](research/HISTORY-zh_CN.md)解释体积上限、训练数据、误差和历史结果。[复现实验](research/VECTORS-zh_CN.md)比较单轴、双轴及不同字节预算。
 
 ## 数据与许可

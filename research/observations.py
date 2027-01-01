@@ -9,7 +9,7 @@ import numpy as np
 from threadpoolctl import threadpool_limits
 
 from discovery import train
-from discovery.frontier import axes, engine, features, linear, pareto, residual, style, word_width
+from discovery.frontier import axes, band, engine, features, linear, pareto, residual, style, word_width
 from research import vectors
 from research.frontier import partition
 
@@ -42,6 +42,44 @@ def tokens(fit, search):
     return winners
 
 
+def ablations(fit, search):
+    from research.joint import paired_f1
+
+    original = reference(fit, search)
+    base = engine.direct_lookup(original)
+    spec = base.params["style"]
+    texts = tuple(r.text for r in search)
+    d, w = style.coordinates(spec, engine.margin(base.params, texts), texts).T
+    truth = linear.targets(search)
+    labels = [r.label() for r in search]
+    prefix = style.prefix(base.params)
+    grids = {name: pareto.Frontier(engine.BUDGET-engine.RELEASE_COST) for name in ("fixed", "shift", "gain")}
+    for name in ("shift", "gain"):
+        grids[name].add(base)
+    for factor in (0, 1, 2, 4, 8):
+        offsets = factor*w // 2
+        shift = band.calibrate(d, labels, offsets=offsets)
+        widths = np.maximum(0, offsets + shift)
+        score = paired_f1(d, widths[None, :], truth)[0]
+        choice = dict(spec)
+        if factor and "evidence" in spec:
+            extra = spec["evidence"]
+            adjusted = [min(0, -((-e)*factor // 2 + shift)) for e in extra["values"]]
+            choice["evidence"] = dict(extra, values=adjusted)
+        else:
+            choice.pop("evidence", None)
+            table = [[x, min(0, -((-e)*factor // 2 + shift))] for x, e in spec["points"]]
+            choice.update(compact=True, points=table)
+        params = dict(base.params, style=choice, calibration=[factor, shift])
+        program = pareto.Program(style.render(prefix, choice), float(score), params)
+        grids["gain"].add(program)
+        if factor == 0:
+            grids["fixed"].add(program)
+        elif factor == 2:
+            grids["shift"].add(program)
+    return {vectors.FLOOR: original, **{k+"-1024": g.at(g.limit) for k, g in grids.items()}}
+
+
 def ramps(fit, search):
     from research.joint import paired_f1
 
@@ -49,7 +87,7 @@ def ramps(fit, search):
     base = engine.direct_lookup(original)
     texts = tuple(r.text for r in search)
     spec = base.params["style"]
-    d, w = residual.scores(spec, engine.margin(base.params, texts), texts).T
+    d, w = style.coordinates(spec, engine.margin(base.params, texts), texts).T
     active = engine.word_sums(base.params["correction"], texts) != 0
     lengths = np.array([len(t.split()) for t in texts])
     truth = linear.targets(search)
@@ -227,12 +265,12 @@ def fold_job(task):
             for name, p in winners.items():
                 mapping = features.correction_map(p.params["correction"])
                 records[name]["tokens"] = dict(kind=mapping.kind, presence=mapping.presence)
-        if study in (widths, ramps):
+        if study in (widths, ramps, ablations):
             verify_directions(winners, records, score, peaks=study is widths)
         for name, program in winners.items():
             if "axes" in program.params:
                 records[name]["short_hits"] = coverage(program, score)
-            for field in ("selector", "loss"):
+            for field in ("selector", "loss", "calibration"):
                 if field in program.params:
                     records[name][field] = program.params[field]
             kind = program.params["mapping"]["kind"]
@@ -296,7 +334,12 @@ def ramp_pairs():
         ("separate", "shared"), ("missing", "shared"), ("active", "shared")]
 
 
+def ablation_pairs():
+    return [("floor", "fixed"), ("shift", "floor"), ("gain", "floor"), ("gain", "fixed"), ("gain", "shift")]
+
+
 STUDIES = {
+    "ablations": (ablations, ablation_pairs),
     "ramps": (ramps, ramp_pairs),
     "mixtures": (mixtures, mixture_pairs),
     "losses": (losses, loss_pairs),

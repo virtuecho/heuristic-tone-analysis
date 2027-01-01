@@ -58,6 +58,14 @@ On 77 reused regression examples macro-F1 fell from 0.5307 to 0.5193. In separat
 
 Only 6 of 36 [diagnostic pairs](contrasts.tsv) were both correct, unchanged. The [five-fold comparison](VECTORS.md) estimates search procedures using other splits. A larger byte limit by itself did not consistently raise performance. Independent evidence about unseen domains remains limited.
 
+## How much does the second score contribute?
+
+Hold every direction fixed and replace all half-widths by the best single value on the search split. On the local checkpoint copy, [review](../TRAINING.md) selected 90 from 1,320 search replies. On the 2,064 reused validation replies the variable band changed six decisions. It corrected four and switched two between wrong labels. There was one extra hostile false alarm. Correct predictions rose from 1,097 to 1,101 and macro F1 from 0.49386 to 0.49507. This compares two decisions on the same scores. The file compression had no effect.
+
+The [grouped comparison](OBSERVATIONS.md) repeated this control on the training partition. It gave 3,142 correct with a variable band versus 3,088 with a fixed one. Macro F1 rose from 0.43845 to 0.44447, a difference of +0.00602 [−0.00168, +0.01356]. These data are compatible with no gain on other discussions. Most extra correct replies were friendly. Hostile hits fell by one.
+
+Separating punctuation improved the vector model relative to trimming punctuation (+0.01511 macro F1) but did not help when mixed with the byte table. The trainer now explores punctuation in vector rounds. Learned word-dependent widths, second-order corrections, logistic fitting and extra calibration remain [research comparisons](OBSERVATIONS.md).
+
 ## Why threshold changes have limits
 
 Round 775,430 made 963 errors on these 2,064 replies. The [read-only comparison](../TRAINING.md) partitions them into three disjoint groups.

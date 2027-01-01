@@ -682,12 +682,16 @@ class TrainingTests(unittest.TestCase):
         for n in range(1, 61):
             d = [rng.randint(-6, 6) for _ in range(n)]
             labels = rng.choices(LABELS, k=n)
-            def score(w):
-                predicted = [band.predict(x, w) for x in d]
+            def score(w, offsets=None):
+                offsets = offsets or [0]*n
+                predicted = [band.predict(x, max(0, w+offset)) for x, offset in zip(d, offsets)]
                 matrix = threeway.confusion(labels, predicted)
                 return sum(Fraction(row[i], max(1, sum(row) + predicted.count(LABELS[i])))
                            for i, row in enumerate(matrix))
             self.assertEqual(band.calibrate(iter(d), iter(labels)), max(range(7), key=score))
+            offsets = [rng.randint(0, 8) for _ in range(n)]
+            best = max(range(-max(offsets), 7), key=lambda shift: score(shift, offsets))
+            self.assertEqual(band.calibrate(d, labels, offsets=offsets), best)
         self.assertEqual(band.calibrate([2, -2], ["friendly", "hostile"]), 0)
         self.assertEqual(band.calibrate([0, 0], ["friendly", "neutral"]), 0)
         with self.assertRaises(ValueError):
