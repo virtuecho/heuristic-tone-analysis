@@ -108,3 +108,9 @@ The inner split selects among the original model and the top 16 fitting IDs with
 | coupled | 1010 | 0.44325 | 50.04% | 0.39551 | 29 | 142 |
 
 The coupled update found 255 of 745 hostile replies, versus 208 for the unchanged procedure. It also increased false alarms from 555 to 713. Overall macro F1 changed by −0.00122 [−0.00747, +0.00479] versus unchanged scores and +0.00100 [−0.00500, +0.00697] versus updating direction alone. The width-only change relative to the original was +0.00249 [−0.00208, +0.00704]. Keep this as a research comparison.
+
+## Fitting the three classes together
+
+Fit a [multinomial logistic regression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html) on split tokens with the same fitting rows and sample weights as ridge. For each ID project its three class coefficients F, N and H onto direction F−H and evidence F+H−2N. The two sums E+D and E−D represent twice the friendly and hostile margins over neutral before quantization. Let the existing two search cuts handle the intercept. The exported program still adds integers. It cannot return calibrated probabilities.
+
+Use L2 regularization with C = 3/256. At equal class probabilities the softmax loss has curvature 1/3 on centered class contrasts, so this matches the relative ridge penalty locally. Hold the vector table, budget, ranking, lengths and inner selection fixed. The primary comparison is multinomial against ridge on split token counts. Repeat with binary IDs, then use joint ranking as a separate control for both objectives. Check short hostile recall alongside pooled macro F1.
