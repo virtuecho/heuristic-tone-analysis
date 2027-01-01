@@ -80,6 +80,8 @@ def render(recipe):
     if len(recipe["weights"]) != size:
         raise ValueError("Incomplete byte weights")
     correction = recipe["correction"]
+    if features.correction_map(correction) != features.WORD_COUNTS:
+        raise ValueError("Width weights require trimmed token counts")
     factor = integer(correction["scale"], 1, 8)
     stream = encoding.direct_table(recipe["weights"], recipe["bits"], recipe.get("deflate"))
     data = bytearray()

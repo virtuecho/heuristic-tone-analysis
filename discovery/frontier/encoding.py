@@ -6,7 +6,7 @@ import zlib
 
 import numpy as np
 
-from discovery.frontier.features import ID_SPACE, Map, WORD_COUNTS
+from discovery.frontier.features import ID_SPACE, Map, correction_map
 
 
 # Python's bytes repr escapes a NUL, so it cannot collide with any literal payload.
@@ -149,7 +149,8 @@ def body(mapping, table, correction=None):
         imports.update(extra.imports, ("zlib",))
         declarations += extra.declaration
         # Read words before the byte map changes the type of t.
-        _, key, words = WORD_COUNTS.expression()
+        terms = correction_map(correction)
+        _, key, words = terms.expression()
         total += "+m" if scale == 1 else f"*{scale}+m"
         start = ""
         if "rate" in correction:
@@ -158,6 +159,8 @@ def body(mapping, table, correction=None):
                 raise ValueError("Invalid word-count offset")
             start, words = "s=t.lower().split();", "w in s"
             total += f";n=n*16//(len(s)+{rate})"
+        if terms.presence:
+            key, words = "i", f"i in {{{key} for {words}}}"
         prefix = start + f"m=sum({extra.lookup.replace(SLOT, key)} for {words});" + prefix
     start = ("import " + ",".join(sorted(imports)) + "\n" if imports else "") + declarations
     return start + "def predict(t):" + prefix + "n=" + total

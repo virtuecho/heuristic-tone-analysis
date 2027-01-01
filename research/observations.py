@@ -42,6 +42,22 @@ def tokens(fit, search):
     return winners
 
 
+def mixtures(fit, search):
+    winners = {vectors.FLOOR: reference(fit, search)}
+    for split, name in ((False, "trimmed"), (True, "mixed")):
+        for once in (False, True):
+            params = engine.refit_tables(fit, search, split=split, presence=once)
+            base = engine.direct_lookup(params)
+            front = engine.style_search(fit, search, base, modes=("separate",), scores_api=True,
+                                        require_scores=True, **engine.RELEASE_GRID)["separate"]
+            best = front.at(front.limit)
+            if best is None:
+                raise ValueError("No scored style model fits this fold")
+            key = name + ("once" if once else "") + "-1024"
+            winners[key] = vectors.with_floor(best, search)
+    return winners
+
+
 def residuals(fit, search):
     original = reference(fit, search)
     base = engine.direct_lookup(original)
@@ -170,6 +186,10 @@ def fold_job(task):
     with threadpool_limits(limits=1):
         winners = study(fit, search)
         predictions, records = vectors.evaluate((winners, {}), search, score)
+        if study is mixtures:
+            for name, p in winners.items():
+                mapping = features.correction_map(p.params["correction"])
+                records[name]["tokens"] = dict(kind=mapping.kind, presence=mapping.presence)
         if study is widths:
             verify_directions(winners, records, score)
         for name, program in winners.items():
@@ -229,7 +249,13 @@ def loss_pairs():
             for base in ("split"+suffix, "floor")] + [("logitjoint", "logit"), ("splitjoint", "split")]
 
 
+def mixture_pairs():
+    return [(a, "floor") for a in ("trimmed", "mixed", "trimmedonce", "mixedonce")] + [
+        ("mixed", "trimmed"), ("mixedonce", "trimmedonce"), ("mixedonce", "mixed"), ("trimmedonce", "trimmed")]
+
+
 STUDIES = {
+    "mixtures": (mixtures, mixture_pairs),
     "losses": (losses, loss_pairs),
     "tokens": (tokens, token_pairs),
     "positions": (positions, position_pairs),

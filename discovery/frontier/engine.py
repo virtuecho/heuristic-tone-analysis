@@ -15,7 +15,7 @@ from benchmarks.threeway import confusion, summary
 from discovery.frontier import axes, formulas, residual, style, vector_codec, word_width
 from discovery.frontier.encoding import complete, portable_recipe, quantize, restore_prefix, shortest
 from discovery.frontier.features import (
-    Corpus, ID_SPACE, INDEXED, KINDS, Map, SPLIT_MAPS, TAGGED_PAIRS, WORD_COUNTS, id_space,
+    Corpus, ID_SPACE, INDEXED, KINDS, Map, SPLIT_MAPS, TAGGED_PAIRS, WORD_COUNTS, correction_map, id_space,
 )
 from discovery.frontier.linear import BITS, CLIPPING, fit_ridge, indexed_tables, refine_rounding, row_weights, targets
 from discovery.frontier.schedule import INITIAL, round_plan
@@ -294,20 +294,23 @@ def count_sums(corpus, weights):
     return sums
 
 
-def validation_sums(mapping, table, texts):
-    corpus = _validation(texts, mapping.kind)
+def validation_sums(mapping, table, texts, *, cache=_validation):
+    corpus = cache(texts, mapping.kind)
     weights = weight_vector(mapping, table)
     if mapping.presence:
-        x = corpus.counts(mapping.width)
-        x.data[:] = 1
+        x = corpus.counts(mapping.width, presence=True)
         return (x @ weights).astype(np.int64)
     return count_sums(corpus, weights)
+
+
+def word_sums(extra, texts, *, cache=_validation):
+    return validation_sums(correction_map(extra), extra["weights"], texts, cache=cache)
 
 
 def margin(recipe, texts):
     sums = validation_sums(Map(**recipe["mapping"]), recipe["weights"], texts)
     if extra := recipe.get("correction"):
-        sums = sums * extra["scale"] + validation_sums(WORD_COUNTS, extra["weights"], texts)
+        sums = sums * extra["scale"] + word_sums(extra, texts)
         if "rate" in extra:
             sums = sums * 16 // (_columns(texts)["words"] + extra["rate"])
     return sums
@@ -368,7 +371,7 @@ def validation_labels(recipe, texts):
         spec = recipe["style"]
         channels = None
         if any(k in style.SIGNALS for k in style.inputs(spec)):
-            word = validation_sums(WORD_COUNTS, recipe["correction"]["weights"], texts)
+            word = word_sums(recipe["correction"], texts)
             channels = sums - word, word
         return style.labels(spec, values, texts, channels)
     indices = (values > recipe["lo"]).astype(int) + (values > recipe["hi"])
@@ -388,7 +391,8 @@ def verify_winner(candidate, validation):
 
 
 def refit_tables(fit, search, width=ANCHOR_WIDTH, alpha=ANCHOR_ALPHA, strength=42.56561, size=24, scale=4,
-                 *, response=None, frequency_power=0., factors=None, byte_scale=None, word_scale=None, rounding=None):
+                 *, response=None, frequency_power=0., factors=None, byte_scale=None, word_scale=None, rounding=None,
+                 split=False, presence=False):
     """Refit the two tables and the cuts. Defaults reproduce round 345618."""
     texts = tuple(r.text for r in fit + search)
     y, n = targets(fit), len(fit)
@@ -401,13 +405,19 @@ def refit_tables(fit, search, width=ANCHOR_WIDTH, alpha=ANCHOR_ALPHA, strength=4
             raise ValueError("Expected raw counts and a known rounding objective")
         penalty = alpha if rounding == "ridge" else 0.
         w, stats = refine_rounding(x[:n], coef, row_weights(x[:n], y, False, factors), penalty)
-    z = _corpus(texts, "word-trim").counts(ID_SPACE)
-    words = next(indexed_tables(z[:n], y, False, strength, sizes=(size,), response=response,
+    options = {}
+    if split:
+        options["split"] = True
+    if presence:
+        options["presence"] = True
+    mapping = correction_map(options)
+    z = _corpus(texts, mapping.kind).counts(ID_SPACE, presence=presence)
+    words = next(indexed_tables(z[:n], y, presence, strength, sizes=(size,), response=response,
                                 frequency_power=frequency_power, factors=factors, row_scale=word_scale), None)
     if not words:
         return None
-    extra = dict(weights=words, alpha=strength, residual=False, scale=scale)
-    signal = x[n:] @ w * scale + z[n:] @ weight_vector(WORD_COUNTS, words)
+    extra = dict(weights=words, alpha=strength, residual=False, scale=scale, **options)
+    signal = x[n:] @ w * scale + z[n:] @ weight_vector(mapping, words)
     lengths = np.array([len(r.text.split()) for r in search])
     programs = additive_programs(Map("trigram", width, False), w.tolist(), 4, alpha,
                                  signal.astype(np.int64), targets(search), lengths, extra)
@@ -431,7 +441,7 @@ def style_search(fit, search, base, *, signals=False, **options):
         both = tuple(r.text for r in fit) + texts
         extra = recipe["correction"]
         b = count_sums(_corpus(both, "trigram"), np.asarray(recipe["weights"], dtype=np.int64)) * extra["scale"]
-        m = count_sums(_corpus(both, WORD_COUNTS.kind), weight_vector(WORD_COUNTS, extra["weights"]))
+        m = word_sums(extra, both, cache=_corpus)
         n = len(fit)
         options.update(fit_channels=(b[:n], m[:n]), search_channels=(b[n:], m[n:]))
         sums = b[n:] + m[n:]
@@ -453,7 +463,7 @@ def length_floors(program, search, *, frontier=None):
     lengths = _columns(texts)["words"] + 1
     channels = None
     if any(k in style.SIGNALS for k in style.inputs(spec)):
-        word = validation_sums(WORD_COUNTS, recipe["correction"]["weights"], texts)
+        word = word_sums(recipe["correction"], texts)
         channels = raw - word, word
     for minimum in style.MINIMUMS:
         if minimum == 2 and frontier is not None and recipe["style"] == spec:

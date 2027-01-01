@@ -18,7 +18,7 @@ class ObservationResults(unittest.TestCase):
     def test_shared_controls_and_published_metrics(self):
         original = study("order")
         docs = [f.read_text(encoding="utf8").splitlines() for f in ROOT.glob("OBSERVATIONS*.md")]
-        for name in ("tokens", "positions", "selectors", "widths", "residuals", "losses"):
+        for name in ("tokens", "positions", "selectors", "widths", "residuals", "losses", "mixtures"):
             trial = study(name)
             self.assertEqual(len(trial["folds"]), 5)
             for old, new in zip(original["folds"], trial["folds"]):
@@ -131,6 +131,29 @@ class ObservationTests(unittest.TestCase):
             for bad in (dict(width=-8), dict(direction="attack()"), dict(key=65536)):
                 with self.assertRaises(ValueError):
                     engine.rebuild(dict(base, style=dict(choice, update=update | bad)))
+
+    def test_mixed_program_keeps_word_and_byte_observations_separate(self):
+        from discovery.frontier import engine
+        weights = sorted([[zlib.crc32(w) % 65536, v] for w, v in ((b"go", 5), (b"!", -2))])
+        texts = ("go!go!", "go go!", "go!", "", "!!", "Go")
+        spec = dict(mode="direction", features=["active"], points=[[0, -20], [2, -20]],
+                    scores_api=True, minimum=5)
+        for split, once, expected in ((False, False, [0, 10, 5, 0, 0, 5]), (True, False, [6, 8, 3, 0, -4, 5]),
+                                      (False, True, [0, 5, 5, 0, 0, 5]), (True, True, [3, 3, 3, 0, -2, 5])):
+            extra = dict(weights=weights, scale=4, split=split, presence=once)
+            recipe = dict(mapping=dict(kind="trigram", width=7, presence=False), weights=[1]*7, bits=4,
+                          codec="huffman", tree=["ratio", "score", "words"], correction=extra, style=spec)
+            source = engine.rebuild(recipe)
+            labels, pairs = engine.predict_source(source, texts, with_scores=True)
+            self.assertEqual(labels, engine.validation_labels(recipe, texts))
+            self.assertEqual(engine.word_sums(extra, texts).tolist(), expected)
+            for t, m, (d, w) in zip(texts, expected, pairs, strict=True):
+                b = 4*max(0, len(t)-2)
+                self.assertEqual(d, 2*((b+m)*16//5) + 2*bool(m))
+                self.assertEqual(w, 20)
+        for field in (dict(presence=1), dict(split="unknown"), dict(rate=1)):
+            with self.assertRaises(ValueError):
+                engine.rebuild(dict(recipe, correction=extra | field))
 
     def test_independent_word_weights_affect_only_width(self):
         from discovery.frontier import engine

@@ -127,3 +127,12 @@ The controls `split` and `splitonce` reproduce the first table. Logistic loss ch
 ## Mixing byte triples with punctuation tokens
 
 Keep the 375 byte-triple weights, the 24-ID word budget, strengths and length denominator of the release procedure. Compare trimmed words with split tokens in the second table. Repeat both with once-per-ID contributions in that table only. Refit the word coefficients, cuts, writing states and minimum denominator on their usual splits. Use the smaller direct byte lookup and charge the public scores interface before selecting states in all four arms. This can change the trimmed baseline relative to the original floor procedure, so include both. Compare split versus trimmed counts first, then check the other contrasts and short replies. Keep the grouped partitions fixed.
+
+| [Model](results/mixtures.json) | Max B | Macro F1 | Accuracy | Short macro F1 | Short hits / 90 | Short false alarms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| trimmed | 1004 | 0.44442 | 51.02% | 0.38720 | 29 | 144 |
+| mixed | 1020 | 0.44107 | 50.77% | 0.38196 | 25 | 120 |
+| trimmedonce | 1017 | 0.43279 | 49.91% | 0.35419 | 33 | 188 |
+| mixedonce | 1018 | 0.42936 | 49.10% | 0.33506 | 39 | 248 |
+
+With repeated counts, splitting punctuation changed overall macro F1 by −0.00336 [−0.01315, +0.00608] against the trimmed control. Capping occurrences within the split table raised short hostile hits from 25 to 39 but raised short false alarms from 120 to 248. Short macro F1 changed by −0.04690 [−0.08117, −0.01278]. Splitting punctuation remains a vector search option. The published byte model keeps trimmed word counts.

@@ -96,12 +96,12 @@ class Map:
     presence: bool
 
     def __post_init__(self):
-        if self.kind not in KINDS + INDEXED or not isinstance(self.width, int) or self.width < 1:
+        if self.kind not in KINDS + INDEXED + ("split-word",) or not isinstance(self.width, int) or self.width < 1:
             raise ValueError("Invalid feature family or bucket count")
 
     @property
     def indexed(self):
-        return self.kind in INDEXED and self.width == ID_SPACE
+        return self.kind in (*INDEXED, "split-word") and self.width == ID_SPACE
 
     def expression(self):
         """Return a fixed Python prefix, bucket expression and iteration clause."""
@@ -114,6 +114,8 @@ class Map:
             "char4": ("t=t.strip().lower();", "zlib.crc32(t[i:i+4].encode())", "i in range(len(t)-3)"),
             "word": ("", "zlib.crc32(w.encode())", "w in t.lower().split()"),
             "word-trim": ("", f"zlib.crc32(w.strip({PUNCTUATION!r}).encode())", "w in t.lower().split()"),
+            "split-word": ("", "zlib.crc32(w.encode())",
+                           f"w in t.lower().translate({{ord(c):' '+c+' 'for c in {PUNCTUATION!r}}}).split()"),
             "word-sum": ("", "sum(w.encode())", "w in t.lower().split()"),
         }
         prefix, raw, loop = templates[self.kind]
@@ -121,6 +123,15 @@ class Map:
 
 
 WORD_COUNTS = Map("word-trim", ID_SPACE, False)
+
+
+def correction_map(extra):
+    """Earlier recipes always counted trimmed tokens with repetitions."""
+    split = extra.get("split", False)
+    presence = extra.get("presence", False)
+    if type(split) is not bool or type(presence) is not bool or ("rate" in extra and (split or presence)):
+        raise ValueError("Invalid word observation settings")
+    return Map("split-word" if split else "word-trim", ID_SPACE, presence)
 
 
 class Corpus:
