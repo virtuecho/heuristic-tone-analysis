@@ -187,7 +187,7 @@ def status(state, directory, *, details=False):
             print(line)
 
 
-def compare_predictions(name, rows, published, saved):
+def compare_predictions(name, rows, published, saved, *, reference="src/tone.py"):
     """Report aggregate changes only. Custom TSVs provide no discussion groups."""
     from research.estimates import describe
 
@@ -203,7 +203,7 @@ def compare_predictions(name, rows, published, saved):
         print(f"{name} n={len(rows)} changed={changes['changed']} fixed={changes['fixed']} "
               f"lost={changes['lost']} changed_but_wrong={wrong}")
     for model, metrics in result["models"].items():
-        label = {"tone": "src/tone.py", "saved": "checkpoint", "both": "both"}[model]
+        label = {"tone": reference, "saved": "checkpoint", "both": "both"}[model]
         matrix = metrics["matrix"]
         correct = sum(row[i] for i, row in enumerate(matrix))
         print(f"  {label} macro_f1={metrics['macro_f1']:.6f} accuracy={metrics['accuracy']:.2%} "
@@ -248,6 +248,18 @@ def score_errors(rows, pairs):
           f"min_errors_from_pairs_alone={minimum}/{len(rows)}")
 
 
+def review_width(recipe, search_rows, rows, saved, pairs):
+    """Compare the saved policy with its best constant width on the search split."""
+    from discovery.frontier import band, engine
+
+    _, search_pairs = engine.predict_source(engine.rebuild(recipe), [r.text for r in search_rows],
+                                            with_scores=True)
+    width = band.calibrate((d for d, _ in search_pairs), (r.label() for r in search_rows))
+    baseline = [band.predict(d, width) for d, _ in pairs]
+    print(f"fixed_half_width={width} calibrated_on_search={len(search_rows)} directions_held_fixed=true")
+    compare_predictions("width_ablation", rows, baseline, saved, reference="fixed_width")
+
+
 def review(args):
     """Read one atomic snapshot without taking the writer lock or advancing the run."""
     from discovery.frontier import engine
@@ -277,6 +289,7 @@ def review(args):
     compare_predictions("validation", rows, published, saved)
     if saved_scores is not None:
         score_errors(rows, saved_scores)
+        review_width(best["recipe"], groups[1], rows, saved, saved_scores)
     for short, name in ((True, "short"), (False, "longer")):
         indices = [i for i, r in enumerate(rows) if (len(r.text.split()) <= 10) == short]
         if 0 < len(indices) < len(rows):

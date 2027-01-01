@@ -675,6 +675,45 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual(text.count("paired_ci95="), 1)
         self.assertNotIn("private", text)
 
+    def test_exact_constant_width_includes_zero_and_groups_ties(self):
+        from fractions import Fraction
+        from discovery.frontier import band
+        rng = random.Random(82)
+        for n in range(1, 61):
+            d = [rng.randint(-6, 6) for _ in range(n)]
+            labels = rng.choices(LABELS, k=n)
+            def score(w):
+                predicted = [band.predict(x, w) for x in d]
+                matrix = threeway.confusion(labels, predicted)
+                return sum(Fraction(row[i], max(1, sum(row) + predicted.count(LABELS[i])))
+                           for i, row in enumerate(matrix))
+            self.assertEqual(band.calibrate(iter(d), iter(labels)), max(range(7), key=score))
+        self.assertEqual(band.calibrate([2, -2], ["friendly", "hostile"]), 0)
+        self.assertEqual(band.calibrate([0, 0], ["friendly", "neutral"]), 0)
+        with self.assertRaises(ValueError):
+            band.calibrate([], [])
+        with self.assertRaises(ValueError):
+            band.calibrate([1], [])
+
+    def test_width_review_calibrates_only_on_search_and_keeps_text_private(self):
+        from benchmarks.iac import Response
+        rows = [Response("private", str(i), f"hidden {i}", label, False)
+                for i, label in enumerate((0, 1, -1))]
+        pairs = [[4, 3], [6, 6], [-7, 7]]
+        saved = ["friendly", "neutral", "neutral"]
+        validation = [Response("other", str(i), f"hidden dev {i}", label, False)
+                      for i, label in enumerate((1, 0, 0))]
+        with (patch("discovery.frontier.engine.rebuild", return_value="source"),
+              patch("discovery.frontier.engine.predict_source", return_value=(saved, pairs)) as run,
+              redirect_stdout(io.StringIO()) as output):
+            train.review_width({}, rows, validation, saved, pairs)
+        run.assert_called_once_with("source", [r.text for r in rows], with_scores=True)
+        report = output.getvalue()
+        self.assertIn("fixed_half_width=4 calibrated_on_search=3", report)
+        self.assertIn("width_ablation n=3 changed=3 fixed=3 lost=0", report)
+        self.assertNotIn("paired_ci95", report)
+        self.assertNotIn("hidden", report)
+
     def test_score_diagnosis_includes_zero_ties_and_conflicting_labels(self):
         from benchmarks.iac import Response
         rows = [Response("group", str(i), "private", rating, False)

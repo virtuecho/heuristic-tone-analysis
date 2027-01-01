@@ -38,6 +38,8 @@ When both programs expose `scores=True`, `direction_changed` and `half_width_cha
 
 For a winner with scores, `checkpoint_errors` separates wrong directions, non-neutral replies inside the band and neutral replies outside it. `min_errors_from_pairs_alone` gives the fewest errors possible on these rows using only the two integers. It overlaps the three error categories. See [error analysis](research/HISTORY.md).
 
+The `width_ablation` comparison holds the checkpoint’s directions fixed. The trainer finds the constant nonnegative half-width with the best macro F1 on **search** replies, choosing the smallest on ties. It then compares that fixed width with the saved widths on validation. Here `fixed`, `lost` and the F1 difference describe the checkpoint relative to `fixed_width`. This diagnostic neither changes the model nor adds training rounds.
+
 ## Another computer
 
 1. Stop the source run. Back up the JSON file. Git ignores `.tone/`, so a clone alone starts fresh. For an older checkpoint, first finish one round with this version on the source computer. The save includes the original compressed bytes for zlib-based winners. The destination verifies them against the numeric weights before rebuilding.
