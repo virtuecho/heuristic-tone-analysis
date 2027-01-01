@@ -78,3 +78,9 @@ Use the split-token counts and unchanged grid. Compare the existing ranking (`sp
 | dual | 989 | 0.45185 | 51.00% | 0.38961 | 22 | 83 |
 
 Joint forward selection gained 0.00077 [−0.00910, +0.01073] against refitting. Against direction-only selection the difference was −0.00227 [−0.01135, +0.00681]. Across all replies, joint selection found 49 more hostile examples than the original split-token ranking but added 194 false alarms. No consistent gain justified changing the default selection rule.
+
+## Can the same word ID carry two independent weights?
+
+Freeze each fold's length-floor direction, including all 375 byte weights, up to 24 selected word IDs and their direction weights. Use direct lookup to free source bytes. Compare the original style-dependent band, its fixed initial width, a second signed byte per retained word trained on neutrality, and a second byte trained after accounting for the signed and absolute direction. Check the exact integer direction on every scoring reply.
+
+Use class-balanced ridge on the retained word counts to predict 3N−1. Reuse the word penalty. Leave the intercept and, in the conditional arm, the two direction terms unpenalized. These terms are computed on the fitting replies using their fitted model and discarded after fitting. Scale the word coefficients to integer peaks 4, 8, 16, 32, 64 or 127. Add 16 times the new word sum divided by the original denominator, rounding down. Clamp the resulting width at zero. Select by inner macro F1 including the constant-width fallback. Compare the conditional arm with the original band first. Record how often a word adjustment fits and wins.
