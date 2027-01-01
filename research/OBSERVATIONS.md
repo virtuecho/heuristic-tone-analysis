@@ -153,3 +153,9 @@ The inner split chooses K from 4, 7, 11, 16, 24 and 32. Try zero and both signs 
 | separate | 1013 | 0.44502 | 51.31% | 0.38924 | 17 | 94 |
 
 All exported direction scores matched. Changing the width for a zero word sum (`missing`) changed overall macro F1 by −0.00065 [−0.00435, +0.00321]. The two-slope arm (`separate`) changed overall macro F1 by +0.00055 [−0.00470, +0.00578] and short macro F1 by −0.00779. It lost 11 short hostile hits for 44 fewer false alarms. None met the criteria for publication. We did not use local validation to select slopes.
+
+## Is the second score worth keeping?
+
+In each fold compare the original procedure to an exact constant-width control at the same D. Choose the smallest nonnegative integer width maximizing search macro F1. Move all replies with equal absolute direction together. Zero direction always implies neutral. This is also the control used by [checkpoint review](../TRAINING.md). The main comparison is the original minus the constant control.
+
+Two additional procedures adjust the existing width table on search only. Try `max(0, floor(g × W) + b)` with g fixed at one, or g in {0, ½, 1, 2, 4}. For each gain, sweep every distinct decision change in b, starting with all widths zero. Include the unchanged program. Resolve equal scores by file size then source order. Store the adjusted widths directly. Verify the direction of every exported prediction. The constant control intentionally ignores the original widths.
