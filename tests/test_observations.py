@@ -18,7 +18,7 @@ class ObservationResults(unittest.TestCase):
     def test_shared_controls_and_published_metrics(self):
         original = study("order")
         docs = [f.read_text(encoding="utf8").splitlines() for f in ROOT.glob("OBSERVATIONS*.md")]
-        for name in ("tokens", "positions", "selectors", "widths"):
+        for name in ("tokens", "positions", "selectors", "widths", "residuals"):
             trial = study(name)
             self.assertEqual(len(trial["folds"]), 5)
             for old, new in zip(original["folds"], trial["folds"]):
@@ -79,6 +79,42 @@ class ObservationResults(unittest.TestCase):
 
 @unittest.skipUnless(find_spec("sklearn"), "Install the optional training environment")
 class ObservationTests(unittest.TestCase):
+    def test_balanced_loss_derivatives(self):
+        import numpy as np
+        from discovery.frontier import linear, residual
+        values = np.array([[1., 2.], [-2., 3.], [5., 1.], [-1., 1.]])
+        y = np.array([1, 2, 0, 1])
+        scale = 2.5
+        def loss(offset):
+            d, w = (values/scale + offset).T
+            logits = np.column_stack((d, w, -d))
+            return linear.balanced(y)*(np.logaddexp.reduce(logits, axis=1)-logits[np.arange(len(y)), y])
+
+        expected = residual.statistics(values, y, scale)
+        x, z = np.eye(2) * 1e-4
+        diff = np.column_stack([(loss(-v)-loss(v))/2e-4 for v in (x, z)])
+        cross = (loss(x+z)-loss(x-z)-loss(-x+z)+loss(-x-z))/4e-8
+        xx, zz = [(loss(v)+loss(-v)-2*loss(0))/1e-8 for v in (x, z)]
+        np.testing.assert_allclose(expected, np.column_stack((diff, xx, cross, zz)), atol=2e-7)
+
+    def test_one_condition_changes_both_scores_once(self):
+        from discovery.frontier import engine
+        key = zlib.crc32(b"go") % 65536
+        update = dict(key=key, direction=-13, width=-7)
+        spec = dict(mode="direction", features=["digits"], points=[[0, -10], [4, -10]],
+                    evidence=dict(features=["bang"], values=[-12, -7]), scores_api=True)
+        base = dict(mapping=dict(kind="trigram", width=7, presence=False), weights=[0]*7, bits=4,
+                    codec="huffman", tree=["ratio", "score", "words"], correction=dict(weights=[[9, 1]], scale=4))
+        texts = ("Go.", "go go!", "gopher", "GO 1", "  ", "!")
+        for choice in (spec, dict(spec, minimum=5)):
+            recipe = dict(base, style=dict(choice, update=update))
+            labels, pairs = engine.predict_source(engine.rebuild(recipe), texts, with_scores=True)
+            self.assertEqual(pairs, [[-13, 5], [-13, 0], [0, 12], [-9, 5], [0, 12], [0, 7]])
+            self.assertEqual(labels, engine.validation_labels(recipe, texts))
+            for bad in (dict(width=-8), dict(direction="attack()"), dict(key=65536)):
+                with self.assertRaises(ValueError):
+                    engine.rebuild(dict(base, style=dict(choice, update=update | bad)))
+
     def test_independent_word_weights_affect_only_width(self):
         from discovery.frontier import engine
         first, second = (zlib.crc32(w) % 65536 for w in (b"one", b"two"))

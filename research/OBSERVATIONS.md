@@ -100,3 +100,11 @@ Start from the direct-lookup release procedure and hold its scores fixed before 
 Use class-balanced softmax loss on logits `(D, W, −D) / T`, with T equal to the mean initial half-width on fitting rows, floored at one. These are training scores, not calibrated probabilities. Sum the gradient and full two-by-two Hessian for each ID and add 16 to both diagonal entries. Rank IDs by predicted loss reduction from one Newton step. [Chen and Guestrin](https://arxiv.org/abs/1603.02754) describe related second-order boosting. This small update has two coupled coordinates and one binary condition. It fits the errors of an in-sample predictor, which can bias the estimates.
 
 The inner split selects among the original model and the top 16 fitting IDs with step factors ⅛, ¼, ½ or 1. Round to integer shifts and constrain every resulting W to be nonnegative. Control arms solve for only one coordinate. The primary comparison is both coordinates versus unchanged scores on overall macro F1. The 1,024 bytes include the ID, both shifts and all lookup code.
+
+| [Model](results/residuals.json) | Max B | Macro F1 | Accuracy | Short macro F1 | Short hits / 90 | Short false alarms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| direction | 1001 | 0.44225 | 49.96% | 0.39583 | 29 | 141 |
+| width | 1001 | 0.44696 | 51.45% | 0.39572 | 28 | 140 |
+| coupled | 1010 | 0.44325 | 50.04% | 0.39551 | 29 | 142 |
+
+The coupled update found 255 of 745 hostile replies, versus 208 for the unchanged procedure. It also increased false alarms from 555 to 713. Overall macro F1 changed by −0.00122 [−0.00747, +0.00479] versus unchanged scores and +0.00100 [−0.00500, +0.00697] versus updating direction alone. The width-only change relative to the original was +0.00249 [−0.00208, +0.00704]. Keep this as a research comparison.

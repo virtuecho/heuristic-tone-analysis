@@ -79,6 +79,15 @@ def prefix(recipe):
     body = restore_prefix(recipe)
     body = body.replace("def predict(t):", "def predict(t):s=t.strip();", 1)
     spec = recipe.get("style", {})
+    if "update" in spec:
+        from discovery.frontier.features import WORD_COUNTS
+
+        _, key, words = WORD_COUNTS.expression()
+        old = f"m=sum(R.get({key},0) for {words});t=t.strip().lower().encode();"
+        if old not in body or any(k in SIGNALS for k in inputs(spec)):
+            raise ValueError("Token adjustment requires a separate trimmed word table")
+        new = f"t=s.lower();j=[{key} for w in t.split()];m=sum(R.get(i,0)for i in j);t=t.encode();"
+        body = body.replace(old, new, 1)
     if "minimum" not in spec:
         # Keep older checkpoints byte-for-byte reproducible.
         return body + ";n=n*16//(len(s.split())+1);"
@@ -126,6 +135,13 @@ def finish(body, code, guarded, scores_api, *, compact=False):
     return body + code + "return" + diagnostic + "('neutral','friendly','hostile')[(abs(d)+e>0)*(1+(d<0))]\n"
 
 
+def min_evidence(spec):
+    """Negated narrowest half-width. An additive width step cannot go below it."""
+    if "evidence" in spec:
+        return max(spec["evidence"]["values"])
+    return max(v for _, v in spec["points"])
+
+
 def render(body, spec):
     names = spec["features"]
     mask, empty = index_expression(names)
@@ -147,6 +163,17 @@ def render(body, spec):
         code = separate_code(lookup([a for a, _ in table], mask), str(e))
     else:
         code = f"d,e={lookup(table, mask)};d+=2*n;"
+    if "update" in spec:
+        update = spec["update"]
+        key = integer(update["key"], 0, 65535)
+        delta = integer(update["direction"], -2**31, 2**31-1)
+        width = integer(update["width"], min_evidence(spec), 2**31-1)
+        code = code.replace(" in s", "in s").replace("(any(map(str.isdigit,s)))", "any(map(str.isdigit,s))")
+        code += f"r={key} in j;"
+        if delta:
+            code += f"d+={delta}*r;"
+        if width:
+            code += f"e-={width}*r;"
     return finish(body, code, abs(d) + e > 0, spec.get("scores_api"), compact=compact)
 
 

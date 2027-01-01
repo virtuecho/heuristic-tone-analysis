@@ -9,7 +9,7 @@ import numpy as np
 from threadpoolctl import threadpool_limits
 
 from discovery import train
-from discovery.frontier import axes, engine, features, linear, pareto, style, word_width
+from discovery.frontier import axes, engine, features, linear, pareto, residual, style, word_width
 from research import vectors
 from research.frontier import partition
 
@@ -40,6 +40,16 @@ def tokens(fit, search):
             key = name + ("once" if binary else "") + "-1024"
             winners[key] = table(fit, search, kind, presence=binary)
     return winners
+
+
+def residuals(fit, search):
+    original = reference(fit, search)
+    base = engine.direct_lookup(original)
+    texts = tuple(r.text for r in fit + search)
+    fronts = residual.search(base, engine._corpus(texts, "word-trim"), engine.margin(base.params, texts),
+                             fit, search, engine.BUDGET - engine.RELEASE_COST)
+    models = {name + "-1024": grid.at(grid.limit) for name, grid in fronts.items()}
+    return {vectors.FLOOR: original, **models}
 
 
 def widths(fit, search):
@@ -199,8 +209,17 @@ def width_pairs():
             ("neutrality", "floor"), ("conditional", "floor"), ("conditional", "neutrality")]
 
 
-STUDIES = {"widths": (widths, width_pairs), "tokens": (tokens, token_pairs), "positions": (positions, position_pairs),
-           "selectors": (selectors, selector_pairs)}
+def residual_pairs():
+    return [(key, "floor") for key in residual.MODES] + [("coupled", "direction"), ("coupled", "width")]
+
+
+STUDIES = {
+    "tokens": (tokens, token_pairs),
+    "positions": (positions, position_pairs),
+    "selectors": (selectors, selector_pairs),
+    "widths": (widths, width_pairs),
+    "residuals": (residuals, residual_pairs),
+}
 
 
 def run(directory, workers, name):

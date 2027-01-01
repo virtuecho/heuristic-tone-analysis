@@ -12,7 +12,7 @@ import numpy as np
 
 from benchmarks.evaluate import LABELS
 from benchmarks.threeway import confusion, summary
-from discovery.frontier import axes, formulas, style, vector_codec, word_width
+from discovery.frontier import axes, formulas, residual, style, vector_codec, word_width
 from discovery.frontier.encoding import complete, portable_recipe, quantize, restore_prefix, shortest
 from discovery.frontier.features import Corpus, ID_SPACE, INDEXED, KINDS, Map, TAGGED_PAIRS, WORD_COUNTS
 from discovery.frontier.linear import BITS, CLIPPING, fit_ridge, indexed_tables, refine_rounding, row_weights, targets
@@ -350,6 +350,8 @@ def validation_labels(recipe, texts):
     if "axes" in recipe:
         return axes.labels(recipe, _validation(texts, recipe["mapping"]["kind"]), texts)
     sums = margin(recipe, texts)
+    if "update" in recipe.get("style", {}):
+        return residual.labels(recipe["style"], sums, texts, _validation(texts, "word-trim"))
     if "word_width" in recipe:
         return word_width.labels(recipe, texts, sums, _validation(texts, "word-trim"))
     features = dict(_columns(texts), score=sums)
