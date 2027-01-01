@@ -2,7 +2,9 @@
 
 [English](README.md) | 简体中文 · [训练与迁移](TRAINING-zh_CN.md) · [研究总结](research/HISTORY-zh_CN.md) · [双维实验](research/VECTORS-zh_CN.md)
 
-用一个 **1,021 字节**的 Python 文件判断一条英文回复是友善、中立还是有敌意。唯一的正式程序 [src/tone.py](src/tone.py) 内含训练所得的数值权重。预测完全离线，只用 Python 标准库，无需神经网络。
+用一个 **971 字节**的 Python 文件判断一条英文回复是友善、中立还是有敌意。唯一的正式程序 [src/tone.py](src/tone.py) 内含训练所得的数值权重。预测完全离线，只用 Python 标准库，无需神经网络。
+
+971 字节版本与之前的 1,021 字节版本逐条返回相同的类别和分数。[本机计时](research/HISTORY-zh_CN.md)显示，加载后的预测耗时减少约 28%。代价是解码后的权重表多占 187 字节。
 
 ## 快速开始
 

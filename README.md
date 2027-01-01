@@ -2,7 +2,9 @@
 
 English | [简体中文](README-zh_CN.md) · [Training and migration](TRAINING.md) · [Research summary](research/HISTORY.md) · [Two-axis experiments](research/VECTORS.md)
 
-Classify the tone of one English reply in **1,021 bytes** of Python. The single release [src/tone.py](src/tone.py) includes the learned numeric weights. It runs offline with the standard library and uses no neural network.
+Classify the tone of one English reply in **971 bytes** of Python. The single release [src/tone.py](src/tone.py) includes the learned numeric weights. It runs offline with the standard library and uses no neural network.
+
+The 971-byte file gives exactly the same labels and scores as its 1,021-byte predecessor. A [local timing comparison](research/HISTORY.md) measured 28% less warm prediction time. The lookup table takes 187 more bytes after decoding.
 
 ## Quick start
 

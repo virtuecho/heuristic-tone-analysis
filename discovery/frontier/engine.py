@@ -465,6 +465,21 @@ def length_floors(program, search, *, frontier=None):
     return front
 
 
+def direct_lookup(program):
+    """Try a lossless table layout without changing any fitted values or decisions."""
+    if program is None or program.params.get("bits") != 4 or program.params.get("codec") == "huffman":
+        return program
+    params = dict(program.params, codec="huffman")
+    params.pop("deflate", None)
+    if "style" in params:
+        source = style.render(style.prefix(params), params["style"])
+    else:
+        body = expression(restore_prefix(params), params["tree"])
+        source = complete(body, params["lo"], params["hi"])
+    alternative = Program(source, program.score, params)
+    return alternative if alternative.size < program.size else program
+
+
 def style_round(block, rng, fit, search, *, adapt_lengths=True):
     """Refit an anchor or explore nearby tables before conditioning its boundaries."""
     if block < 2 or rng.random() < .45:
@@ -488,6 +503,8 @@ def style_round(block, rng, fit, search, *, adapt_lengths=True):
                                 require_scores=adapt_lengths,
                                 **RELEASE_GRID)["separate"]
     elif base is not None:
+        if adapt_lengths:
+            base = direct_lookup(base)
         mode = "both" if block == 1 else rng.choice(("both", "separate", "separate", "evidence"))
         if mode == "separate":
             name += "-separate"
@@ -502,6 +519,12 @@ def style_round(block, rng, fit, search, *, adapt_lengths=True):
             length_floors(best, search, frontier=frontier)
             name += "-floor"
     if adapt_lengths and block == 0:
+        # Refit with the original capacity first. Repacking after selection
+        # preserves the frozen decisions, including old threshold ties.
+        original = frontier.at(frontier.limit)
+        smaller = direct_lookup(original)
+        if smaller is not original:
+            frontier.add(smaller)
         name = "floor-refit"
     return asdict(Map("trigram", width, False)), alpha, name, frontier
 

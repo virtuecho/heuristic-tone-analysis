@@ -8,6 +8,8 @@ from pathlib import Path
 import tempfile
 import time
 
+from discovery.frontier.schedule import REFIT_VERSION
+
 NAME = "checkpoint.json"
 FORMAT = 2
 
@@ -148,6 +150,8 @@ def advance(state, report, candidate, seconds):
     state["rounds"] += 1
     state["seconds"] += seconds
     state["evaluated"] += report["evaluated"]
+    if report.get("mode") == "floor-refit":
+        state["refit_version"] = REFIT_VERSION
     if "mode" in report:
         track_method(state, report["mode"], candidate)
     for cap, score in report["ceilings"].items():

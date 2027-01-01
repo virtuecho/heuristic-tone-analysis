@@ -1,5 +1,6 @@
 """Shared search schedule. Status remains usable without training dependencies."""
 
+REFIT_VERSION = 2
 INITIAL = (("bigram", 383, False), ("char3", 509, True), ("letter", 97, False),
            ("word", 251, True), ("trigram", 769, False), ("byte", 53, False),
            ("char4", 383, True), ("word-sum", 149, False))
@@ -7,7 +8,7 @@ INITIAL = (("bigram", 383, False), ("char3", 509, True), ("letter", 97, False),
 
 def refit_index(state):
     """Zero-based next conditional round, unless this run has already tried it."""
-    if "floor-refit" in state.get("methods", {}):
+    if state.get("refit_version", 0) >= REFIT_VERSION:
         return None
     first = len(INITIAL) + 5
     start = max(first, state["rounds"])

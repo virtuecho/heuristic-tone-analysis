@@ -77,3 +77,5 @@ Each worker can reuse one fixed pair of weight tables when the full fitting and 
 A fresh run tries the [denominator floor](research/VECTORS.md) at round 14. A pre-upgrade checkpoint tries the same refit once in the next conditional round, then resumes the normal schedule. The search data select among minimum denominators from 2 to 11. Status shows `minimum_denominator` when an extra floor is active. Keep a pre-upgrade backup if you may need an older trainer, which cannot reconstruct models with new parameters.
 
 For conditional rounds the trainer now counts the score interface during both the direction and the neutral-width search. A smaller first stage can win only if it also returns both scores. The trainer still rebuilds older label-only checkpoints.
+
+A checkpoint that already ran the original floor refit also gets one chance to try the direct table layout. The trainer keeps the original layout if it is smaller. It stores the verified compressed bytes in the checkpoint so another machine can rebuild the winner without recompressing. The training command and checkpoint path are unchanged.

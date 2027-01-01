@@ -63,11 +63,11 @@ class EntryTests(unittest.TestCase):
 
     def test_length_floor_numeric_predictor(self):
         import zlib
-        self.assertEqual(len(Path(tone.__file__).read_bytes()), 1021)
+        self.assertEqual(len(Path(tone.__file__).read_bytes()), 971)
         self.assertEqual(sha256(Path(tone.__file__).read_bytes()).hexdigest(),
-                         "9821bcdb9b2333a13da872df0c1819306329f42ac64429981e044d24a04c190a")
-        self.assertEqual((len(tone.W), len(tone.R)), (188, 24))
-        weights = [(byte >> shift & 15) - 7 for byte in tone.W for shift in (0, 4)][:375]
+                         "3c6638a6868d81c8e7235e4cab4f20da6b05e5e771b04427df714d49a7d4b3d6")
+        self.assertEqual((len(tone.W), len(tone.R)), (375, 24))
+        weights = [byte - 7 for byte in tone.W]
         self.assertEqual(sum(w != 0 for w in weights), 216)
         boundaries = {"see this see to is me how see you we see be": -69,
                       "to am I see you I so am an how it and now he this it so you": -68,
@@ -367,6 +367,18 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual([r["population"] for r in saved["recent"]], [0, 0, 1, 1, 0, 0])
         self.assertEqual(saved["methods"]["floor-refit"]["rounds"], 1)
 
+    def test_existing_floor_run_upgrades_once_at_the_next_conditional_round(self):
+        state = checkpoint.fresh({})
+        state["rounds"] = 775429
+        report = dict(mode="floor-refit", evaluated=5, ceilings={})
+        checkpoint.advance(state, report, None, 0)
+        state.pop("refit_version")  # A pre-Huffman checkpoint already tried the original floor.
+        self.assertEqual(train.schedule.refit_index(state), 775435)
+        state["rounds"] = 775435
+        checkpoint.advance(state, report, None, 0)
+        self.assertEqual(state["refit_version"], train.schedule.REFIT_VERSION)
+        self.assertIsNone(train.schedule.refit_index(state))
+
     def test_upgrade_refits_only_once_across_short_restarts(self):
         def proposal(index, *args, refit=False):
             mode = "floor-refit" if refit else "other"
@@ -483,7 +495,7 @@ class TrainingTests(unittest.TestCase):
                          [[578, 330, 91], [284, 387, 118], [66, 110, 100]])
 
         weights, byte_sum = refit(features.Corpus(texts, "trigram"), 375, 3579.93415, 1.0, bits=4)
-        self.assertEqual((np.pad(weights + 7, (0, 1)).reshape(-1, 2) @ [1, 16]).tolist(), list(tone.W))
+        self.assertEqual((weights + 7).tolist(), list(tone.W))
         words = features.Corpus(texts, "word-trim").counts(features.ID_SPACE)
         pairs, = linear.indexed_tables(words[:len(fit)], fit_labels, False, 42.56561, (24,))
         self.assertEqual(dict(pairs), tone.R)
@@ -547,6 +559,12 @@ class TrainingTests(unittest.TestCase):
             self.assertAlmostEqual(winner["search_macro_f1"], 0.4944196090821867)
             self.assertEqual(winner["validation"]["matrix"], [[601, 331, 67], [283, 392, 114], [47, 121, 108]])
             self.assertEqual(engine.rebuild(winner["recipe"]), Path(tone.__file__).read_text())
+            self.assertEqual(winner["recipe"]["codec"], "huffman")
+            packed = dict(winner["recipe"], codec="deflate")
+            packed.pop("deflate")
+            packed_source = engine.rebuild(packed)
+            self.assertEqual(sha256(packed_source.encode()).hexdigest(),
+                             "9821bcdb9b2333a13da872df0c1819306329f42ac64429981e044d24a04c190a")
         checked, scores = engine.verify_winner(winner, dev)
         self.assertEqual(checked, [tone.predict(r.text) for r in dev])
         self.assertEqual(scores, [list(tone.predict(r.text, scores=True)) for r in dev])

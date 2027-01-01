@@ -39,17 +39,35 @@ def packed_weights(q, bits):
     return bytes((values @ (1 << (bits * np.arange(block)))).astype("u1"))
 
 
+def direct_bytes(weights, bits):
+    """One byte per four-bit value after decompression, for direct indexing."""
+    q = np.asarray(weights)
+    if bits != 4 or q.ndim != 1 or q.dtype.kind not in "iu" or not len(q) or (q < -7).any() or (q > 7).any():
+        raise ValueError("Expected a nonempty four-bit integer table")
+    return (q.astype(np.int16) + 7).astype("u1").tobytes()
+
+
+def huffman_stream(raw):
+    compressor = zlib.compressobj(9, strategy=zlib.Z_HUFFMAN_ONLY)
+    return compressor.compress(raw) + compressor.flush()
+
+
 def portable_recipe(recipe):
     """Keep the selected zlib stream stable across compressor implementations."""
-    if recipe.get("codec") != "deflate" or "deflate" in recipe:
+    if "deflate" in recipe:
         return recipe
-    packed = packed_weights(np.asarray(recipe["weights"], dtype=int), recipe["bits"])
-    return dict(recipe, deflate=list(zlib.compress(packed, 9)))
+    if recipe.get("codec") == "huffman":
+        data = huffman_stream(direct_bytes(recipe["weights"], recipe["bits"]))
+    elif recipe.get("codec") == "deflate":
+        data = zlib.compress(packed_weights(np.asarray(recipe["weights"], dtype=int), recipe["bits"]), 9)
+    else:
+        return recipe
+    return dict(recipe, deflate=list(data))
 
 
-def checked_stream(saved, packed):
+def checked_stream(saved, packed, *, direct=False):
     if saved is None:
-        return zlib.compress(packed, 9)
+        return huffman_stream(packed) if direct else zlib.compress(packed, 9)
     if not isinstance(saved, list) or len(saved) > 1024 or any(type(x) is not int for x in saved):
         raise ValueError("Invalid compressed weight data")
     stream = bytes(saved)
@@ -146,7 +164,7 @@ def body(mapping, table, correction=None):
 
 
 def shortest(mapping, weights, bits, *, correction=None, codec=None, deflate=None):
-    if deflate is not None and codec != "deflate":
+    if deflate is not None and codec not in ("deflate", "huffman"):
         raise ValueError("Unexpected compressed weights")
     if mapping.indexed:
         if codec not in (None, "indexed"):
@@ -155,6 +173,12 @@ def shortest(mapping, weights, bits, *, correction=None, codec=None, deflate=Non
         return body(mapping, table, correction), table.codec
     if len(weights) != mapping.width:
         raise ValueError("Must supply one weight per bucket")
+    if codec == "huffman":
+        stream = checked_stream(deflate, direct_bytes(weights, bits), direct=True)
+        data = base64.b85encode(stream).decode()
+        table = Table(codec, ("base64", "zlib"), f"W=zlib.decompress(base64.b85decode('{data}'))\n",
+                      f"W[{SLOT}]-7")
+        return body(mapping, table, correction), codec
     candidates = [(body(mapping, t, correction), t.codec)
                   for t in tables(weights, bits, deflate=deflate) if codec is None or codec == t.codec]
     if not candidates:

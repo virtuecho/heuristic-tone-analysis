@@ -2,7 +2,7 @@
 
 English | [简体中文](HISTORY-zh_CN.md) · [Home](../README.md) · [Training](../TRAINING.md) · [Two-axis studies](VECTORS.md) · [Token studies](OBSERVATIONS.md)
 
-## What the 1,021 bytes contain
+## What the 971 bytes contain
 
 We measure the complete UTF-8 [source](../src/tone.py), including numeric weights, decoders, `predict(text)`, CLI and training dispatch. The 1,024-byte cap excludes Python, its standard library, the trainer, data and checkpoints. The program uses two ridge fits and a small table of conditional adjustments. No hand-picked sentiment vocabulary enters this fit.
 
@@ -14,6 +14,22 @@ We measure the complete UTF-8 [source](../src/tone.py), including numeric weight
 For “that seems good to me.”, B = 2, M = 0, S = 21 and D = 88. Capitalizing the first letter changes only W, enough to flip the output. “Thank you!” has B = −10, M = 0 and D = −250, still far outside either width.
 
 These are diagnostic examples, all with W = 90. “I hope you fail.” scores −314 and is correctly flagged hostile. “You're not an idiot.” scores −858 and “I sincerely appreciate your kindness.” scores −338. Both are also flagged hostile. A larger absolute score does not imply a more reliable judgment.
+
+## Why a larger decoded table makes a smaller file
+
+The previous 1,021-byte file packed two four-bit values in each byte before compression. This model has 159 zeros and only a few common nonzero values. Storing one shifted value per byte lets [zlib's Huffman-only strategy](https://zlib.net/manual.html) use short codes for common values. The compressed stream shrank from 140 to 124 bytes. Indexing directly also removes a shift and mask for each byte triple. The tradeoff is a decoded table of 375 bytes in place of 188. These figures exclude Python object overhead.
+
+The [comparison](results/lookup.json) rebuilt both programs from the same numbers. All labels, directions and widths matched on 6,157 training replies, 2,064 validation replies and 189 local examples. On one arm64 Mac with Python 3.13.7 we warmed both programs and timed ten alternating passes each over the training replies. Median batch time divided by reply count fell from 121.4 to 87.2 microseconds (28.2%). This excludes import, fitting and disk access. Other machines can differ. The change affects file size and prediction cost only.
+
+Reproduce both exports and the timing after [setup](../TRAINING.md).
+
+```sh
+.tone/env/bin/python -m research.lookup
+```
+
+```powershell
+.\.tone\env\Scripts\python.exe -m research.lookup
+```
 
 ## What improved on the local split
 
@@ -27,7 +43,7 @@ The original IAC FourForums [rating protocol](PROTOCOL.md) uses the mean nice–
 | 345,618 | 902 | 0.4861 | 52.37% | 105 | 184 |
 | 677,954 | 1,024 | 0.4933 | 53.15% | 108 | 183 |
 | 685,742 | 1,024 | 0.4939 | 53.25% | 108 | 184 |
-| 775,430\* | 1,021 | 0.4951 | 53.34% | 108 | 181 |
+| 775,430\* | 971 | 0.4951 | 53.34% | 108 | 181 |
 
 All rows use the same 2,064 validation replies from 348 discussions. The round 775,427 snapshot still held the round 685,742 model. After three rounds on a copy, the refit raised search macro-F1 from 0.49348 to 0.49442. Round 14 of a fresh run reproduced the same file. The asterisk denotes a round on the copy.
 

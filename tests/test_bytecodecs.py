@@ -25,6 +25,26 @@ class CodecTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 engine.rebuild(dict(saved, deflate=stream))
 
+    def test_direct_table_rebuilds_without_the_local_encoder(self):
+        import json
+        import zlib
+        from unittest.mock import patch
+        from discovery.frontier import encoding, engine
+        weights = [0, -7, 7, -5, 2] * 75
+        spec = dict(mapping=dict(kind="trigram", width=len(weights), presence=False), bits=4,
+                    weights=weights, tree="score", lo=-1, hi=1, codec="huffman")
+        source = engine.rebuild(spec)
+        saved = json.loads(json.dumps(encoding.portable_recipe(spec)))
+        self.assertEqual(list(zlib.decompress(bytes(saved["deflate"]))), [w+7 for w in weights])
+        with patch.object(encoding, "huffman_stream", side_effect=AssertionError("recompressed")):
+            self.assertEqual(engine.rebuild(saved), source)
+        for blob in (saved["deflate"][:-1], saved["deflate"] + [0], list(zlib.compress(b"x"*10000))):
+            with self.assertRaises(ValueError):
+                engine.rebuild(dict(saved, deflate=blob))
+        for bad in (8, -8, 2.5):
+            with self.assertRaises(ValueError):
+                engine.rebuild(dict(spec, weights=[bad]+weights[1:]))
+
     def test_features_and_all_codecs_have_exact_parity(self):
         import numpy as np
         from discovery.frontier.encoding import body, complete, tables
