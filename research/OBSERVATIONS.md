@@ -136,3 +136,11 @@ Keep the 375 byte-triple weights, the 24-ID word budget, strengths and length de
 | mixedonce | 1018 | 0.42936 | 49.10% | 0.33506 | 39 | 248 |
 
 With repeated counts, splitting punctuation changed overall macro F1 by −0.00336 [−0.01315, +0.00608] against the trimmed control. Capping occurrences within the split table raised short hostile hits from 25 to 39 but raised short false alarms from 120 to 248. Short macro F1 changed by −0.04690 [−0.08117, −0.01278]. Splitting punctuation remains a vector search option. The published byte model keeps trimmed word counts.
+
+## A length-dependent neutral band
+
+A large absolute direction in a short reply can result from a few byte collisions. We test whether short messages need a different half-width when the word table contributes nothing. A zero word sum also includes cancellation. Start from the direct, score-preserving export of the original floor procedure in each fold. Keep every direction fixed. For nonempty replies of L words try
+
+`W' = max(0, W + g × max(0, K − L))`.
+
+The inner split chooses K from 4, 7, 11, 16, 24 and 32. Try zero and both signs of powers of two through 64 for g. Compare changing all replies, only those with a zero word sum, only those with a nonzero sum and independent slopes with the same K. Retain the unmodified file when a candidate is too large or fails to improve search macro F1. The primary comparison is the zero-sum arm versus the original procedure. Check short hostile hits and false alarms. Require a positive lower endpoint on overall paired macro F1, no short macro F1 loss and improvement on the standard inner split before considering a release change. All splits have been used for exploration.
