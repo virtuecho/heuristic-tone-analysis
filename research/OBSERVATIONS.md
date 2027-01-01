@@ -45,3 +45,9 @@ The primary comparison is split versus trimmed tokens with pairs and binary coun
 Names ending in `once` use distinct IDs. The primary contrast (`pairsonce` minus `taggedonce`) gave +0.00928 [−0.00380, +0.02333] overall and +0.03512 [+0.00253, +0.07076] on short replies. It found 11 additional hostile short replies and raised 41 additional false alarms. Without pairs or deduplication, keeping punctuation raised macro F1 over trimmed words by 0.01511 [+0.00297, +0.02794]. The comparison with the current floor procedure is less conclusive, +0.01128 [−0.00475, +0.02648].
 
 The `splitonce` table had at least one matching ID for all 90 hostile short replies but detected only 20. Coverage alone does not explain the misses.
+
+## Does the position of a token matter?
+
+[Pang et al.](https://aclanthology.org/W02-1011/) tried relative position in movie reviews. Here we test extra observations for a reply’s first and last tokens. Retain all ordinary split-token counts. Add one extra copy of each token in the first and last three positions. In `edges3`, those two windows have separate IDs. In `pooled3` they share IDs. Count both copies if windows overlap. Keep the same ranking, tuning and budget as `split`. Repeat with one token per end.
+
+The primary contrast is `edges3` against `pooled3` on overall macro F1. After selection, also swap the two end tables without changing the text or refitting. Report how many labels actually change and how the swap affects macro F1. This probes the fitted model's use of position. It cannot establish that a token swap in natural language preserves the intended label.
