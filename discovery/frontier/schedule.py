@@ -23,7 +23,7 @@ def round_plan(index, parents):
             return "style", block, []
         if slot in (1, 4):
             step = 2 * block + (slot == 4)
-            if step < 4 or step % 8 in (4, 6):
+            if step < 4 or step % 8 in (4, 6, 7):
                 return "vector", step, []
             return "vector", step, [p for p in parents if "axes" in p]
     family = "combined" if block >= 0 and slot == 3 else "scalar"

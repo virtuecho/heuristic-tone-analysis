@@ -363,6 +363,29 @@ class VectorTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 engine.rebuild(dict(recipe, style=dict(spec, minimum=minimum)))
 
+    def test_punctuation_rounds_resume_and_preserve_their_id_space(self):
+        from random import Random
+        from discovery.frontier import checkpoint, engine, schedule
+        rows = [Response("fit", str(i), f"{word} {i} {word}", 1-k, False)
+                for i in range(9) for k, word in enumerate(("yes!", "ok.", "no?"))]
+        search = [Response("search", str(k), w, 1-k, False) for k, w in enumerate(("yes", "ok", "no"))]
+        dev = [Response("dev", str(k), w, 1-k, False) for k, w in enumerate(("YES!!", "ok", "no?"))]
+        for index, kind, width, once in ((30, "split-word", 65536, False), (54, "pooled1", 131072, False),
+                                         (78, "split-pair", 131072, True)):
+            self.assertEqual(schedule.round_plan(index, [{"axes": "pair"}])[2], [])
+            report, winner = engine.generation(index, 7, [], rows, search, dev)
+            self.assertEqual(report["mapping"], dict(kind=kind, width=width, presence=once))
+            self.assertEqual(report["mapping"], winner["recipe"]["mapping"])
+            self.assertEqual(report["alpha"], 256.)
+            self.assertTrue(report["mode"].startswith("vq-pair-" + kind))
+            self.assertIsNotNone(engine.verify_winner(winner, dev)[1])
+            state = checkpoint.fresh("private")
+            checkpoint.advance(state, report, winner, 0)
+            parents = json.loads(json.dumps(state["parents"]))
+            mapping, _, _, front = engine.vector_round(13, Random(1), parents, rows, search)
+            self.assertEqual(mapping, winner["recipe"]["mapping"])
+            self.assertEqual(front.at(front.limit).params["mapping"], mapping)
+
     def test_vector_winner_survives_restart_without_saving_text_or_executable_code(self):
         from discovery import train
         from discovery.frontier import axes, checkpoint, engine

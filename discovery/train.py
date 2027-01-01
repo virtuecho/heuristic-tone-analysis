@@ -144,6 +144,8 @@ def status(state, directory, *, details=False):
         mode = mapping["kind"]
         if "axes" in recipe:
             mode += "+" + recipe["axes"]
+            if mapping["presence"]:
+                mode += "+once"
             if "state" in recipe:
                 mode += "+" + recipe["state"]
             print(f"output_axes={len(recipe['book'])} codes={len(recipe['codes'])} "

@@ -14,7 +14,9 @@ from benchmarks.evaluate import LABELS
 from benchmarks.threeway import confusion, summary
 from discovery.frontier import axes, formulas, residual, style, vector_codec, word_width
 from discovery.frontier.encoding import complete, portable_recipe, quantize, restore_prefix, shortest
-from discovery.frontier.features import Corpus, ID_SPACE, INDEXED, KINDS, Map, TAGGED_PAIRS, WORD_COUNTS
+from discovery.frontier.features import (
+    Corpus, ID_SPACE, INDEXED, KINDS, Map, SPLIT_MAPS, TAGGED_PAIRS, WORD_COUNTS, id_space,
+)
 from discovery.frontier.linear import BITS, CLIPPING, fit_ridge, indexed_tables, refine_rounding, row_weights, targets
 from discovery.frontier.schedule import INITIAL, round_plan
 from discovery.frontier.pareto import CAPS, EMPTY_GUARD, Frontier, Program, calibrated
@@ -541,11 +543,20 @@ def vector_round(step, rng, parents, train, search):
     modes = ("pair", "grid", "pair", "multi" if rated else "pair")
     mode = modes[step % len(modes)]
     # Paired controls change order and ranking in slot four. Slot six
-    # shares a codebook with one observed writing state.
+    # shares a codebook with one observed writing state. Slot seven
+    # splits punctuation, with the same length unit as the other slots.
     cycle, slot = divmod(step, 8)
     joint_rank = False
     state = None
-    if slot in (4, 6):
+    presence = False
+    if slot == 7:
+        mode = "pair"
+        kind = ("split-word", "pooled1", "split-pair")[cycle % 3]
+        presence = kind == "split-pair"
+        width = id_space(kind)
+        alpha = 256. if cycle < 3 else round(2**rng.uniform(3, 11), 5)
+        balance, power, gain = 1., .35, .5
+    elif slot in (4, 6):
         if slot == 4:
             kind = TAGGED_PAIRS[cycle % 2]
             joint_rank = bool(cycle // 2 % 2)
@@ -562,11 +573,12 @@ def vector_round(step, rng, parents, train, search):
         p = rng.choice(parents)
         kind = p["mapping"]["kind"]
         width = p["mapping"]["width"]
+        presence = p["mapping"]["presence"]
         state = p.get("state")
         joint_rank = p.get("joint_rank", False)
         if kind == "trigram":
             width = min(660, max(96, width + rng.randint(-61, 61)))
-        elif kind not in TAGGED_PAIRS and rng.random() < .35:
+        elif kind not in (*TAGGED_PAIRS, *SPLIT_MAPS) and rng.random() < .35:
             width = rng.randint(2048, 4096)
         alpha = round(min(8192., max(4., p["alpha"] * 2**rng.uniform(-1, 1))), 5)
         balance = round(min(1.5, max(0., p["balance"] + rng.uniform(-.2, .2))), 4)
@@ -583,14 +595,16 @@ def vector_round(step, rng, parents, train, search):
     corpus = _corpus(tuple(r.text for r in (*train, *search)), kind)
     sizes = (32, 48, 64, 80, 96, 112, 144) if width <= 4096 else (24, 40, 64, 80, 96)
     name = "vq-" + mode
-    if kind in TAGGED_PAIRS:
+    if kind in (*TAGGED_PAIRS, *SPLIT_MAPS):
         sizes = (40, 64, 80)
         name += "-" + (state or kind) + ("-both" if joint_rank else "")
+        if presence:
+            name += "-once"
     frontier = axes.search(corpus, train, search, kind=kind, width=width, alpha=alpha, modes=(mode,),
                            sizes=sizes, gains=(gain,), lengths=(0, 1, 24), balance=balance,
                            power=power, limit=BUDGET - RELEASE_COST, scores_api=True,
-                           joint_rank=joint_rank, state=state)[mode]
-    return dict(kind=kind, width=width, presence=False), alpha, name, frontier
+                           joint_rank=joint_rank, state=state, presence=presence)[mode]
+    return dict(kind=kind, width=width, presence=presence), alpha, name, frontier
 
 
 def generation(index, seed, parents, train, search, validation, trials=96, evolve=True, *,

@@ -72,6 +72,8 @@ Starting at round 22, one in eight vector rounds reserves a bit to distinguish w
 
 Round 28 and every eighth vector round after it give each message one more lookup in the shared table of 16 vectors. The trainer rotates through `marks` (question and exclamation marks), `surface` (exclamation mark, digits, initial uppercase) and `brief` (question mark and length up to ten words). You can see these families in `--status`. Their short-reply recall can be poor, so check both length groups with `--review`.
 
+Starting at round 31, one in eight vector rounds tries [separate punctuation tokens](research/OBSERVATIONS.md). Round 31 counts every token, 55 adds a shared weight for the two ends and 79 counts each distinct token or adjacent pair ID once. The cycle then repeats with varying regularization. The length denominator still counts whitespace-separated words. The trainer learns both scores for each retained ID. The same schedule applies on resume, without replaying earlier rounds.
+
 Each worker can reuse one fixed pair of weight tables when the full fitting and search rows, including their labels, are unchanged. The cache lives only in memory. It contains no validation results and adds nothing to the file you move between computers.
 
 A fresh run tries the [denominator floor](research/VECTORS.md) at round 14. A pre-upgrade checkpoint tries the same refit once in the next conditional round, then resumes the normal schedule. The search data select among minimum denominators from 2 to 11. Status shows `minimum_denominator` when an extra floor is active. Keep a pre-upgrade backup if you may need an older trainer, which cannot reconstruct models with new parameters.
