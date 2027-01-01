@@ -92,3 +92,11 @@ Use class-balanced ridge on the retained word counts to predict 3N−1. Reuse th
 | conditional | 1003 | 0.43718 | 50.15% | 0.38760 | 31 | 142 |
 
 The independently learned word column won against the constant fallback in three of five folds for each method. The conditional model changed overall macro F1 by −0.00729 [−0.01440, −0.00002] against the original style band and +0.00024 [−0.00240, +0.00279] against the constant. Both word models had the same short confusion counts as the constant. No direction score changed. The sparse second column remains experimental.
+
+## Can one learned correction improve both scores?
+
+Start from the direct-lookup release procedure and hold its scores fixed before correction. For each trimmed word ID present in at least 1% of fitting replies, ask how the loss would change if we added a constant to D and W whenever that ID appears. A repeated word activates the correction only once. No token is supplied by hand.
+
+Use class-balanced softmax loss on logits `(D, W, −D) / T`, with T equal to the mean initial half-width on fitting rows, floored at one. These are training scores, not calibrated probabilities. Sum the gradient and full two-by-two Hessian for each ID and add 16 to both diagonal entries. Rank IDs by predicted loss reduction from one Newton step. [Chen and Guestrin](https://arxiv.org/abs/1603.02754) describe related second-order boosting. This small update has two coupled coordinates and one binary condition. It fits the errors of an in-sample predictor, which can bias the estimates.
+
+The inner split selects among the original model and the top 16 fitting IDs with step factors ⅛, ¼, ½ or 1. Round to integer shifts and constrain every resulting W to be nonnegative. Control arms solve for only one coordinate. The primary comparison is both coordinates versus unchanged scores on overall macro F1. The 1,024 bytes include the ID, both shifts and all lookup code.
