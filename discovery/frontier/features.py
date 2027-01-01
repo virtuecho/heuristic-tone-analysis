@@ -11,7 +11,9 @@ KINDS = ("byte", "letter", "bigram", "trigram", "char3", "char4", "word", "word-
 INDEXED = ("word", "word-trim")
 ID_SPACE = 1 << 16
 TAGGED_PAIRS = ("tagged-pair", "tagged-unordered", "split-pair")
-SPLIT_MAPS = ("split-word", "split-pair")
+# Number of observations from each end, and whether the ends use distinct IDs.
+POSITIONS = {"edges1": (1, True), "edges3": (3, True), "pooled1": (1, False), "pooled3": (3, False)}
+SPLIT_MAPS = ("split-word", "split-pair", *POSITIONS)
 PUNCTUATION = """.,;:'?!()[]"-"""
 SEPARATORS = str.maketrans({c: " " + c + " " for c in PUNCTUATION})
 
@@ -28,6 +30,13 @@ def state_ids(texts, state):
         return sum(values[k] << i for i, k in enumerate(STATES[state]))
 
     return np.fromiter(map(index, texts), dtype=np.int64)
+
+
+def id_space(kind):
+    """Upper bound for sparse IDs, including their type bits."""
+    if kind in POSITIONS:
+        return ID_SPACE * (2 + POSITIONS[kind][1])
+    return ID_SPACE * (2 if kind in TAGGED_PAIRS else 1)
 
 
 def hashes(text, kind):
@@ -54,9 +63,15 @@ def hashes(text, kind):
     if kind in ("prefix3", "prefix4"):
         size = int(kind[-1])
         return (zlib.crc32(w.strip(PUNCTUATION)[:size].encode()) for w in text.split())
-    if kind in ("word-pair", "unordered-pair", "split-word", *TAGGED_PAIRS):
+    if kind in ("word-pair", "unordered-pair", "split-word", *TAGGED_PAIRS, *POSITIONS):
         if kind in SPLIT_MAPS:
             words = text.translate(SEPARATORS).split()
+            if kind in POSITIONS:
+                count, distinct = POSITIONS[kind]
+                left, right = words[:count], words[-count:]
+                groups = (words, left, right) if distinct else (words, left + right)
+                return (group * ID_SPACE + zlib.crc32(w.encode()) % ID_SPACE
+                        for group, window in enumerate(groups) for w in window)
             if kind == "split-word":
                 return (zlib.crc32(w.encode()) for w in words)
         else:

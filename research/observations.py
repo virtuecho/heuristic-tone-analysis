@@ -1,5 +1,6 @@
 """Grouped experiments on the inputs to one byte-limited vector program."""
 import argparse
+from hashlib import sha256
 import json
 from pathlib import Path
 import sys
@@ -21,7 +22,7 @@ def reference(fit, search):
 
 def table(fit, search, kind, **overrides):
     corpus = engine._corpus(tuple(r.text for r in fit + search), kind)
-    width = 2 * features.ID_SPACE if kind in features.TAGGED_PAIRS else features.ID_SPACE
+    width = features.id_space(kind)
     options = dict(width=width, alpha=256., modes=("pair",), sizes=(40, 64, 80), gains=(.5,),
                    lengths=vectors.LENGTHS, scores_api=True, limit=engine.BUDGET-engine.RELEASE_COST)
     grid = axes.search(corpus, fit, search, kind=kind, **(options | overrides))["pair"]
@@ -38,6 +39,37 @@ def tokens(fit, search):
             key = name + ("once" if binary else "") + "-1024"
             winners[key] = table(fit, search, kind, presence=binary)
     return winners
+
+
+def positions(fit, search):
+    winners = {vectors.FLOOR: reference(fit, search), "split-1024": table(fit, search, "split-word")}
+    for kind in features.POSITIONS:
+        winners[kind + "-1024"] = table(fit, search, kind)
+    return winners
+
+
+def swap_ends(recipe):
+    """Swap the reading of front/back slots without inspecting a single test label."""
+    def reverse(key):
+        group, low = divmod(key, features.ID_SPACE)
+        return low if group == 0 else (3-group) * features.ID_SPACE + low
+
+    return dict(recipe, codes=sorted([reverse(k), c] for k, c in recipe["codes"]))
+
+
+def measure_position(recipe, texts, predictions):
+    ids = [key // features.ID_SPACE for key, _ in recipe["codes"]]
+    fields = dict(group_sizes=[ids.count(k) for k in range(recipe["mapping"]["width"] // features.ID_SPACE)])
+    if len(fields["group_sizes"]) == 3:
+        swapped = swap_ends(recipe)
+        labels = engine.validation_labels(swapped, texts)
+        source = engine.rebuild(swapped)
+        if len(source.encode()) > engine.BUDGET or labels != engine.predict_source(source, texts):
+            raise ValueError("Invalid swapped program")
+        fields["changed"] = sum(a != b for a, b in zip(labels, predictions, strict=True))
+        record = dict(bytes=len(source.encode()), sha256=sha256(source.encode()).hexdigest(), scores_api=True)
+        return fields, (labels, record)
+    return fields, None
 
 
 def coverage(program, score):
@@ -63,6 +95,14 @@ def fold_job(task):
         for name, program in winners.items():
             if name != vectors.FLOOR:
                 records[name]["short_hits"] = coverage(program, score)
+            kind = program.params["mapping"]["kind"]
+            if kind in features.POSITIONS:
+                texts = tuple(r.text for r in score)
+                info, swapped = measure_position(program.params, texts, predictions[name])
+                records[name].update(info)
+                if swapped is not None:
+                    other = name.replace("edges", "swap")
+                    predictions[other], records[other] = swapped
     print(f"Completed fold {i}", file=sys.stderr, flush=True)
     return predictions, records
 
@@ -79,7 +119,15 @@ def token_pairs():
     return pairs
 
 
-STUDIES = {"tokens": (tokens, token_pairs)}
+def position_pairs():
+    pairs = [("split", "floor")]
+    for k in ("1", "3"):
+        pairs.extend([("edges"+k, "pooled"+k), ("edges"+k, "split"),
+                      ("edges"+k, "floor"), ("edges"+k, "swap"+k), ("pooled"+k, "split")])
+    return pairs
+
+
+STUDIES = {"tokens": (tokens, token_pairs), "positions": (positions, position_pairs)}
 
 
 def run(directory, workers, name):

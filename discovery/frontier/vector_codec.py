@@ -2,7 +2,7 @@
 from base64 import b85encode
 import struct
 
-from discovery.frontier.features import ID_SPACE, PUNCTUATION, SPLIT_MAPS, STATES, TAGGED_PAIRS
+from discovery.frontier.features import ID_SPACE, POSITIONS, PUNCTUATION, SPLIT_MAPS, STATES, TAGGED_PAIRS, id_space
 from discovery.frontier.pareto import EMPTY_GUARD
 
 WORDS = ("word-trim", "prefix3", "prefix4", "word-pair")
@@ -22,11 +22,11 @@ def render(recipe):
     """Render from bounded integers and fixed templates, including JSON round trips."""
     kind = recipe["mapping"]["kind"]
     tagged = kind in TAGGED_PAIRS
-    width = (integer(recipe["mapping"]["width"], 2*ID_SPACE, 2*ID_SPACE) if tagged
-             else integer(recipe["mapping"]["width"], 1, ID_SPACE))
+    limit = id_space(kind)
+    width = integer(recipe["mapping"]["width"], limit if limit > ID_SPACE else 1, limit)
     mode = recipe["axes"]
     presence = recipe["mapping"]["presence"]
-    if (kind not in (*KINDS, "unordered-pair", "split-word", *TAGGED_PAIRS) or mode not in MODES
+    if (kind not in (*KINDS, "unordered-pair", "split-word", *TAGGED_PAIRS, *POSITIONS) or mode not in MODES
             or type(presence) is not bool or (presence and kind == "trigram")):
         raise ValueError("Unknown vector model")
     length = integer(recipe["length"], 0, 1024)
@@ -69,14 +69,14 @@ def render(recipe):
         for key, code in codes:
             last = integer(key, last + 1, width - 1)
             integer(code, 1, 15)
-            # The upper ID bit occupies bit four of the code byte. Existing
+            # Type bits occupy the high nibble of the code byte. Existing
             # 16-bit maps have zero there, so their payloads stay unchanged.
             payload.extend(struct.pack("<H", key*16+code) if narrow else
                            struct.pack("<HB", key % ID_SPACE, code + (key // ID_SPACE)*16))
         imports = ",struct,zlib"
         if narrow:
             declaration = f"R={{i//16:i%16 for i, in struct.iter_unpack('<H',W[{offset}:])}}\n"
-        elif tagged:
+        elif width > ID_SPACE:
             declaration = f"R={{i+(j//16)*65536:j%16 for i,j in struct.iter_unpack('<HB',W[{offset}:])}}\n"
         else:
             declaration = f"R=dict(struct.iter_unpack('<HB',W[{offset}:]))\n"
@@ -96,14 +96,20 @@ def render(recipe):
             words += "+[' '.join(sorted(x)) for x in zip(s,s[1:])]"
         # split() never leaves an ASCII space in a single token.
         index = f"zlib.crc32(w.encode())%{min(width, ID_SPACE)}"
+        loop = f"for w in {words}"
         if tagged:
             index += "+65536*(' 'in w)"
+        elif kind in POSITIONS:
+            count, distinct = POSITIONS[kind]
+            separator = "," if distinct else "+"
+            loop = f"for i,r in enumerate((s,s[:{count}]{separator}s[-{count}:]))for w in r"
+            index += "+65536*i"
         if presence:
             # Deduplicate hashed IDs before the lookup. Distinct IDs can
             # legitimately share a learned four-bit code.
-            inputs = f"[R.get(k,0) for k in {{{index} for w in {words}}}]"
+            inputs = f"[R.get(k,0) for k in {{{index} {loop}}}]"
         else:
-            inputs = f"[R.get({index},0) for w in {words}]"
+            inputs = f"[R.get({index},0) {loop}]"
     data = b85encode(payload).decode("ascii")
     start = f"import base64{imports}\nW=base64.b85decode('{data}')\n" + declaration
     guard = EMPTY_GUARD if abs(shift) > cut else ""

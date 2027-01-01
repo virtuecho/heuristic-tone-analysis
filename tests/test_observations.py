@@ -18,7 +18,7 @@ class ObservationResults(unittest.TestCase):
     def test_shared_controls_and_published_metrics(self):
         original = study("order")
         docs = [f.read_text(encoding="utf8").splitlines() for f in ROOT.glob("OBSERVATIONS*.md")]
-        for name in ("tokens",):
+        for name in ("tokens", "positions"):
             trial = study(name)
             self.assertEqual(len(trial["folds"]), 5)
             for old, new in zip(original["folds"], trial["folds"]):
@@ -46,6 +46,17 @@ class ObservationResults(unittest.TestCase):
                     a, b = (part["models"][s]["macro_f1"] for s in pair.split(" - "))
                     self.assertAlmostEqual(a-b, record["delta"])
 
+    def test_position_controls_keep_tokenization_and_size(self):
+        old, trial = study("tokens"), study("positions")
+        for a, b in zip(old["folds"], trial["folds"]):
+            self.assertEqual(a["split-1024"], b["split-1024"])
+            for k in (1, 3):
+                edges = b[f"edges{k}-1024"]
+                self.assertEqual(b[f"swap{k}-1024"]["bytes"], edges["bytes"])
+                self.assertEqual(len(edges["group_sizes"]), 3)
+                self.assertLessEqual(sum(edges["group_sizes"]), edges["size"])
+        self.assertEqual(sum(f["edges3-1024"]["changed"] for f in trial["folds"]), 758)
+
     def test_distinct_id_coverage_keeps_the_same_short_group(self):
         result = study("tokens")
         self.assertEqual(sum(f["splitonce-1024"]["short_hits"]["hostile"] for f in result["folds"]), 90)
@@ -58,6 +69,24 @@ class ObservationResults(unittest.TestCase):
 
 @unittest.skipUnless(find_spec("sklearn"), "Install the optional training environment")
 class ObservationTests(unittest.TestCase):
+    def test_swapping_position_weights_preserves_the_shared_count(self):
+        from discovery.frontier import features, engine
+        from research.observations import swap_ends
+        key = zlib.crc32(b"x") % 65536
+        for k in (1, 3):
+            recipe = dict(axes="pair", mapping=dict(kind=f"edges{k}", width=3*65536, presence=False),
+                          scores_api=True, length=0, cuts=[0, 0], book=[[0, 1, 3, -3]+[0]*12, [0]*16],
+                          codes=[[key+i*65536, i+1] for i in range(3)])
+            texts = ("x a b c d", "d c b a x", "x", " ")
+            reverse = swap_ends(recipe)
+            self.assertEqual(recipe, swap_ends(reverse))
+            for spec, expected in ((recipe, [4, -2, 1, 0]), (reverse, [-2, 4, 1, 0])):
+                actual, pairs = engine.predict_source(engine.rebuild(spec), texts, with_scores=True)
+                self.assertEqual(actual, engine.validation_labels(spec, texts))
+                self.assertEqual([d for d, w in pairs], expected)
+            pooled = list(features.hashes("x", f"pooled{k}"))
+            self.assertEqual(pooled, [key, key+65536, key+65536])
+
     def test_split_and_presence_use_ids_before_quantization(self):
         from discovery.frontier import features, engine
         texts = ("", "  ", "Go go!", "go!!!!", "go!go?", "GO\tgo", "café go!", "go-"*18)

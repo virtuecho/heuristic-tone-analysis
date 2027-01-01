@@ -51,3 +51,15 @@ The `splitonce` table had at least one matching ID for all 90 hostile short repl
 [Pang et al.](https://aclanthology.org/W02-1011/) tried relative position in movie reviews. Here we test extra observations for a reply’s first and last tokens. Retain all ordinary split-token counts. Add one extra copy of each token in the first and last three positions. In `edges3`, those two windows have separate IDs. In `pooled3` they share IDs. Count both copies if windows overlap. Keep the same ranking, tuning and budget as `split`. Repeat with one token per end.
 
 The primary contrast is `edges3` against `pooled3` on overall macro F1. After selection, also swap the two end tables without changing the text or refitting. Report how many labels actually change and how the swap affects macro F1. This probes the fitted model's use of position. It cannot establish that a token swap in natural language preserves the intended label.
+
+| [Model](results/positions.json) | Max B | Macro F1 | Accuracy | Short macro F1 | Short hits / 90 | Short false alarms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| split | 996 | 0.45575 | 52.15% | 0.39281 | 17 | 57 |
+| pooled1 | 956 | 0.45670 | 51.97% | 0.40186 | 16 | 50 |
+| edges1 | 1011 | 0.44872 | 51.29% | 0.38073 | 14 | 61 |
+| swap1 | 1011 | 0.44837 | 51.76% | 0.37168 | 10 | 50 |
+| pooled3 | 990 | 0.44635 | 51.02% | 0.38575 | 24 | 89 |
+| edges3 | 1016 | 0.44677 | 50.98% | 0.37289 | 22 | 104 |
+| swap3 | 1016 | 0.44732 | 51.88% | 0.37892 | 18 | 89 |
+
+The three-token comparison gave +0.00042 [−0.00902, +0.00980]. In the five selected `edges3` programs, 48 IDs referred to the opening and 15 to the ending. Swapping them changed 758 of 6,157 predictions but slightly raised macro F1 (+0.00055). The one-token swap changed 286 predictions. The classifier uses position, with no clear benefit from distinguishing the two ends here. Swap rows are diagnostic and never enter selection.
