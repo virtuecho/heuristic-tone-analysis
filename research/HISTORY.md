@@ -95,6 +95,12 @@ We refit each procedure on five discussion splits of 6,157 training replies. Thi
 
 The three “plus” rows are separate additions to the tagged table. Question and exclamation marks gave the best overall score here. The improvement over the current procedure was +0.01388, with a paired 95% interval of [−0.00397, +0.03012]. That model missed 87 of 90 hostile short replies. The trainer can explore these tables without replacing the published file. [Experiments and commands](VECTORS.md) also cover teacher predictions, short-reply weighting and alternative rounding.
 
+## How much training time did batching save?
+
+On one arm64 Mac with Python 3.13.7, one worker replayed rounds 775,449–775,460 starting from the same copy of the checkpoint at 775,448. Each implementation ran four times in one process, resetting the search state each time. Excluding the first pass, the median for 12 rounds fell from 4.18 s to 2.48 s. This measures the round computations and parent updates, excluding package loading, data loading and checkpoint writes. Performance will vary with CPU, parallelism and proposal mix.
+
+The replay produced identical candidate hashes, scores and search state after excluding timing. A separate two-worker restart from round 775,427 ran 21 rounds through the original command. The two saved files differed only in elapsed time, save time and checksum. [Training](../TRAINING.md) explains the isolated spot checks during search and the full check before replacing a winner.
+
 ## Earlier work and what it measured
 
 | Question | Main finding | Record |
